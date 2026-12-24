@@ -15,10 +15,13 @@ export function fakeMidi() {
     in: port("in-1", "Simulated Piano", "input"), out: port("out-1", "Simulated Piano", "output"),
     plug() { this.in.state = this.out.state = "connected"; access.inputs.set("in-1", this.in); access.outputs.set("out-1", this.out); changed(this.in); changed(this.out); },
     unplug() { this.in.state = this.out.state = "disconnected"; this.in.connection = this.out.connection = "closed"; access.inputs.delete("in-1"); access.outputs.delete("out-1"); changed(this.in); changed(this.out); },
-    raw(...d) { this.in.onmidimessage?.({ data: new Uint8Array(d), timeStamp: performance.now() }); },
-    on(m, v = 80) { this.raw(0x90, m, v); }, off(m) { this.raw(0x80, m, 0); }, pedal(d) { this.raw(0xb0, 64, d ? 127 : 0); },
+    at: 0, raw(...d) { this.in.onmidimessage?.({ data: new Uint8Array(d), timeStamp: this.at || performance.now() }); },
+    /** `at` is when the key went down: a real piano says so too, however late the page gets round to it. */
+    on(m, v = 80, at = 0) { this.at = at; this.raw(0x90, m, v); this.at = 0; }, off(m) { this.raw(0x80, m, 0); }, pedal(d) { this.raw(0xb0, 64, d ? 127 : 0); },
     tap(m, v = 80, ms = 60) { this.on(m, v); setTimeout(() => this.off(m), ms); },
   };
+  // The clicks of the metronome, for whoever has to come in with them.
+  const start = OscillatorNode.prototype.start; window.__clicks = []; OscillatorNode.prototype.start = function (at = 0) { window.__clicks.push({ ctx: this.context, at }); return start.call(this, at); };
   window.__piano = P; window.__errors = []; window.__probe = (s) => { window.__s = s; }; window.__router = (go) => { window.__go = go; };
   window.addEventListener("error", (e) => window.__errors.push(e.message)); window.addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason?.message ?? e.reason)));
   Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => access, configurable: true });

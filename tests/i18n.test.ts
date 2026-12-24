@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { PORTED_EN } from "../src/i18nPorted";
 import { translate } from "../src/i18n";
@@ -36,7 +37,7 @@ test("the dictionary has no empty or repeated-in-Spanish entries", () => { for (
 
 const DICTIONARIES: Record<string, Record<string, string>> = { fr, pt };
 test("each dictionary has every text of the app, with its values, and nothing else", async () => {
-  const { texts } = await import(path.resolve("scripts/texts.mjs")) as { texts: () => string[] }, all = texts(), holes = (s: string) => (s.match(/\{\w\}/g) ?? []).sort().join();
+  const { texts } = await import(pathToFileURL(path.resolve("scripts/texts.mjs")).href) as { texts: () => string[] }, all = texts(), holes = (s: string) => (s.match(/\{\w\}/g) ?? []).sort().join();
   assert.ok(all.length > 1800, String(all.length));
   for (const [lang, d] of Object.entries(DICTIONARIES)) {
     assert.deepEqual(all.filter((x) => !d[x]), [], lang); assert.deepEqual(Object.keys(d).filter((x) => !all.includes(x)), [], `${lang}, no longer used`);

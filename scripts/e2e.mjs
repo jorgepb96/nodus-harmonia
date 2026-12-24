@@ -65,17 +65,18 @@ async function drill(page) {
   for (let n = 0; n < 14; n++) {
     const d = page.locator(".drill"); if (!(await d.count())) return;
     const a = JSON.parse(await d.getAttribute("data-answer"));
-    if (a.rhythm) {
-      await page.locator(".drill .button.primary, .drill .tap-pad").first().click();
-      await page.evaluate(async (rhythm) => { // The clicks of the count-in are the only clue, as for a person.
-        const beat = 60000 / 76, pad = () => document.querySelector(".tap-pad b")?.textContent; while (!pad()) await new Promise((r) => setTimeout(r, 5));
-        while (pad() !== "2") await new Promise((r) => setTimeout(r, 3)); const t0 = performance.now() + 3 * beat; let at = 0;
-        for (const x of rhythm) { const w = t0 + at * beat - performance.now(); await new Promise((r) => setTimeout(r, Math.max(0, w))); window.__piano.tap(60, 80, 30); at += x; }
+    let clock = ""; if (a.rhythm) {
+      await page.evaluate(() => { window.__clicks.length = 0; }); await page.locator(".drill .button.primary, .drill .tap-pad").first().click();
+      clock = await page.evaluate(async (rhythm) => { // The clicks of the count-in are the only clue, as for a person: when they are heard, not when they are sent.
+        const c = window.__clicks, rest = (ms) => new Promise((r) => setTimeout(r, ms)); while (c.length < 4) await rest(5);
+        const { ctx, at: first } = c[0], beat = c[1].at - first, lag = ctx.baseLatency + ctx.outputLatency, c0 = ctx.currentTime, p0 = performance.now(), late = []; let at = 4;
+        for (const x of rhythm) { const t = first + at * beat + lag; while (ctx.currentTime < t) await rest(3); late.push(Math.round((ctx.currentTime - t) * 1000)); window.__piano.on(60, 80, performance.now() - (ctx.currentTime - t) * 1000); setTimeout(() => window.__piano.off(60), 30); at += x; }
+        return ` (sound ${Math.round(lag * 1000)} ms late, keys handled ${late} ms late, clocks ${Math.round((ctx.currentTime - c0) * 1000 - (performance.now() - p0))} ms apart)`;
       }, a.rhythm);
     } else if (a.choice >= 0) await page.locator(".drill .choices button").nth(a.choice).click();
     else await tap(page, a.seq ?? a.set ?? [a.key ?? 60 + a.pc], 80, 20);
     await page.waitForSelector(".drill[data-done=true]", { timeout: 15000 });
-    if (await page.locator(".drill-foot p.bad").count()) throw new Error(`a right answer was marked wrong: ${JSON.stringify(a)}`);
+    if (await page.locator(".drill-foot p.bad").count()) throw new Error(`a right answer was marked wrong: ${JSON.stringify(a)}${clock}`);
     await page.locator(".drill-foot .button.primary").click(); await page.waitForTimeout(25);
     if (!(await page.locator(".drill").count())) return;
   }
@@ -102,29 +103,29 @@ for (let k = 0; k < 3; k++) part(`exercises ${k + 1}/3`, async (h) => {
   if (k === 0) { await page.locator("[data-exercise=find]").click(); const a = JSON.parse(await data(page, ".drill", "answer")); await tap(page, [60 + ((a.pc + 1) % 12)]); await until("the slip is named", () => page.locator(".drill-foot p.bad").count()); }
 });
 // Ten rhythms take what they last.
-for (const level of [1, 2, 3]) part(`exercises rhythm ${level}`, async (h) => { const { page } = h; await nav(page, "Ejercicios"); await page.locator("[data-exercise=rhythm]").click(); await page.getByRole("group", { name: "Dificultad" }).locator("button").nth(level - 1).click(); await drill(page); await page.waitForSelector(".drill-end"); assert.match(await page.locator(".score-big").innerText(), /^10/); }, { seconds: 240 });
+for (const level of [1, 2, 3]) part(`exercises rhythm ${level}`, async (h) => { const { page } = h; await nav(page, "Ejercicios"); await page.locator("[data-exercise=rhythm]").click(); await page.getByRole("group", { name: "Dificultad" }).locator("button").nth(level - 1).click(); await drill(page); await page.waitForSelector(".drill-end"); assert.match(await page.locator(".score-big").innerText(), /^10/); }, { seconds: 240, alone: true });
 
 part("library", async (h) => {
-  const { page } = h, found = async () => Number(await data(page, "[data-found]", "found")), search = async (t) => { await page.locator(".search input").fill(t); await page.waitForTimeout(120); };
-  await nav(page, "Biblioteca"); assert.equal(await found(), catalog.works.length);
+  const { page } = h, found = async () => Number(await data(page, "[data-found]", "found")), search = async (t) => { await page.locator(".search input").fill(t); await page.waitForTimeout(120); }, shows = (n) => until(`${n} pieces`, async () => (await found()) === n);
+  await nav(page, "Biblioteca"); await shows(catalog.works.length);
   // Every collection of the menu, with the number it promises.
   for (const row of await page.locator(".nav-item.sub").all()) { const n = Number((await row.locator("small").innerText()).replace(".", "")); await row.click(); assert.equal(await row.getAttribute("aria-current"), "page"); await until(await row.innerText(), async () => (await found()) === n); }
   await nav(page, "Biblioteca"); await until("all again", async () => (await found()) === catalog.works.length);
   for (const [t, want] of [["para elisa", /Elisa/], ["CHOPIN nocturno", /Nocturno/], ["noche de paz", /Noche de paz/], ["cumpleaños", /[Cc]umplea/]]) { await search(t); assert.match(await page.locator(".piece-open").first().getAttribute("aria-label"), want); }
-  await search("zzzzz"); assert.equal(await found(), 0); await page.getByRole("button", { name: "Ver todo" }).click(); assert.equal(await found(), catalog.works.length);
+  await search("zzzzz"); await shows(0); await page.getByRole("button", { name: "Ver todo" }).click(); await shows(catalog.works.length);
   await page.getByRole("button", { name: "Filtros" }).click(); const sel = (n) => page.locator(".filters select").nth(n);
-  await sel(0).selectOption("9"); assert.equal(await found(), catalog.works.filter((w) => w.versions.some((v) => v.level >= 9)).length); await sel(5).selectOption({ index: 1 }); await page.getByRole("button", { name: "Quitar filtros" }).click(); await sel(3).selectOption("octaves"); assert.equal(await found(), catalog.works.filter((w) => w.versions.some((v) => v.techniques.includes("octaves"))).length); await page.getByRole("button", { name: "Quitar filtros" }).click();
+  await sel(0).selectOption("9"); await shows(catalog.works.filter((w) => w.versions.some((v) => v.level >= 9)).length); await sel(5).selectOption({ index: 1 }); await page.getByRole("button", { name: "Quitar filtros" }).click(); await sel(3).selectOption("octaves"); await shows(catalog.works.filter((w) => w.versions.some((v) => v.techniques.includes("octaves"))).length); await page.getByRole("button", { name: "Quitar filtros" }).click();
   for (const s of ["level", "title", "composer", "short", "recent", "popular"]) { await page.getByLabel("Ordenar por").selectOption(s); assert.ok(await page.locator(".piece-card").count() >= 12, s); }
   await page.getByLabel("Ver lista").click(); assert.ok(await page.locator(".piece-row").count() > 10); await page.getByLabel("Ver carátulas").click();
   // Scrolling brings the rest, and covers that load.
-  await page.evaluate(async () => { const c = document.querySelector(".content"); for (let i = 0; i < 60; i++) { c.scrollTop = c.scrollHeight; await new Promise((r) => setTimeout(r, 40)); } }); assert.equal(await page.locator(".piece-card").count(), catalog.works.length);
+  await page.evaluate(async () => { const c = document.querySelector(".content"); const all = Number(document.querySelector("[data-found]").dataset.found), t = performance.now(); while (document.querySelectorAll(".piece-card").length < all && performance.now() - t < 30000) { c.scrollTop = c.scrollHeight; await new Promise((r) => setTimeout(r, 40)); } }); assert.equal(await page.locator(".piece-card").count(), catalog.works.length);
   // Favourite: heart, menu count, survives a restart of the window.
   await search("para elisa"); await page.locator(".piece-card").first().hover(); await page.locator(".piece-card .love").first().click(); await until("menu count", async () => (await page.locator(".nav-item.sub", { hasText: "Favoritas" }).locator("small").innerText()) === "1");
-  await page.reload(); await page.waitForSelector(".sidebar"); await nav(page, "Favoritas"); assert.equal(await found(), 1);
+  await page.reload(); await page.waitForSelector(".sidebar"); await nav(page, "Favoritas"); await shows(1);
   // The piece: versions, credits and the way to the source.
   await page.locator(".piece-open").first().click(); const versions = page.locator(".versions [data-version]"); assert.ok(await versions.count() >= 3); await versions.nth(2).click(); assert.equal(await versions.nth(2).getAttribute("aria-checked"), "true");
   for (const b of await page.locator(".credits .link").all()) await b.click(); await until("links", () => links(h).some((l) => l.startsWith("https://musescore.com/")) && links(h).some((l) => l.startsWith("https://commons.wikimedia.org/")));
-  await page.getByRole("button", { name: "Volver" }).click(); assert.equal(await found(), 1);
+  await page.getByRole("button", { name: "Volver" }).click(); await shows(1);
 });
 part("listening", async (h) => {
   const { page } = h, pos = async () => Number(await page.getByLabel("Posición").inputValue()); await nav(page, "Clásica"); await page.locator(".piece-card").first().hover(); await page.locator(".piece-card .listen").first().click();
@@ -250,9 +251,9 @@ part("microphone", async (h) => {
   }
   // In time: what is heard late still counts at the moment it was played.
   await group(page, "Modo", "A tempo"); await group(page, "Manos", "Derecha"); for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowUp"); await page.getByTestId("play").click(); await until("counting in", async () => (await data(page, ".practice", "active")) === "true");
-  await page.evaluate(async () => { const s = window.__s, done = new Set(); while (s.active) { const j = s.judge; if (j && s.running) for (const x of j.expected) if (!done.has(x) && s.player.position >= x.ms) { done.add(x); void window.__room.hit(x.midi, Math.min(0.4, x.dms / 1000)); } await new Promise((r) => setTimeout(r, 3)); } });
+  await page.evaluate(async () => { const s = window.__s, done = new Set(); while (s.active) { const j = s.judge; if (j && s.running) for (const x of j.expected) if (!done.has(x) && s.player.position >= x.ms + s.options.latencyMs * s.options.speed) { done.add(x); void window.__room.hit(x.midi, Math.min(0.4, x.dms / 1000)); } await new Promise((r) => setTimeout(r, 3)); } });
   await page.waitForSelector(".result", { timeout: 60000 }); const t = (await call(page, "progress")).recent[0].result; console.log("    a tempo", JSON.stringify({ hit: t.hit, total: t.total, wrong: t.wrong, bias: t.biasMs, rhythm: t.rhythm, stars: t.stars })); assert.ok(t.hit >= t.total * 0.92 && t.wrong <= t.total * 0.06 && Math.abs(t.biasMs) < 45 && t.rhythm > 80, JSON.stringify({ ...t, bars: 0 }));
-}, { piano: false, seconds: 200 });
+}, { piano: false, seconds: 200, alone: true });
 part("latency", async (h) => {
   const { page } = h; await tab(page, "piano"); await page.getByRole("button", { name: "Medir la latencia" }).click();
   await page.evaluate(async () => { const seen = () => document.querySelectorAll(".beats .on, .beats .ok").length; let last = 0; const t = performance.now(); while (performance.now() - t < 11500) { const n = seen(); if (n !== last) { last = n; setTimeout(() => window.__piano.tap(60, 80, 30), 60); } await new Promise((r) => setTimeout(r, 3)); } }); await until("a reading", () => page.locator(".calibrate b").count(), 6000); const ms = parseInt(await page.locator(".calibrate b").innerText(), 10); assert.ok(ms > 0 && ms < 200, String(ms)); await page.locator(".calibrate .button.primary").click(); await until("kept", async () => (await call(page, "settingsGet")).latencyMs === ms);
@@ -305,11 +306,14 @@ part("news and donations", async (h) => {
 
 // Every screen, both languages, both themes, four widths: nothing sticks out, nothing without a name.
 /** Sets up the simulated provider by hand, as a person would, and stars these models. */
-async function connect(page, ai, models) {
+async function connect(page, ai, models, h) {
   await tab(page, "ai"); await page.locator(".settings-section .switch").first().click(); await page.locator("[data-provider=custom] > button").click();
   const box = page.locator("[data-provider=custom] .provider-body"); await box.locator("input").first().fill(ai.base); await box.locator("form").first().getByRole("button").click();
-  await box.locator("input[type=password]").fill("clave-de-prueba"); await box.locator("form").nth(1).getByRole("button").first().click(); await until("the key is saved", () => page.locator("[data-provider=custom] small.good").count());
-  await box.getByRole("button", { name: "Cargar modelos" }).click(); for (const m of models) await page.locator(`[data-star=${m}]`).click(); await page.screenshot({ path: "test-results/e2e/ai-settings.png" });
+  // A Linux without a keyring has nowhere safe for a key: the app says so and does not take it. This provider works without one.
+  const vault = (await call(page, "aiStatus")).encryptionAvailable; if (process.platform !== "linux" && !h?.noVault) assert.ok(vault, "a place for the key");
+  if (vault) { await box.locator("input[type=password]").fill("clave-de-prueba"); await box.locator("form").nth(1).getByRole("button").first().click(); await until("the key is saved", () => page.locator("[data-provider=custom] small.good").count()); }
+  else { assert.equal(await box.locator("input[type=password]").isDisabled(), true); assert.match(await page.locator(".ai-safe").innerText(), /no se pueden guardar claves/); await assert.rejects(call(page, "aiKey", { provider: "custom", key: "clave-de-prueba" })); }
+  await box.getByRole("button", { name: "Cargar modelos" }).click(); for (const m of models) await page.locator(`[data-star=${m}]`).click(); await page.screenshot({ path: "test-results/e2e/ai-settings.png" }); return vault;
 }
 const withAi = (f) => async (h) => { const ai = await fakeProvider(); try { await f(h, ai); } finally { ai.close(); } };
 const pickModel = async (page, m) => page.locator(".model-picker select").first().selectOption(`custom|${m}`);
@@ -352,12 +356,12 @@ part("coming back", async (h) => {
 }, { seconds: 300 });
 part("ai composer", withAi(async (h, ai) => {
   const { page } = h; await page.locator("[data-nav=composer]").click(); assert.equal(await page.getByTestId("compose").isDisabled(), true); assert.equal(await page.locator(".ai-setup").count(), 1);
-  await connect(page, ai, ["torpe", "roto", "lento", "sin-saldo"]);
-  const saved = fs.readdirSync(path.join(h.data, "secrets")); assert.equal(saved.length, 1); assert.ok(!fs.readFileSync(path.join(h.data, "secrets", saved[0])).includes("clave-de-prueba")); assert.ok(!JSON.stringify(await call(page, "settingsGet")).includes("clave-de-prueba"));
+  const vault = await connect(page, ai, ["torpe", "roto", "lento", "sin-saldo"]);
+  if (vault) { const saved = fs.readdirSync(path.join(h.data, "secrets")); assert.equal(saved.length, 1); assert.ok(!fs.readFileSync(path.join(h.data, "secrets", saved[0])).includes("clave-de-prueba")); } else assert.ok(!fs.existsSync(path.join(h.data, "secrets")), "no key anywhere"); assert.ok(!JSON.stringify(await call(page, "settingsGet")).includes("clave-de-prueba"));
   await page.locator("[data-nav=composer]").click(); await pickModel(page, "torpe"); await page.locator(".idea textarea").fill("Algo sereno, como El Señor de los Anillos"); await page.locator("[data-ask=level]").fill("3"); await page.locator("[data-ask=style]").selectOption("cinematic"); await page.locator("[data-ask=tonic]").selectOption("D"); await page.locator("[data-ask=mode]").selectOption("minor"); await page.locator("[data-ask=meter]").selectOption("3/4");
   await page.locator("[data-ask=collection]").selectOption("+"); await page.locator("dialog input").fill("Mis bandas sonoras"); await page.locator("dialog .button.primary").click(); await until("the new collection is chosen", async () => (await page.locator("[data-ask=collection] option:checked").innerText()) === "Mis bandas sonoras");
   await page.getByTestId("compose").click(); await page.waitForSelector("[data-made]", { timeout: 30000 }); await page.screenshot({ path: "test-results/e2e/ai-composed.png" });
-  assert.ok(ai.seen.length >= 2, "the broken bars went back"); assert.match(ai.seen[1].text, /bar 3, right: the lengths add up to 2 and must be 3/); assert.match(ai.seen[1].text, /H9:4/); assert.equal(ai.seen[0].key, "Bearer clave-de-prueba"); assert.match(ai.seen[0].text, /Señor de los Anillos[\s\S]*cinematic[\s\S]*3\/4[\s\S]*Tonic D, minor/);
+  assert.ok(ai.seen.length >= 2, "the broken bars went back"); assert.match(ai.seen[1].text, /bar 3, right: the lengths add up to 2 and must be 3/); assert.match(ai.seen[1].text, /H9:4/); assert.equal(ai.seen[0].key, vault ? "Bearer clave-de-prueba" : undefined); assert.match(ai.seen[0].text, /Señor de los Anillos[\s\S]*cinematic[\s\S]*3\/4[\s\S]*Tonic D, minor/);
   let p = await call(page, "progress"); const one = p.imports[0], mine = p.collections.find((c) => c.name === "Mis bandas sonoras"); assert.deepEqual(mine.pieces, [one.id]); assert.equal(one.analysis.beats, 3); assert.equal(one.analysis.key, -1); assert.equal(one.ai.request.level, 3);
   // It is a score like any other: it is listened to, practised to the end and evaluated.
   await page.locator(".made .button.primary").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); await group(page, "Modo", "Guiado"); await page.locator(".play").click(); await playGuided(page); await page.waitForSelector("dialog.result", { timeout: 15000 }); assert.ok(Number(await data(page, "dialog.result", "accuracy")) >= 99); await page.getByRole("button", { name: "Salir", exact: true }).last().click();
@@ -370,14 +374,19 @@ part("ai composer", withAi(async (h, ai) => {
   await page.getByRole("button", { name: "Eliminar colección" }).click(); await page.locator("dialog .danger").click(); await until("only the grouping goes", async () => { const x = await call(page, "progress"); return !x.collections.some((c) => c.id === mine.id) && x.imports.length === 2; });
 }), { seconds: 200 });
 part("ai failures", withAi(async (h, ai) => {
-  const { page } = h; await connect(page, ai, ["roto", "lento", "sin-saldo"]); await page.locator("[data-nav=composer]").click(); await page.locator(".idea textarea").fill("Un vals");
+  const { page } = h, vault = await connect(page, ai, ["roto", "lento", "sin-saldo"]); await page.locator("[data-nav=composer]").click(); await page.locator(".idea textarea").fill("Un vals");
   await pickModel(page, "roto"); await page.getByTestId("compose").click(); await until("it says so", async () => /no ha escrito una partitura/.test(await page.locator(".ask [role=alert]").innerText()), 20000); assert.equal(ai.seen.length, 3);
   await pickModel(page, "sin-saldo"); await page.getByTestId("compose").click(); await until("no credit", async () => /saldo/.test(await page.locator(".ask [role=alert]").innerText()));
   await pickModel(page, "lento"); await page.getByTestId("compose").click(); await page.locator(".working .button").click(); await until("cancelled", () => page.getByTestId("compose").count()); assert.equal((await call(page, "progress")).imports.length, 0);
   // Leaving the screen does not lose the piece.
   await page.getByTestId("compose").click(); await page.locator("[data-nav=home]").click(); await until("it arrives anyway", async () => /Compositor IA/.test(await page.locator(".toasts").innerText()), 25000); assert.equal((await call(page, "progress")).imports.length, 1);
-  await tab(page, "ai"); await page.locator("[data-provider=custom] > button").click(); await page.getByRole("button", { name: "Borrar clave" }).click(); await until("the key is gone", () => fs.readdirSync(path.join(h.data, "secrets")).length === 0);
+  if (!vault) return; await tab(page, "ai"); await page.locator("[data-provider=custom] > button").click(); await page.getByRole("button", { name: "Borrar clave" }).click(); await until("the key is gone", () => fs.readdirSync(path.join(h.data, "secrets")).length === 0);
 }), { seconds: 150 });
+// A computer with nowhere safe to keep a key, as a Linux without a keyring.
+part("ai without a vault", withAi(async (h, ai) => {
+  const { page } = h; await h.app.evaluate(({ safeStorage }) => { safeStorage.isEncryptionAvailable = () => false; }); assert.equal(await connect(page, ai, ["bueno"], { noVault: true }), false);
+  await page.locator("[data-nav=composer]").click(); await page.locator(".idea textarea").fill("Un vals"); await page.getByTestId("compose").click(); await page.waitForSelector("[data-made]", { timeout: 30000 }); assert.equal(ai.seen[0].key, undefined); assert.ok(!fs.existsSync(path.join(h.data, "secrets")), "no key anywhere");
+}));
 part("ai tutor", withAi(async (h, ai) => {
   const { page } = h; await call(page, "exerciseDone", { type: "bass", level: 1, right: 4, total: 10 }); await page.reload(); await page.waitForSelector(".app"); await page.evaluate(() => window.__piano.plug()); await connect(page, ai, ["bueno"]);
   await page.locator("[data-nav=tutor]").click(); await page.locator(".idea textarea").fill("mano izquierda"); await page.screenshot({ path: "test-results/e2e/ai-tutor.png" }); await page.getByTestId("prepare").click(); await page.waitForSelector(".drill-plan", { timeout: 20000 }); await page.screenshot({ path: "test-results/e2e/ai-session.png" });
@@ -411,7 +420,9 @@ for (const [k, [language, theme, width]] of [["es", "light", 1440], ["en", "dark
 const words = process.argv.slice(2), todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
 fs.mkdirSync(path.join(ROOT, "test-results/e2e"), { recursive: true }); process.chdir(ROOT);
 todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); const total = todo.length;
-await Promise.all(Array.from({ length: Math.min(WORKERS, total) }, async () => {
+// What is judged against the sound clock goes last and by itself: on a small machine another copy of the app would upset it.
+const alone = process.env.CI ? todo.filter(([, x]) => x.options.alone) : [], shared = todo.filter((x) => !alone.includes(x));
+const work = async (todo) => {
   while (todo.length) {
     const [name, { f, options }] = todo.shift(), t = Date.now(), dir = options.files ? fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-files-")) : null; let h;
     try {
@@ -421,5 +432,6 @@ await Promise.all(Array.from({ length: Math.min(WORKERS, total) }, async () => {
     } catch (e) { failed.push(name); console.log(`FAIL ${name}: ${String(e.message).split("\n").slice(0, 14).join("\n     ").slice(0, 900)}`); await h?.page.screenshot({ path: `test-results/e2e/FAIL-${name.replace(/\W+/g, "-")}.png` }).catch(() => {}); }
     await h?.close().catch(() => {}); if (h) fs.rmSync(h.data, { recursive: true, force: true }); if (dir) fs.rmSync(dir, { recursive: true, force: true });
   }
-}));
+};
+await Promise.all(Array.from({ length: Math.min(WORKERS, total) }, () => work(shared))); await work(alone);
 console.log(`${total - failed.length}/${total} parts in ${Math.round((Date.now() - T0) / 1000)} s${failed.length ? `. Failed: ${failed.join(", ")}` : ""}`); process.exit(failed.length ? 1 : 0);
