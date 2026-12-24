@@ -3,6 +3,7 @@
  * the page is an approximation: onsets go to the nearest sixteenth or triplet
  * eighth, and each hand is written as chords in one voice.
  */
+import { withAccidentals } from "./accidentals.ts";
 import { spell } from "./theory.ts";
 interface Raw { tick: number; end: number; midi: number; vel: number; track: number; channel: number }
 export interface MidiSong { division: number; notes: Raw[]; tempo: { tick: number; bpm: number }[]; meter: { tick: number; beats: number; unit: number }[]; key: number; title: string }
@@ -100,5 +101,5 @@ export function midiToMusicXml(b: Uint8Array, name = ""): { xml: string; title: 
     const tempo = s.tempo.filter((x) => { const a = (x.tick / s.division) * G; return a >= m.at - (i ? 0 : 1) && a < m.at + m.len; })[0], bpm = Math.round(tempo?.bpm ?? (i ? last : 120)), changed = bpm !== last; last = bpm;
     return `<measure number="${i + 1}">${i === 0 || m.fresh ? `<attributes>${i === 0 ? `<divisions>${G}</divisions><key><fifths>${Math.max(-7, Math.min(7, s.key))}</fifths></key>` : ""}<time><beats>${m.beats}</beats><beat-type>${m.unit}</beat-type></time>${i === 0 ? '<staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef>' : ""}</attributes>` : ""}${changed ? `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${bpm}</per-minute></metronome></direction-type><sound tempo="${bpm}"/></direction>` : ""}${staff(sides[0], m, 1)}<backup><duration>${m.len}</duration></backup>${staff(sides[1], m, 2)}</measure>`;
   }).join("");
-  return { title, xml: `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${esc(title)}</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>` };
+  return { title, xml: withAccidentals(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${esc(title)}</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`) };
 }

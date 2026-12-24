@@ -5,6 +5,7 @@
  *   "C4 D4:.5 E4:.5 F4+A4:2 r | G4/3' (C5 B4) !p A4:4"
  *   pitch+pitch : beats /finger ' staccato ( ) slur !dynamic  r rest  ~ tied to the next  | bar line (only for reading)
  */
+import { withAccidentals } from "./accidentals.ts";
 import { spell } from "./theory.ts";
 export interface Ev { midi: number[]; beats: number; finger?: number; staccato?: boolean; accent?: boolean; slurOn?: boolean; slurOff?: boolean; dyn?: string; names?: string[]; tie?: "start" | "stop" | "both"; /** One for each note of a chord. */ fingers?: number[]; /** Chord symbol written above, such as Am7 or C/E. */ harmony?: string }
 export interface Example { r?: string; l?: string; key?: number; time?: [number, number]; bpm?: number; clef?: "G" | "F"; pedal?: boolean; title?: string }
@@ -81,7 +82,7 @@ export function toMusicXml(x: Example): string {
     const up = two || x.r ? (R[i] ? notesXml(R[i], 1, 1, unit) : rest(1)) : notesXml(L[i], 1, 1, unit);
     body += `<measure number="${i + 1}">${i === 0 ? `<attributes><divisions>${DIV}</divisions><key><fifths>${x.key ?? 0}</fifths></key><time><beats>${beats}</beats><beat-type>${unit}</beat-type></time>${two ? "<staves>2</staves>" + clef("G", 1) + clef("F", 2) : clef(single, 1)}</attributes><direction><sound tempo="${x.bpm ?? 80}"/></direction>` : ""}${x.pedal ? '<direction placement="below"><direction-type><pedal type="start" line="no" sign="yes"/></direction-type><staff>1</staff></direction>' : ""}${up}${two ? `<backup><duration>${len * DIV}</duration></backup>${L[i] ? notesXml(L[i], 2, 5, unit) : rest(2)}` : ""}${x.pedal ? '<direction placement="below"><direction-type><pedal type="stop" line="no" sign="yes"/></direction-type><staff>1</staff></direction>' : ""}${i === n - 1 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ""}</measure>`;
   }
-  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`;
+  return withAccidentals(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`);
 }
 /** Bars that already have their notes, each with its own length and time signature. */
 export interface Bar { r: Ev[]; l: Ev[]; beats: number; unit: number; len: number }
@@ -95,7 +96,7 @@ export function writeBars(list: Bar[], o: { key: number; bpm: number; title: str
     time = now; const up = hand(o.hands === "L" ? b.l : b.r, 1, b), down = two ? `<backup><duration>${b.len * DIV}</duration></backup>${hand(b.l, 2, b)}` : "";
     body += `<measure number="${i + 1}"${short ? ' implicit="yes"' : ""}>${attributes}${up}${down}${i === list.length - 1 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ""}</measure>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${safe}</work-title></work><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`;
+  return withAccidentals(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${safe}</work-title></work><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`);
 }
 /** The same example as sound. */
 export function toSound(x: Example) {
