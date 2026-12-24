@@ -4,7 +4,7 @@ import type { AnnouncementRefreshResult, AnnouncementsState } from "./announceme
 import type { PracticeResult } from "../src/engine/practice";
 import type { Analysis } from "../src/engine/difficulty";
 import { DEFAULT_AI, type AiSettings, type AiStatus, type ApiProvider, type ModelChoice, type ProviderModel } from "./ai/config";
-import type { ComposeRequest, Retry, TutorRequest } from "./ai/music";
+import type { ComposeRequest, Retry, Step, TutorRequest } from "./ai/music";
 import type { ModelInfo } from "./ai/reasoning";
 import type { CustomSession } from "../src/music/custom";
 import type { Review } from "./review";
@@ -93,7 +93,7 @@ export interface Commands {
   aiKeyWorks: { in: { provider: ApiProvider }; out: boolean | null };
   aiModels: { in: { provider: ApiProvider }; out: ProviderModel[] };
   aiModelInfo: { in: ModelChoice; out: ModelInfo };
-  aiCompose: { in: { id: string; choice: ModelChoice; request: ComposeRequest; retry?: Retry }; out: string };
+  aiCompose: { in: { id: string; choice: ModelChoice; request: ComposeRequest; retry?: Retry; step?: Step }; out: string };
   aiTutor: { in: { id: string; choice: ModelChoice; request: TutorRequest; retry?: Retry }; out: string };
   aiCancel: { in: { id: string }; out: void };
   readerStatus: { in: void; out: ReaderState };

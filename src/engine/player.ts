@@ -1,5 +1,7 @@
 /** Transport: keeps the place in the score and schedules sound a little ahead of it. */
 import type { Hand, ScoreModel, ScoreNote } from "./model.ts";
+import { msAt } from "./model.ts";
+import { soundsOf, type Sound } from "./ornaments.ts";
 import type { AudioOut } from "./synth.ts";
 
 export interface PlayerOptions {
@@ -24,6 +26,8 @@ export class Player {
   /** Clock time at which `pos` is reached. */
   private anchor = 0;
   private next = 0;
+  /** Every key press in order: a trill is many for a single note. */
+  private sounds: Sound[] = [];
   private nextBeat = 0;
   private beats: { ms: number; strong: boolean }[] = [];
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -32,7 +36,7 @@ export class Player {
   constructor(private out: AudioOut, private every: (f: () => void, ms: number) => ReturnType<typeof setInterval> = (f, ms) => setInterval(f, ms), private clear: (t: ReturnType<typeof setInterval>) => void = (t) => clearInterval(t)) {}
 
   load(model: ScoreModel) {
-    this.pause(); this.model = model; this.pos = 0; this.beats = beatsOf(model); this.options = { ...this.options, range: null };
+    this.pause(); this.model = model; this.pos = 0; this.beats = beatsOf(model); this.sounds = model.notes.flatMap(soundsOf).sort((a, b) => a.ms - b.ms); this.options = { ...this.options, range: null };
   }
   set(o: Partial<PlayerOptions>) {
     const at = this.position, was = this.playing;
@@ -79,8 +83,7 @@ export class Player {
     this.timer = this.every(() => this.tick(), TICK); this.tick();
   }
   private index() {
-    const n = this.model!.notes;
-    this.next = lower(n, this.pos - 1); this.nextBeat = this.beats.findIndex((b) => b.ms >= this.pos - 1);
+    this.next = lower(this.sounds, this.pos - 1); this.nextBeat = this.beats.findIndex((b) => b.ms >= this.pos - 1);
     if (this.nextBeat < 0) this.nextBeat = this.beats.length;
   }
   private stopClock() { if (this.timer) this.clear(this.timer); this.timer = null; this.playing = false; this.counting = null; this.out.silence(); }
@@ -89,9 +92,9 @@ export class Player {
     if (!m || !this.playing) return;
     const { speed, hands, metronome } = this.options, now = this.out.now();
     const upTo = this.pos + (now + AHEAD - this.anchor) * 1000 * speed, end = this.endMs, at = (ms: number) => this.anchor + (ms - this.pos) / 1000 / speed;
-    while (this.next < m.notes.length && m.notes[this.next].ms <= upTo && m.notes[this.next].ms < end - 0.5) {
-      const n = m.notes[this.next++];
-      if (hands.includes(n.hand)) this.out.play(n.midi, n.vel, at(n.ms), this.lengthOf(n) / 1000 / speed, "accompaniment");
+    while (this.next < this.sounds.length && this.sounds[this.next].ms <= upTo && this.sounds[this.next].ms < end - 0.5) {
+      const s = this.sounds[this.next++], n = s.note;
+      if (hands.includes(n.hand)) this.out.play(s.midi, n.vel, at(s.ms), (s.last ? Math.max(70, this.lengthOf(n) - (s.ms - n.ms)) : s.dms * 0.97) / 1000 / speed, "accompaniment");
     }
     while (this.nextBeat < this.beats.length && this.beats[this.nextBeat].ms <= upTo && this.beats[this.nextBeat].ms < end - 0.5) {
       const b = this.beats[this.nextBeat++];
@@ -118,7 +121,7 @@ export class Player {
     return Math.max(70, n.dms * 0.97);
   }
 }
-function lower(n: ScoreNote[], ms: number) { let a = 0, b = n.length; while (a < b) { const c = (a + b) >> 1; if (n[c].ms < ms) a = c + 1; else b = c; } return a; }
+function lower(n: Sound[], ms: number) { let a = 0, b = n.length; while (a < b) { const c = (a + b) >> 1; if (n[c].ms < ms) a = c + 1; else b = c; } return a; }
 /** Compound bars (6/8, 9/8, 12/8) are felt in dotted beats. */
 export function countBeats(beats: number, unit: number) {
   if (unit === 8 && beats % 3 === 0 && beats > 3) return { count: beats / 3, quarters: 1.5 };
@@ -127,10 +130,10 @@ export function countBeats(beats: number, unit: number) {
 export function beatsOf(m: ScoreModel) {
   const out: { ms: number; strong: boolean }[] = [];
   m.measures.forEach((bar, i) => {
-    const end = m.measures[i + 1]?.q ?? m.totalQ, endMs = m.measures[i + 1]?.ms ?? m.totalMs, { quarters } = countBeats(bar.beats, bar.unit), len = end - bar.q;
+    const bent = m.tempo.some((t) => t.q > bar.q + 0.01 && t.q < (m.measures[i + 1]?.q ?? m.totalQ) - 0.01), end = m.measures[i + 1]?.q ?? m.totalQ, endMs = m.measures[i + 1]?.ms ?? m.totalMs, { quarters } = countBeats(bar.beats, bar.unit), len = end - bar.q;
     // An upbeat bar is counted backwards from the next one.
     const full = (bar.beats * 4) / bar.unit, shift = i === 0 && len < full - 0.05 ? (len % quarters) : 0;
-    for (let q = shift; q < len - 0.05; q += quarters) out.push({ ms: bar.ms + ((endMs - bar.ms) * q) / Math.max(len, 0.001), strong: q < 0.01 && !(i === 0 && len < full - 0.05) });
+    for (let q = shift; q < len - 0.05; q += quarters) out.push({ ms: bent ? msAt(m, bar.q + q) : bar.ms + ((endMs - bar.ms) * q) / Math.max(len, 0.001), strong: q < 0.01 && !(i === 0 && len < full - 0.05) });
   });
   return out;
 }

@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { FileMusic, Music4, Play, Square, WandSparkles } from "lucide-react";
 import { AI_COLLECTION, STUDY_COLLECTION, type ImportedPiece } from "../../shared/api";
-import { METERS, MOODS, NEW_PIECE, SECONDS, SPEEDS, STYLES, TONICS, type ComposeRequest } from "../../shared/ai/music";
-import { composePiece, composing, failure, useJob } from "../ai";
+import { LONG, METERS, MOODS, NEW_PIECE, SECONDS, SPEEDS, STYLES, TONICS, type ComposeRequest } from "../../shared/ai/music";
+import { composePiece, composing, failure, forgetHalf, halfDone, useJob } from "../ai";
 import { collectionName, NameDialog } from "../components/Collections";
 import { Cover } from "../components/Cover";
 import { ModelPicker } from "../components/ModelPicker";
@@ -11,6 +11,7 @@ import { Level, PieceCard } from "../components/Pieces";
 import { Button, Segmented } from "../components/ui";
 import { useLanguage, useT, type T } from "../i18n";
 import { listen } from "../listen";
+import type { At } from "../music/composer";
 import { durationText } from "../music/theory";
 import { useApp } from "../state";
 import { TECHNIQUES } from "./Library";
@@ -26,7 +27,8 @@ const IDEAS: Pair[] = [
   ["Un vals nostálgico y luminoso, como de película de animación", "A nostalgic, luminous waltz, like something from an animated film"],
   ["Una persecución de cine mudo, traviesa y rápida", "A silent-film chase, mischievous and quick"],
 ];
-const stageText = (s: string | null, t: T) => (s === "fixing" ? t("Corrigiendo lo que no encaja…", "Correcting what does not fit…") : s === "checking" ? t("Revisando compás a compás…", "Checking bar by bar…") : s === "measuring" ? t("Midiendo la dificultad…", "Measuring the difficulty…") : t("Escribiendo la pieza…", "Writing the piece…"));
+const stageText = (s: string | null, t: T, at?: At) => { const what = stageName(s, t); return at ? `${t(`Parte ${at.n} de ${at.of}`, `Part ${at.n} of ${at.of}`)} · ${at.name}. ${what}` : what; };
+const stageName = (s: string | null, t: T) => (s === "planning" ? t("Pensando la forma de la pieza…", "Thinking out the shape of the piece…") : s === "fixing" ? t("Corrigiendo lo que no encaja…", "Correcting what does not fit…") : s === "checking" ? t("Revisando compás a compás…", "Checking bar by bar…") : s === "measuring" ? t("Midiendo la dificultad…", "Measuring the difficulty…") : t("Escribiendo la música…", "Writing the music…"));
 export function Working({ text, onCancel }: { text: string; onCancel: () => void }) {
   const t = useT(), [s, setS] = useState(0);
   useEffect(() => { const id = setInterval(() => setS((x) => x + 1), 1000); return () => clearInterval(id); }, []);
@@ -42,7 +44,7 @@ export function Composer({ preset, collection }: { preset?: Partial<ComposeReque
   const [r, setR] = useState<ComposeRequest>(() => ({ ...NEW_PIECE, level: Math.max(1, Math.min(10, Math.round(profile.overall))), ...(preset ? {} : draft), ...preset, language: lang })), [target, setTarget] = useState(() => { const id = collection ?? (preset?.kind === "study" ? STUDY_COLLECTION : into); return progress.collections.some((c) => c.id === id) || id === STUDY_COLLECTION ? id : AI_COLLECTION; }), [naming, setNaming] = useState(false), out = useRef<HTMLDivElement>(null);
   const set = (p: Partial<ComposeRequest>) => setR((x) => ({ ...x, ...p })), study = r.kind === "study";
   useEffect(() => { if (!preset) { draft = r; into = target; } }, [r, target, preset]);
-  const made = progress.imports.filter((i) => i.ai), last = made.find((i) => i.id === job.result), found = last && shelf.byVersion.get(last.id);
+  const half = job.busy ? null : halfDone({ ...r, language: lang }, model), made = progress.imports.filter((i) => i.ai), last = made.find((i) => i.id === job.result), found = last && shelf.byVersion.get(last.id);
   useEffect(() => { if (job.result && !job.busy) document.querySelector("[data-made]")?.scrollIntoView({ block: "center" }); else if (job.busy || job.error) out.current?.scrollIntoView({ block: "nearest" }); }, [job.busy, job.result, job.error]);
   const start = () => { if (model) void composePiece({ ...r, language: lang }, model, setProgress, target); };
   const select = <V extends string | number>(id: string, label: string, value: V, options: [V, string][], on: (v: V) => void) => <label className="field"><span>{label}</span><select data-ask={id} value={value} onChange={(e) => on((typeof value === "number" ? Number(e.target.value) : e.target.value) as V)}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>;
@@ -60,6 +62,7 @@ export function Composer({ preset, collection }: { preset?: Partial<ComposeReque
         <div className="ask-main"><label className="field"><span>{t("Dificultad", "Difficulty")}: <b>{r.level}</b>/10{Math.round(profile.overall) === r.level ? ` · ${t("tu nivel", "your level")}` : ""}</span><input type="range" min={1} max={10} value={r.level} data-ask="level" onChange={(e) => set({ level: Number(e.target.value) })} /></label>
           <div className="field"><span>{t("Manos", "Hands")}</span><Segmented label={t("Manos", "Hands")} value={r.hands} onChange={(hands) => set({ hands })} options={[{ value: "L", label: t("Izquierda", "Left") }, { value: "both", label: t("Ambas", "Both") }, { value: "R", label: t("Derecha", "Right") }]} /></div>
           <div className="field"><span>{t("Duración", "Length")}</span><Segmented label={t("Duración", "Length")} value={r.seconds} onChange={(seconds) => set({ seconds })} options={SECONDS.map((n) => ({ value: n as number, label: n < 60 ? `${n} s` : `${n / 60} min` }))} /></div></div>
+        {r.seconds >= LONG && <p className="muted small">{t("Las piezas largas se escriben por partes: primero un plan y luego cada sección. Tardan varios minutos y hacen más consultas al modelo, así que cuestan más.", "Long pieces are written in parts: first a plan and then each section. They take several minutes and ask the model more times, so they cost more.")}</p>}
         <div className="ask-grid">
           {select("style", t("Estilo", "Style"), r.style, names(STYLE_NAMES, STYLES), (style) => set({ style }))}
           {select("mood", t("Carácter", "Mood"), r.mood, names(MOOD_NAMES, MOODS), (mood) => set({ mood }))}
@@ -71,7 +74,7 @@ export function Composer({ preset, collection }: { preset?: Partial<ComposeReque
           {select("collection", t("Guardar en", "Save in"), target, shelves, (v) => (v === "+" ? setNaming(true) : setTarget(v)))}
         </div>
         <ModelPicker feature="composer" />
-        <div ref={out}>{job.busy ? <Working text={stageText(job.stage, t)} onCancel={composing.cancel} /> : <div className="row"><Button type="submit" primary className="big" disabled={!model || (!r.idea.trim() && !r.base && !r.passage && r.style === "free" && r.mood === "free" && !r.focus)} data-testid="compose"><WandSparkles size={18} />{t("Componer", "Compose")}</Button></div>}
+        <div ref={out}>{job.busy ? <Working text={stageText(job.stage, t, job.at)} onCancel={composing.cancel} /> : <div className="row"><Button type="submit" primary className="big" disabled={!model || (!r.idea.trim() && !r.base && !r.passage && r.style === "free" && r.mood === "free" && !r.focus)} data-testid="compose"><WandSparkles size={18} />{half ? t(`Seguir donde se quedó (${half.done} de ${half.of})`, `Go on from where it stopped (${half.done} of ${half.of})`) : t("Componer", "Compose")}</Button>{half && <button type="button" className="link" onClick={() => { forgetHalf(); composing.set({ error: "" }); }}>{t("Empezar de cero", "Start from scratch")}</button>}</div>}
           {job.error && <p role="alert" className="bad">{failure(job.error, t)}</p>}</div>
       </form>
       {last && found && <section className="card made" data-made={last.id}><Cover work={found.work} size="m" eager /><div><h2>{last.title}</h2><p>{last.ai!.note}</p><p className="row"><Level n={last.analysis.level} /><span className="muted">{durationText(last.analysis.seconds)} · {last.analysis.bars} {t("compases", "bars")}{last.analysis.level !== last.ai!.request.level ? ` · ${t("pedías nivel", "you asked for level")} ${last.ai!.request.level}` : ""}</span></p>

@@ -78,6 +78,8 @@ export class Judge {
       if (step.notes.some((x) => x.midi === midi)) return { midi, state: "good", step: this.stepIndex };
       const next = this.steps[this.stepIndex + 1]?.notes.find((x) => x.midi === midi && !this.ahead.has(x));
       if (next && this.hitStep.size > 0) { this.ahead.set(next, { vel, ms }); return { note: next, midi, state: "good", step: this.stepIndex + 1 }; }
+      // The other keys of an ornament, before its note or after it. One of them may have been taken as the next notes of the tune.
+      if ([0, 1, 2, 3].some((k) => this.steps[this.stepIndex - k]?.notes.some((x) => x.near?.includes(midi)))) return { midi, state: "good", step: this.stepIndex };
       // The key just played bounces, or the finger settles again: not a mistake either.
       if (this.lastStep && ms - this.lastStep.ms < 140 && this.steps[this.lastStep.index]?.notes.some((x) => x.midi === midi)) return { midi, state: "good", step: this.stepIndex };
       this.addWrong(step.m); this.stepErrors.add(this.stepIndex);
@@ -113,8 +115,15 @@ export class Judge {
   private tempoOn(midi: number, vel: number, scoreMs: number): JudgeEvent {
     const e = this.tryOn(midi, vel, scoreMs);
     if (e) return e;
+    if (this.adorns(midi, scoreMs)) return { midi, state: "good" };
     this.addWrong(this.barAt(scoreMs - (this.options.latencyMs ?? 0) * this.options.speed));
     return { midi, state: "wrong" };
+  }
+  /** Whether a key belongs to an ornament that is being played now. */
+  private adorns(midi: number, scoreMs: number) {
+    const { speed } = this.options, ms = scoreMs - (this.options.latencyMs ?? 0) * speed;
+    for (let i = Math.max(0, this.sweep - 40); i < this.expected.length; i++) { const n = this.expected[i], d = (ms - n.ms) / speed; if (d < -WINDOW) break; if (n.near?.includes(midi) && ms <= n.ms + n.dms + WINDOW * speed) return true; }
+    return false;
   }
   /** The key press as one of the notes still open, or null: nothing is counted against the player. */
   tryOn(midi: number, vel: number, scoreMs: number): JudgeEvent | null {

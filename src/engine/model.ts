@@ -19,6 +19,10 @@ export interface ScoreNote {
   /** 1 to 5: the printed finger, or the one worked out. */
   finger?: number;
   grace?: boolean;
+  /** An ornament written on it, and how many semitones away its neighbours are in the key. */
+  orn?: { kind: "trill" | "mordent" | "upper" | "turn"; up: number; down: number };
+  /** Keys that belong to it besides its own: those of its ornament and its grace notes. Playing them is never a mistake. */
+  near?: number[];
 }
 
 export interface ScoreMeasure {
@@ -75,11 +79,13 @@ export function readMei(mei: string) {
   /** Sounding MIDI number of each note. Asking the engraver for them takes a millisecond each: five seconds in a long piece. */
   const pitchOf = new Map<string, number>();
   let natural = 0, noteId: string | undefined;
-  const measures: { id: string; label: string; beats: number; unit: number; dyn: [number, number, number][]; ped: [number, boolean][] }[] = [];
+  const measures: { id: string; label: string; beats: number; unit: number; dyn: [number, number, number][]; ped: [number, boolean][]; hair: { from: number; bars: number; to: number; up: boolean }[]; pace: [number, Pace][] }[] = [];
+  const orn = new Map<string, NonNullable<ScoreNote["orn"]>["kind"]>(), holds = new Set<string>(), place = new Map<string, { step: number; key: number }>(); let keyNow = 0;
   const staves = new Set<number>();
   let staff = 0, beats = 4, unit = 4, key: number | undefined, chordGrace = false, chordStaff: number | undefined;
   let cur: (typeof measures)[number] | undefined;
   const re = /<(\/?)([\w:]+)((?:\s[^<>]*?)?)(\/?)>([^<]*)/g;
+  let inWords: { t: number; text: string } | undefined;
   let inDynam: { t: number; staff: number; text: string } | undefined;
   for (let m = re.exec(mei); m; m = re.exec(mei)) {
     const [, close, name, tag, empty, text] = m;
@@ -91,10 +97,13 @@ export function readMei(mei: string) {
         if (word in DYNAMICS) cur.dyn.push([inDynam.t, inDynam.staff, DYNAMICS[word]]);
         inDynam = undefined;
       }
+      if ((name === "dir" || name === "tempo") && inWords && cur) { const kind = paceOf(inWords.text); if (kind) cur.pace.push([inWords.t, kind]); inWords = undefined; }
+      if (inWords) inWords.text += text;
       if (inDynam) inDynam.text += text;
       continue;
     }
     if (inDynam) inDynam.text += text;
+    if (inWords) inWords.text += text;
     switch (name) {
       case "meterSig": {
         const c = attr(tag, "count"), u = attr(tag, "unit");
@@ -105,12 +114,12 @@ export function readMei(mei: string) {
       }
       case "keySig": {
         const sig = attr(tag, "sig");
-        if (key === undefined && sig) key = sig === "0" ? 0 : Number.parseInt(sig, 10) * (sig.endsWith("f") ? -1 : 1);
+        if (sig) { keyNow = sig === "0" ? 0 : Number.parseInt(sig, 10) * (sig.endsWith("f") ? -1 : 1); key ??= keyNow; }
         break;
       }
       case "staffDef": staves.add(Number(attr(tag, "n"))); break;
       case "measure":
-        cur = { id: attr(tag, "xml:id")!, label: attr(tag, "n") ?? String(measures.length + 1), beats, unit, dyn: [], ped: [] };
+        cur = { id: attr(tag, "xml:id")!, label: attr(tag, "n") ?? String(measures.length + 1), beats, unit, dyn: [], ped: [], hair: [], pace: [] };
         measures.push(cur);
         break;
       case "staff": staff = Number(attr(tag, "n")); break;
@@ -123,6 +132,7 @@ export function readMei(mei: string) {
         const step = STEP[attr(tag, "pname") ?? ""], oct = Number(attr(tag, "oct.ges") ?? attr(tag, "oct"));
         noteId = undefined;
         if (step === undefined || !Number.isFinite(oct)) break;
+        place.set(id, { step: "cdefgab".indexOf(attr(tag, "pname")!), key: keyNow });
         noteId = empty ? undefined : id; natural = 12 * (oct + 1) + step;
         pitchOf.set(id, natural + (ACCID[attr(tag, "accid.ges") ?? attr(tag, "accid") ?? "n"] ?? 0));
         break;
@@ -135,6 +145,10 @@ export function readMei(mei: string) {
       case "dynam":
         inDynam = { t: Number(attr(tag, "tstamp") ?? 1), staff: Number(attr(tag, "staff") ?? 1), text };
         break;
+      case "dir": case "tempo": if (!empty) inWords = { t: Number(attr(tag, "tstamp") ?? 1), text }; break;
+      case "trill": case "turn": case "mordent": { const at = attr(tag, "startid")?.slice(1); if (at) orn.set(at, name === "mordent" && attr(tag, "form") === "upper" ? "upper" : name); break; }
+      case "fermata": { const at = attr(tag, "startid")?.slice(1); if (at) holds.add(at); break; }
+      case "hairpin": { const to = /^(?:(\d+)m\+)?([\d.]+)$/.exec(attr(tag, "tstamp2") ?? ""); if (cur && to) cur.hair.push({ from: Number(attr(tag, "tstamp") ?? 1), bars: Number(to[1] ?? 0), to: Number(to[2]), up: attr(tag, "form") === "cres" }); break; }
       case "pedal": {
         const dir = attr(tag, "dir"), t = Number(attr(tag, "tstamp") ?? 1);
         if (cur) {
@@ -146,7 +160,16 @@ export function readMei(mei: string) {
       }
     }
   }
-  return { staffOf, grace, pitchOf: /\strans\.(semi|diat)="(?!0")/.test(mei) ? new Map<string, number>() : pitchOf, measures, staves: [...staves].filter(Boolean).sort((a, b) => a - b), key: key ?? 0 };
+  return { orn, holds, place, performed: /<persName[^>]*role="performance"/.test(mei), staffOf, grace, pitchOf: /\strans\.(semi|diat)="(?!0")/.test(mei) ? new Map<string, number>() : pitchOf, measures, staves: [...staves].filter(Boolean).sort((a, b) => a - b), key: key ?? 0 };
+}
+
+type Pace = "slower" | "faster" | "back";
+const paceOf = (s: string): Pace | null => (/^\s*(rit|rall|ritard)/i.test(s) ? "slower" : /^\s*accel/i.test(s) ? "faster" : /^\s*a tempo/i.test(s) ? "back" : null);
+const SCALE = [0, 2, 4, 5, 7, 9, 11], signed = (step: number, key: number) => SCALE[step] + ("3041526".indexOf(String(step)) < key ? 1 : "6251403".indexOf(String(step)) < -key ? -1 : 0);
+/** Semitones to the notes above and below in the key. An altered note still has them one or two away. */
+function neighbours(p: { step: number; key: number }, midi: number) {
+  const pc = midi % 12, gap = (to: number) => { const d = (((to - pc) % 12) + 12) % 12; return Math.max(1, Math.min(2, d > 6 ? 1 : d)); };
+  return { up: gap(signed((p.step + 1) % 7, p.key)), down: gap(2 * pc - signed((p.step + 6) % 7, p.key)) };
 }
 
 /** Joins the engraver's time map with its MEI. `pitch` asks the engraver for the sounding MIDI number of a note, for the few that the MEI does not settle. */
@@ -183,19 +206,23 @@ export function buildModel(timemap: TimemapEntry[], mei: string, pitch: (id: str
       if (!Number.isFinite(p) || p < 21 || p > 108) continue;
       const n: ScoreNote = { id: b, q: e.qstamp, dq: 0, ms: e.tstamp, dms: 0, midi: p, hand: handOf(info.staffOf.get(b) ?? 1), m: Math.max(0, measures.length - 1), vel: 74 };
       if (info.grace.has(b)) n.grace = true;
+      const kind = info.orn.get(b), at = info.place.get(b); if (kind && at) n.orn = { kind, ...neighbours(at, p) };
       notes.push(n); open.set(id, n);
     }
   }
   for (const n of open.values()) { n.dq = Math.max(0.25, lastQ - n.q); n.dms = Math.max(120, lastMs - n.ms); }
   dyn.sort((a, b) => a.q - b.q);
+  hairpins(info.measures, measures, dyn);
   pedal.sort((a, b) => a.q - b.q || Number(a.down) - Number(b.down));
   let k = 0, v = 74;
   for (const n of notes) {
     while (k < dyn.length && dyn[k].q <= n.q + 1e-6) v = dyn[k++].v;
     n.vel = Math.min(124, v + (n.hand === "R" ? 4 : -4));
   }
+  adorned(notes);
   const playable = dedupe(notes.filter((n) => n.dq > 0 || n.grace));
   trueMeter(measures, total(notes, timemap));
+  if (info.performed) lastMs = perform(playable, measures, tempo, lastQ, info) ?? lastMs;
   return {
     notes: playable, measures, pedal, tempo: tempo.length ? tempo : [{ q: 0, ms: 0, bpm: 120 }],
     totalQ: lastQ, totalMs: lastMs,
@@ -203,6 +230,43 @@ export function buildModel(timemap: TimemapEntry[], mei: string, pitch: (id: str
     writtenMeasures: info.measures.length, key: info.key,
   };
 }
+
+type Written = ReturnType<typeof readMei>;
+/** Between two dynamics, a hairpin goes from one to the other; with none at its end, it moves by one degree. */
+function hairpins(written: Written["measures"], played: ScoreMeasure[], dyn: { q: number; staff: number; v: number }[]) {
+  const steps: typeof dyn = [], at = (m: ScoreMeasure, t: number) => m.q + Math.max(0, t - 1) * (4 / (written[m.written]?.unit ?? m.unit)), level = (q: number) => dyn.reduce((v, d) => (d.q <= q + 1e-6 ? d.v : v), 74);
+  played.forEach((m, i) => { for (const h of written[m.written]?.hair ?? []) {
+    const end = played[i + h.bars], a = at(m, h.from), b = end ? at(end, h.to) : a; if (b - a < 0.5) continue;
+    const from = level(a), next = dyn.find((d) => d.q > a + 0.1 && d.q <= b + 1.01), to = next && (h.up ? next.v > from : next.v < from) ? next.v : from + (h.up ? 13 : -13);
+    for (let q = a + 0.5; q <= b + 1e-6; q += 0.5) if (!next || q < next.q - 1e-6) steps.push({ q, staff: 0, v: from + ((to - from) * (q - a)) / (b - a) });
+  } });
+  dyn.push(...steps); dyn.sort((x, y) => x.q - y.q);
+}
+/** The keys that go with a note: its ornament and the small notes before it. */
+function adorned(notes: ScoreNote[]) {
+  const waiting: Record<Hand, { q: number; keys: number[] }> = { R: { q: 0, keys: [] }, L: { q: 0, keys: [] } };
+  for (const n of notes) {
+    const w = waiting[n.hand]; if (n.grace) { if (n.q - w.q > 1) w.keys = []; w.keys.push(n.midi); w.q = n.q; continue; }
+    const keys = [...(n.q - w.q < 1 ? w.keys : []), ...(n.orn ? [n.midi + n.orn.up, n.midi - n.orn.down] : [])]; w.keys = [];
+    if (keys.length) n.near = [...keys, n.midi];
+  }
+}
+/** Holds and gradual changes of pace, which the engraver draws but does not play. Rewrites every time in place and returns the length. */
+function perform(notes: ScoreNote[], measures: ScoreMeasure[], tempo: ScoreModel["tempo"], end: number, info: Written): number | null {
+  const marks = measures.flatMap((m) => (info.measures[m.written]?.pace ?? []).map(([t, kind]) => ({ q: m.q + Math.max(0, t - 1) * (4 / m.unit), kind }))).sort((a, b) => a.q - b.q);
+  const zones = marks.flatMap((k, i) => { if (k.kind === "back") return []; const bar = measures.findIndex((m, j) => k.q < (measures[j + 1]?.q ?? end) - 1e-6), limit = measures[bar + 4]?.q ?? end, marked = tempo.find((t) => t.q > k.q + 0.01 && t.bpm !== tempo.filter((x) => x.q <= k.q).at(-1)?.bpm)?.q ?? end; return [{ from: k.q, to: Math.min(limit, marked, marks[i + 1]?.q ?? end), gain: k.kind === "slower" ? -0.32 : 0.25 }]; });
+  const holds = notes.filter((n) => info.holds.has(n.id) && !n.grace).map((n) => ({ from: n.q, to: n.q + n.dq })); if (!zones.length && !holds.length) return null;
+  const edges = new Set<number>([0, end, ...tempo.map((t) => t.q), ...holds.flatMap((h) => [h.from, h.to])]); for (const z of zones) for (let q = z.from; q < z.to; q += 0.5) edges.add(q); for (const z of zones) edges.add(z.to);
+  const map: ScoreModel["tempo"] = []; let ms = 0, before = 0;
+  for (const q of [...edges].filter((x) => x >= 0 && x <= end).sort((a, b) => a - b)) {
+    if (map.length && q - before < 1e-4) continue; if (map.length) ms += ((q - before) * 60000) / map.at(-1)!.bpm;
+    const base = tempo.filter((t) => t.q <= q + 1e-6).at(-1)?.bpm ?? tempo[0]?.bpm ?? 120, z = zones.find((x) => q >= x.from - 1e-6 && q < x.to - 1e-6), held = holds.some((h) => q >= h.from - 1e-6 && q < h.to - 1e-6);
+    map.push({ q, ms, bpm: base * (z ? 1 + (z.gain * (q - z.from + 0.5)) / (z.to - z.from) : 1) * (held ? 0.6 : 1) }); before = q;
+  }
+  for (const n of notes) { const a = place(map, n.q); n.dms = place(map, n.q + n.dq) - a; n.ms = a; } for (const m of measures) m.ms = place(map, m.q);
+  tempo.splice(0, tempo.length, ...map); return place(map, end);
+}
+const place = (t: ScoreModel["tempo"], q: number) => { let a = 0, b = t.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (t[c].q <= q + 1e-6) a = c; else b = c - 1; } return t[a].ms + ((q - t[a].q) * 60000) / t[a].bpm; };
 
 /** Two voices on the same key at the same instant are one key press on a piano. */
 function dedupe(notes: ScoreNote[]): ScoreNote[] {

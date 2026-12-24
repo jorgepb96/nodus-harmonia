@@ -2,17 +2,17 @@
 import { useSyncExternalStore } from "react";
 import { STUDY_COLLECTION, AI_COLLECTION, type Language, type Progress } from "../shared/api";
 import { PROVIDERS, type AiSettings, type ModelChoice } from "../shared/ai/config";
-import type { ComposeRequest, DrillType, Retry, TutorRequest } from "../shared/ai/music";
+import type { ComposeRequest, DrillType, Retry, Step, TutorRequest } from "../shared/ai/music";
 import { SKILLS, type CoachInput, type Profile } from "./engine/coach";
 import type { Analysis } from "./engine/difficulty";
 import { Engraver } from "./engine/score";
 import type { T } from "./i18n";
-import { compose, type Stage } from "./music/composer";
+import { compose, type At, type Draft, type Stage } from "./music/composer";
 import { prepare, readRound, readSession, type CustomDrill } from "./music/custom";
 import type { Level } from "./music/exercises";
 import type { Shelf } from "./music/library";
 
-export type JobState = { busy: boolean; stage: Stage | null; error: string; result: string };
+export type JobState = { busy: boolean; stage: Stage | null; at?: At; error: string; result: string };
 const IDLE: JobState = { busy: false, stage: null, error: "", result: "" };
 class Job {
   state = IDLE; private listeners = new Set<() => void>(); private id = "";
@@ -35,15 +35,21 @@ export const failure = (e: string, t: T) => (e === "compose-unusable" ? t("El mo
 /** Favourites ready to use, the ones every selector offers. */
 export const favourites = (ai: AiSettings): ModelChoice[] => (Object.entries(ai.profiles) as [ModelChoice["provider"], { models: string[] }][]).flatMap(([provider, p]) => p.models.map((model) => ({ provider, model })));
 
+/** The long piece that was left half written by a failure, to go on from there: what is written has been paid for. */
+let left: { key: string; draft: Draft } | null = null;
+const same = (r: ComposeRequest, c: ModelChoice) => JSON.stringify([r, c.provider]);
+export const halfDone = (r: ComposeRequest, c: ModelChoice | null) => (c && left?.key === same(r, c) && left.draft.done.length ? { done: left.draft.done.length, of: left.draft.plan!.parts.length } : null);
+export const forgetHalf = () => { left = null; };
 /** Writes a piece, puts it in the library and in its collection, and returns its id. */
 export function composePiece(request: ComposeRequest, choice: ModelChoice, setProgress: (p: Progress) => void, collection: string = request.kind === "study" ? STUDY_COLLECTION : AI_COLLECTION) {
   return composing.run(async (id, alive) => {
     const engraver = new Engraver();
     try {
-      const c = await compose(request, (retry?: Retry) => { if (!alive()) throw new Error("cancelled"); return window.harmonia.call("aiCompose", { id, choice, request, retry }); }, (d): Promise<Analysis> => engraver.analyse(d), (stage) => alive() && composing.set({ stage }));
-      if (!alive()) return "";
+      const key = same(request, choice); if (left?.key !== key) left = { key, draft: { done: [] } }; const mine = left;
+      const c = await compose(request, (retry?: Retry, step?: Step) => { if (!alive()) throw new Error("cancelled"); return window.harmonia.call("aiCompose", { id, choice, request, retry, step }); }, (d): Promise<Analysis> => engraver.analyse(d), (stage, at) => alive() && composing.set({ stage, at }), mine.draft);
+      if (left === mine) left = null; if (!alive()) return "";
       const { base: _base, ...asked } = request; void _base;
-      const r = await window.harmonia.call("importAdd", { title: c.piece.title, composer: "", analysis: c.analysis, data: c.data, ai: { model: modelName(choice), note: c.piece.description, request: asked, piece: JSON.stringify(c.piece.raw).slice(0, 60000) }, collection });
+      const r = await window.harmonia.call("importAdd", { title: c.piece.title, composer: "", analysis: c.analysis, data: c.data, ai: { model: modelName(choice), note: c.piece.description, request: asked, piece: JSON.stringify(c.piece.raw).slice(0, 120000) }, collection });
       setProgress(r.progress); return r.id;
     } finally { engraver.close(); }
   }, (r) => r);

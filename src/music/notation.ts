@@ -3,29 +3,37 @@
  * and the same judge as the pieces of the library.
  *
  *   "C4 D4:.5 E4:.5 F4+A4:2 r | G4/3' (C5 B4) !p A4:4"
- *   pitch+pitch : beats /finger ' staccato ( ) slur !dynamic  r rest  ~ tied to the next  | bar line (only for reading)
+ *   pitch+pitch : beats /finger ' staccato > accent ^ fermata ( ) slur !dynamic  r rest  ~ tied to the next  | bar line (only for reading)
+ *   {tr} {mordent} {turn} ornaments, {B4-D5} grace notes before it; !cresc !dim hairpin up to the next dynamic, !rit !accel !atempo
  */
 import { withAccidentals } from "./accidentals.ts";
 import { spell } from "./theory.ts";
-export interface Ev { midi: number[]; beats: number; finger?: number; staccato?: boolean; accent?: boolean; slurOn?: boolean; slurOff?: boolean; dyn?: string; names?: string[]; tie?: "start" | "stop" | "both"; /** One for each note of a chord. */ fingers?: number[]; /** Chord symbol written above, such as Am7 or C/E. */ harmony?: string }
+export interface Ev { midi: number[]; beats: number; finger?: number; staccato?: boolean; accent?: boolean; slurOn?: boolean; slurOff?: boolean; dyn?: string; names?: string[]; tie?: "start" | "stop" | "both"; /** One for each note of a chord. */ fingers?: number[]; /** Chord symbol written above, such as Am7 or C/E. */ harmony?: string;
+  fermata?: boolean; orn?: Ornament; /** Small notes played just before. */ grace?: string[]; /** A hairpin opens here, or the one that was open closes. */ hair?: "cresc" | "dim"; hairEnd?: boolean; pace?: Pace }
+export type Ornament = "trill" | "mordent" | "turn"; export type Pace = "rit" | "accel" | "atempo";
+const ORNAMENTS: Record<string, Ornament> = { tr: "trill", trill: "trill", mordent: "mordent", mor: "mordent", turn: "turn" };
 export interface Example { r?: string; l?: string; key?: number; time?: [number, number]; bpm?: number; clef?: "G" | "F"; pedal?: boolean; title?: string }
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export const pitch = (n: string) => { const m = /^([A-G])(##|#|bb|b|n)?(-?\d)$/.exec(n); if (!m) throw new Error(`Note: ${n}`); return 12 * (Number(m[3]) + 1) + PC[m[1]] + ({ "#": 1, "##": 2, b: -1, bb: -2 }[m[2]] ?? 0); };
 export function parse(s: string): Ev[] {
-  const out: Ev[] = []; let dyn: string | undefined, slur = false, held = false;
+  const out: Ev[] = []; let dyn: string | undefined, hair: Ev["hair"], pace: Pace | undefined, slur = false, held = false;
   for (let w of s.split(/\s+/)) {
     if (!w || w === "|") continue;
+    if (w === "!cresc" || w === "!dim") { hair = w.slice(1) as Ev["hair"]; continue; }
+    if (w === "!rit" || w === "!accel" || w === "!atempo") { pace = w.slice(1) as Pace; continue; }
     if (w[0] === "!") { dyn = w.slice(1); continue; }
     const more = w.endsWith("~"); if (more) w = w.slice(0, -1);
     if (w[0] === "(") { slur = true; w = w.slice(1); }
     const slurOff = w.endsWith(")"); if (slurOff) w = w.slice(0, -1);
-    const m = /^([^:/'>]+)((?::[\d.]+|\/\d|'|>)*)$/.exec(w); if (!m) throw new Error(`Token: ${w}`);
+    const m = /^([^:/'>^{]+)((?::[\d.]+|\/\d|'|>|\^|\{[^{}]+\})*)$/.exec(w); if (!m) throw new Error(`Token: ${w}`);
     const names = m[1] === "r" ? [] : m[1].split("+"), beats = /:([\d.]+)/.exec(m[2]), finger = /\/(\d)/.exec(m[2]);
+    let orn: Ornament | undefined, grace: string[] | undefined;
+    for (const [, x] of m[2].matchAll(/\{([^{}]+)\}/g)) if (ORNAMENTS[x]) orn = ORNAMENTS[x]; else { grace = x.split("-").filter(Boolean); grace.forEach(pitch); }
     const before = out[out.length - 1];
     if (held && before && names.join() === before.names!.join()) { before.beats += beats ? Number(beats[1]) : 1; before.slurOff ||= slurOff; held = more; continue; }
     held = more;
-    out.push({ midi: names.map(pitch), names, beats: beats ? Number(beats[1]) : 1, finger: finger ? Number(finger[1]) : undefined, staccato: m[2].includes("'"), accent: m[2].includes(">"), slurOn: slur, slurOff, dyn });
-    dyn = undefined; slur = false;
+    out.push({ midi: names.map(pitch), names, beats: beats ? Number(beats[1]) : 1, finger: finger ? Number(finger[1]) : undefined, staccato: m[2].includes("'"), accent: m[2].includes(">"), slurOn: slur, slurOff, dyn, ...(m[2].includes("^") ? { fermata: true } : {}), ...(orn ? { orn } : {}), ...(grace?.length ? { grace } : {}), ...(hair ? { hair } : {}), ...(pace ? { pace } : {}) });
+    dyn = undefined; hair = undefined; pace = undefined; slur = false;
   }
   return out;
 }
@@ -39,7 +47,7 @@ export function bars(e: Ev[], len: number): Ev[][] {
     let left = x.beats, first = true;
     while (left > 1e-6) {
       const free = len - at, now = Math.min(left, free), more = left - now > 1e-6;
-      out[out.length - 1].push({ ...x, beats: now, tie: more ? (first ? "start" : "both") : first ? undefined : "stop", slurOn: first && x.slurOn, slurOff: !more && x.slurOff, dyn: first ? x.dyn : undefined, finger: first ? x.finger : undefined, fingers: first ? x.fingers : undefined, harmony: first ? x.harmony : undefined });
+      out[out.length - 1].push({ ...x, beats: now, tie: more ? (first ? "start" : "both") : first ? undefined : "stop", slurOn: first && x.slurOn, slurOff: !more && x.slurOff, dyn: first ? x.dyn : undefined, hair: first ? x.hair : undefined, hairEnd: first && x.hairEnd, pace: first ? x.pace : undefined, orn: first ? x.orn : undefined, grace: first ? x.grace : undefined, fermata: !more && x.fermata, finger: first ? x.finger : undefined, fingers: first ? x.fingers : undefined, harmony: first ? x.harmony : undefined });
       left -= now; at += now; first = false;
       if (len - at < 1e-6) { out.push([]); at = 0; }
     }
@@ -53,6 +61,9 @@ function harmonyXml(s: string) {
   const m = /^([A-G])(##|bb|#|b)?([^/]*)(?:\/([A-G])(##|bb|#|b)?)?$/.exec(s); if (!m || !(m[3] in KINDS)) throw new Error(`Chord: ${s}`); const alter = (a: string | undefined, k: string) => (a ? `<${k}-alter>${a.length * (a[0] === "#" ? 1 : -1)}</${k}-alter>` : "");
   return `<harmony placement="above"><root><root-step>${m[1]}</root-step>${alter(m[2], "root")}</root><kind text="${m[3]}">${KINDS[m[3]]}</kind>${m[4] ? `<bass><bass-step>${m[4]}</bass-step>${alter(m[5], "bass")}</bass>` : ""}</harmony>`;
 }
+const PACES: Record<Pace, string> = { rit: "rit.", accel: "accel.", atempo: "a tempo" }, ORN_XML: Record<Ornament, string> = { trill: "trill-mark", mordent: "mordent", turn: "turn" };
+const wedge = (type: string, staff: number) => `<direction placement="below"><direction-type><wedge type="${type}" number="${staff}"/></direction-type><staff>${staff}</staff></direction>`;
+const pitchXml = (n: string) => { const m = /^([A-G])(##|#|bb|b|n)?(-?\d)$/.exec(n)!, alter = { "#": 1, "##": 2, b: -1, bb: -2 }[m[2]] ?? 0; return `<pitch><step>${m[1]}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>${m[3]}</octave></pitch>`; };
 function notesXml(b: Ev[], staff: number, voice: number, unit: number) {
   let at = 0, xml = "";
   // Quavers are beamed inside their beat.
@@ -61,15 +72,19 @@ function notesXml(b: Ev[], staff: number, voice: number, unit: number) {
     const tr = triplet(x.beats), nominal = tr ? x.beats * 1.5 : x.beats, ty = TYPES.find((q) => Math.abs(q[0] - nominal) < 0.02);
     if (!ty) throw new Error(`Length ${x.beats}`);
     if (x.harmony) xml += harmonyXml(x.harmony);
+    if (x.pace) xml += `<direction placement="above"><direction-type><words font-style="italic">${PACES[x.pace]}</words></direction-type><staff>${staff}</staff></direction>`;
+    if (x.hairEnd) xml += wedge("stop", staff);
     if (x.dyn) xml += `<direction placement="below"><direction-type><dynamics><${x.dyn}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
+    if (x.hair) xml += wedge(x.hair === "cresc" ? "crescendo" : "diminuendo", staff);
+    if (x.midi.length) for (const g of x.grace ?? []) xml += `<note><grace slash="yes"/>${pitchXml(g)}<voice>${voice}</voice><type>eighth</type><staff>${staff}</staff></note>`;
     const same = (j: number) => beam[j]?.short && beam[i].short && beam[j].beat === beam[i].beat, prev = same(i - 1), next = same(i + 1);
     const common = (chord: boolean, j: number) => {
       const marks = [!chord && x.slurOn ? '<slur type="start" number="1"/>' : "", !chord && x.slurOff ? '<slur type="stop" number="1"/>' : "", x.tie === "start" || x.tie === "both" ? '<tied type="start"/>' : "", x.tie === "stop" || x.tie === "both" ? '<tied type="stop"/>' : "",
-        !chord && (x.staccato || x.accent) ? `<articulations>${x.staccato ? "<staccato/>" : ""}${x.accent ? "<accent/>" : ""}</articulations>` : "", j >= 0 && x.fingers?.[j] ? `<technical><fingering placement="${staff === 2 ? "below" : "above"}">${x.fingers[j]}</fingering></technical>` : j === 0 && x.finger ? `<technical><fingering placement="above">${x.finger}</fingering></technical>` : "", !chord && tr && Math.abs((beam[i].beat + 0) - 0) >= 0 && !prev ? '<tuplet type="start" bracket="yes"/>' : "", !chord && tr && prev && !next ? '<tuplet type="stop"/>' : ""].join("");
+        !chord && (x.staccato || x.accent) ? `<articulations>${x.staccato ? "<staccato/>" : ""}${x.accent ? "<accent/>" : ""}</articulations>` : "", !chord && x.orn && x.midi.length ? `<ornaments><${ORN_XML[x.orn]}/></ornaments>` : "", !chord && x.fermata ? '<fermata type="upright"/>' : "", j >= 0 && x.fingers?.[j] ? `<technical><fingering placement="${staff === 2 ? "below" : "above"}">${x.fingers[j]}</fingering></technical>` : j === 0 && x.finger ? `<technical><fingering placement="above">${x.finger}</fingering></technical>` : "", !chord && tr && Math.abs((beam[i].beat + 0) - 0) >= 0 && !prev ? '<tuplet type="start" bracket="yes"/>' : "", !chord && tr && prev && !next ? '<tuplet type="stop"/>' : ""].join("");
       return `<duration>${Math.round(x.beats * DIV)}</duration>${x.tie === "stop" || x.tie === "both" ? '<tie type="stop"/>' : ""}${x.tie === "start" || x.tie === "both" ? '<tie type="start"/>' : ""}<voice>${voice}</voice><type>${ty[1]}</type>${ty[2] ? "<dot/>" : ""}${tr ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : ""}<staff>${staff}</staff>${!chord && (prev || next) ? `<beam number="1">${prev && next ? "continue" : prev ? "end" : "begin"}</beam>` : ""}${marks ? `<notations>${marks}</notations>` : ""}`;
     };
     if (!x.midi.length) xml += `<note><rest/>${common(false, 1)}</note>`;
-    x.names!.forEach((n, j) => { const m = /^([A-G])(##|#|bb|b|n)?(-?\d)$/.exec(n)!, alter = { "#": 1, "##": 2, b: -1, bb: -2 }[m[2]] ?? 0; xml += `<note>${j ? "<chord/>" : ""}<pitch><step>${m[1]}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>${m[3]}</octave></pitch>${common(j > 0, j)}</note>`; });
+    x.names!.forEach((n, j) => { xml += `<note>${j ? "<chord/>" : ""}${pitchXml(n)}${common(j > 0, j)}</note>`; });
   });
   return xml;
 }
@@ -85,18 +100,26 @@ export function toMusicXml(x: Example): string {
   return withAccidentals(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`);
 }
 /** Bars that already have their notes, each with its own length and time signature. */
-export interface Bar { r: Ev[]; l: Ev[]; beats: number; unit: number; len: number }
-export function writeBars(list: Bar[], o: { key: number; bpm: number; title: string; hands: "both" | "R" | "L" }): string {
+export interface Bar { r: Ev[]; l: Ev[]; beats: number; unit: number; len: number; signs?: Signs }
+/** What changes or is repeated at a bar: a new key (sharps or flats), a new tempo, the dots of a repeat and its two endings. */
+export interface Signs { key?: number; bpm?: number; from?: boolean; to?: boolean; /** The ending that starts here, and the one that finishes. */ ending?: 1 | 2; last?: 1 | 2 }
+/** Marks the scores whose holds and changes of pace the app plays; in the library they keep the length they were measured with. */
+export const PERFORMED = "performance";
+export function writeBars(list: Bar[], o: { key: number; bpm: number; title: string; hands: "both" | "R" | "L"; pedal?: boolean; performed?: boolean }): string {
   const two = o.hands === "both", safe = o.title.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!); let time = "", body = "";
   const clef = (g: boolean, k: number) => `<clef${two ? ` number="${k}"` : ""}><sign>${g ? "G" : "F"}</sign><line>${g ? 2 : 4}</line></clef>`;
   const hand = (e: Ev[], staff: number, b: Bar) => (e.some((x) => x.midi.length) ? notesXml(e, staff, staff === 2 ? 5 : 1, b.unit) : `<note><rest measure="yes"/><duration>${b.len * DIV}</duration><voice>${staff === 2 ? 5 : 1}</voice><staff>${staff}</staff></note>`);
+  const metronome = (n: number) => `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${n}</per-minute></metronome></direction-type><sound tempo="${n}"/></direction>`, pedal = (type: string) => (o.pedal ? `<direction placement="below"><direction-type><pedal type="${type}" line="no" sign="yes"/></direction-type><staff>${two ? 2 : 1}</staff></direction>` : "");
   list.forEach((b, i) => {
+    const s = b.signs ?? {}, end = i === list.length - 1;
     const now = `<time><beats>${b.beats}</beats><beat-type>${b.unit}</beat-type></time>`, short = Math.abs(b.len - (b.beats * 4) / b.unit) > 0.01;
-    const attributes = i === 0 ? `<attributes><divisions>${DIV}</divisions><key><fifths>${o.key}</fifths></key>${now}${two ? "<staves>2</staves>" + clef(true, 1) + clef(false, 2) : clef(o.hands === "R", 1)}</attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${o.bpm}</per-minute></metronome></direction-type><sound tempo="${o.bpm}"/></direction>` : now !== time ? `<attributes>${now}</attributes>` : "";
+    const attributes = i === 0 ? `<attributes><divisions>${DIV}</divisions><key><fifths>${o.key}</fifths></key>${now}${two ? "<staves>2</staves>" + clef(true, 1) + clef(false, 2) : clef(o.hands === "R", 1)}</attributes>${metronome(o.bpm)}` : `${now !== time || s.key !== undefined ? `<attributes>${s.key === undefined ? "" : `<key><fifths>${s.key}</fifths></key>`}${now !== time ? now : ""}</attributes>` : ""}${s.bpm ? metronome(s.bpm) : ""}`;
+    const open = `${s.ending ? `<ending number="${s.ending}" type="start"/>` : ""}${s.from ? '<repeat direction="forward"/>' : ""}`;
     time = now; const up = hand(o.hands === "L" ? b.l : b.r, 1, b), down = two ? `<backup><duration>${b.len * DIV}</duration></backup>${hand(b.l, 2, b)}` : "";
-    body += `<measure number="${i + 1}"${short ? ' implicit="yes"' : ""}>${attributes}${up}${down}${i === list.length - 1 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ""}</measure>`;
+    const shut = `${end || s.to ? "<bar-style>light-heavy</bar-style>" : ""}${s.last ? `<ending number="${s.last}" type="stop"/>` : ""}${s.to ? '<repeat direction="backward"/>' : ""}`;
+    body += `<measure number="${i + 1}"${short ? ' implicit="yes"' : ""}>${open ? `<barline location="left">${open}</barline>` : ""}${attributes}${pedal("start")}${up}${down}${pedal("stop")}${shut ? `<barline location="right">${shut}</barline>` : ""}</measure>`;
   });
-  return withAccidentals(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${safe}</work-title></work><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`);
+  return withAccidentals(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${safe}</work-title></work>${o.performed ? `<identification><creator type="${PERFORMED}">Nodus Harmonia</creator></identification>` : ""}<part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`);
 }
 /** The same example as sound. */
 export function toSound(x: Example) {

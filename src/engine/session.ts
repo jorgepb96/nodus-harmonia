@@ -3,6 +3,7 @@
  * No screen and no device in here, so the tests drive it with a clock of their
  * own exactly as the window does with the real one.
  */
+import { soundsOf } from "./ornaments.ts";
 import { stepsOf, type Hand, type ScoreModel, type ScoreNote } from "./model.ts";
 import { Judge, WINDOW, type JudgeEvent, type PracticeRange, type PracticeResult } from "./practice.ts";
 import { Player } from "./player.ts";
@@ -201,7 +202,7 @@ export class PracticeSession {
     for (const n of this.restNotes) {
       if (n.ms < from) continue;
       if (n.ms >= to) break;
-      this.out.play(n.midi, n.vel, now + Math.max(0, n.ms - zero) / 1000 / pace, Math.max(0.08, n.dms / 1000 / pace), "accompaniment");
+      for (const s of soundsOf(n)) this.out.play(s.midi, n.vel, now + Math.max(0, s.ms - zero) / 1000 / pace, Math.max(0.08, s.dms / 1000 / pace), "accompaniment");
     }
   }
   private looped() {

@@ -1,9 +1,9 @@
 /** From the model's answer to a score that can be played: read, checked, mended and measured. */
 import { say } from "../../shared/i18n";
-import { jsonIn, TONICS, type ComposeRequest, type RawPiece, type Retry } from "../../shared/ai/music.ts";
+import { jsonIn, keyReach, LONG, partLevel, ROLES, SIGNS_FROM, TONICS, type ComposeRequest, type Plan, type PlanPart, type RawBar, type RawPart, type RawPiece, type Retry, type Step } from "../../shared/ai/music.ts";
 import type { Analysis } from "../engine/difficulty.ts";
 import type { ScoreModel } from "../engine/model.ts";
-import { parse, toMusicXml, written, type Ev } from "./notation.ts";
+import { parse, pitch, writeBars, written, type Bar, type Ev, type Signs } from "./notation.ts";
 
 export interface Piece { title: string; description: string; xml: string; bars: number; raw: RawPiece }
 const FIFTHS: Record<string, number> = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6 };
@@ -19,25 +19,27 @@ function fill(n: number): number[] | null {
   if (!filled.has(n)) { filled.set(n, null); for (const l of LENGTHS) { const r = l <= n ? fill(n - l) : null; if (r) { filled.set(n, [l, ...r]); break; } } }
   return filled.get(n)!;
 }
-const text = (e: Ev, tie: boolean) => `${e.slurOn ? "(" : ""}${e.midi.length ? e.names!.join("+") : "r"}:${e.beats}${e.finger ? `/${e.finger}` : ""}${e.staccato ? "'" : ""}${e.accent ? ">" : ""}${e.slurOff ? ")" : ""}${tie ? "~" : ""}`;
-
+/** A note as it was read, and whether it wants to be tied to the next one. */
+type Read = Ev & { held?: boolean };
 /** One hand of one bar. Tokens that make no sense are reported and left out. */
-function readBar(s: string, where: string, problems: string[]): { ev: Ev[]; tied: boolean } {
-  const ev: Ev[] = []; let tied = false, dyn = "", open = false;
-  for (const w of String(s ?? "").replace(/[|,]/g, " ").replace(/♯/g, "#").replace(/♭/g, "b").split(/\s+/).filter(Boolean)) {
-    if (w[0] === "!") { if (DYNAMICS.has(w.slice(1))) dyn = w; continue; }
+function readBar(s: string, where: string, problems: string[]): Read[] {
+  const ev: Read[] = []; let marks = "", open = false;
+  for (const w of String(s ?? "").replace(/\{([^{}]*)\}/g, (_, x: string) => `{${x.trim().replace(/[\s,]+/g, "-")}}`).replace(/[|,]/g, " ").replace(/♯/g, "#").replace(/♭/g, "b").split(/\s+/).filter(Boolean)) {
+    if (w[0] === "!") { if (DYNAMICS.has(w.slice(1)) || /^!(cresc|dim|rit|accel|atempo)$/.test(w)) marks += ` ${w}`; continue; }
     if (w === "(") { open = true; continue; }
     if (w === ")") { const l = ev.at(-1); if (l) l.slurOff = true; continue; }
     // Marks may come in any order; parentheses may close after them.
     const tie = w.includes("~"), end = w.includes(")"), x = (open ? "(" : "") + w.replace(/[~)]/g, "") + (end ? ")" : "");
     try {
-      const [e] = parse(`${dyn} ${x}`); e.beats = snap(e.beats);
+      const [e] = parse(`${marks} ${x}`) as Read[]; e.beats = snap(e.beats);
       if (!LENGTHS.includes(Math.round(e.beats * 24))) throw new Error("length");
       if (e.midi.some((m) => m < 21 || m > 108)) throw new Error("range");
-      ev.push(e); tied = tie; dyn = ""; open = false;
+      e.grace = e.grace?.filter((g) => { const m = pitch(g); return m >= 21 && m <= 108 && e.midi.some((n) => Math.abs(n - m) <= 12); }); if (!e.grace?.length || !e.midi.length) delete e.grace;
+      if (e.midi.length !== 1) delete e.orn;
+      ev.push({ ...e, held: tie }); marks = ""; open = false;
     } catch { problems.push(`${where}: "${w}" is not a valid token`); }
   }
-  return { ev, tied };
+  return ev;
 }
 /** What is missing or left over at the end of a bar, once the model has had its chance to put it right. */
 function fit(ev: Ev[], len: number): Ev[] {
@@ -54,69 +56,223 @@ function playable(e: Ev, right: boolean, level: number): Ev {
   while (l.length > 5 || (l.length > 1 && l[l.length - 1].m - l[0].m > Math.max(12, reach(level)))) { if (right) l.shift(); else l.pop(); }
   return { ...e, midi: l.map((x) => x.m), names: l.map((x) => x.n) };
 }
-/** Reads an answer. `problems` is what the model should be told; `piece` is there whenever the result is usable. */
-export function readPiece(answer: string, r: ComposeRequest): { piece: Piece | null; problems: string[] } {
-  let raw: RawPiece; try { raw = jsonIn(answer) as RawPiece; } catch { return { piece: null, problems: ["The answer is not a valid JSON object"] }; }
+/** What is still too hard to read at a level goes away; the model is told, and the notes stay. */
+function suited(e: Read, level: number, where: string, problems: string[]): Read {
+  const S = SIGNS_FROM, out = { ...e }, no = (what: string) => problems.push(`${where}: ${what} not allowed at level ${level}`);
+  if (out.orn && level < S[out.orn]) { delete out.orn; no("ornaments of that kind are"); }
+  if (out.grace && level < S.grace) { delete out.grace; no("grace notes are"); }
+  if (out.hair && level < S.hairpin) { delete out.hair; no("hairpins are"); }
+  if (out.pace && level < S.pace) { delete out.pace; no("changes of pace are"); }
+  return out;
+}
+/** Ties and hairpins look beyond their bar: they are settled once the whole hand is known. */
+function join(hand: Read[][]) {
+  const all = hand.flat(), dynamics = ["pp", "p", "mp", "mf", "f", "ff"]; let open: { bar: number; up: boolean } | null = null, last = "mf"; const barOf = new Map(hand.flatMap((b, i) => b.map((e) => [e, i] as const)));
+  all.forEach((e, i) => {
+    const next = all[i + 1], ties = Boolean(e.held && next && e.midi.length && next.midi.join() === e.midi.join());
+    if (ties) { e.tie = e.tie === "stop" ? "both" : "start"; next.tie = "stop"; next.midi = [...e.midi]; next.names = [...e.names!]; delete next.grace; delete next.orn; }
+    delete e.held;
+    // A hairpin closes at the next dynamic, at another hairpin or, forgotten, two bars later.
+    if (open && (e.dyn || e.hair || barOf.get(e)! - open.bar >= 2)) { e.hairEnd = true; const from = dynamics.indexOf(last); if (!e.dyn && !e.hair) e.dyn = dynamics[Math.max(0, Math.min(5, from + (open.up ? 1 : -1)))]; open = null; }
+    if (e.dyn) last = e.dyn; if (e.hair) { if (i === all.length - 1) delete e.hair; else open = { bar: barOf.get(e)!, up: e.hair === "cresc" }; }
+  });
+  if (open) { const e = all.at(-1)!; if (e.hair) delete e.hair; else e.hairEnd = true; }
+}
+interface Marked { key?: { tonic: string; mode: string }; time?: [number, number]; bpm?: number; from: boolean; to: boolean; ending?: 1 | 2 }
+function readSigns(s: string | undefined, where: string, problems: string[]): Marked {
+  const out: Marked = { from: false, to: false };
+  for (const w of String(s ?? "").split(/[\s,;]+/).filter(Boolean)) {
+    const k = /^key=([A-G][#b]?)(m|minor|major)?$/.exec(w), t = /^time=(\d+)\/(2|4|8)$/.exec(w), b = /^tempo=(\d+)$/.exec(w);
+    if (w === "|:") out.from = true; else if (w === ":|") out.to = true; else if (w === "1." || w === "2.") out.ending = w === "1." ? 1 : 2;
+    else if (k && k[1] in FIFTHS) out.key = { tonic: k[1], mode: k[2] === "m" || k[2] === "minor" ? "minor" : "major" };
+    else if (t && Number(t[1]) >= 1 && Number(t[1]) <= 12) out.time = [Number(t[1]), Number(t[2])]; else if (b) out.bpm = Math.max(36, Math.min(208, Number(b[1])));
+    else problems.push(`${where}: "${w}" is not a valid sign`);
+  }
+  return out;
+}
+/** Repeats that open and close, and endings that go in pairs. What does not match is taken out. */
+function repeats(list: Marked[], level: number, problems: string[]): Signs[] {
+  const out: Signs[] = list.map(() => ({})); let start = 0;
+  list.forEach((s, i) => {
+    if (s.from) start = i; if (!s.to) return;
+    const one = list.findIndex((x, k) => k >= start && k <= i && x.ending === 1), two = list[i + 1]?.ending === 2 && one > start && level >= SIGNS_FROM.ending;
+    if (i - start < 1) { problems.push(`bar ${i + 1}: a repeat needs at least two bars`); start = i + 1; return; }
+    out[start].from = true; out[i].to = true;
+    if (two) { const long = i - one; out[one].ending = 1; out[i].last = 1; let end = i + 1; while (end < i + 1 + long && list[end + 1] && !list[end + 1].from) end++; out[i + 1].ending = 2; out[end].last = 2; }
+    else if (one >= 0) problems.push(`bar ${one + 1}: a first ending must end with ":|" and a second one must follow it`);
+    start = i + 1;
+  });
+  return out;
+}
+/** From checked data to a page. Used for a whole piece and for each part of a long one. */
+function build(raw: RawPiece, r: ComposeRequest): { piece: Piece | null; problems: string[] } {
   const problems: string[] = [];
   if (!Array.isArray(raw.bars) || !raw.bars.length) return { piece: null, problems: ["There are no bars"] };
   const beats = Number(raw.beats), unit = Number(raw.unit);
   if (!Number.isInteger(beats) || beats < 1 || beats > 12 || ![2, 4, 8].includes(unit)) return { piece: null, problems: ["beats and unit are not a time signature"] };
-  const len = (beats * 4) / unit, list = raw.bars.slice(0, 100), sides: string[][] = [[], []]; let wrong = 0, notes = 0;
+  const list = raw.bars.slice(0, 260), hands: Read[][][] = [[], []], level = r.level; let wrong = 0, notes = 0;
   if (r.meter !== "auto" && r.meter !== `${beats}/${unit}`) problems.push(`The time signature must be ${r.meter}`);
-  const tonic = TONICS.includes(raw.tonic as never) ? raw.tonic : "C", mode = raw.mode === "minor" ? "minor" : "major";
+  const tonic = TONICS.includes(raw.tonic as never) ? raw.tonic : "C", mode = raw.mode === "minor" ? "minor" : "major", home = fifthsOf(tonic, mode);
   if ((r.tonic !== "auto" && r.tonic !== tonic) || (r.mode !== "auto" && r.mode !== mode)) problems.push(`The key must be ${r.tonic === "auto" ? "" : r.tonic} ${r.mode === "auto" ? "" : r.mode}`.trim());
+  const marks = list.map((b, i) => readSigns(b?.signs, `bar ${i + 1}`, problems)), signs = repeats(marks, level, problems); let time: [number, number] = [beats, unit], key = home, pace = Math.max(36, Math.min(208, Math.round(Number(raw.bpm)) || 84)); const bpm = pace, times: [number, number][] = [];
+  marks.forEach((s, i) => {
+    if (s.time) { if (level < SIGNS_FROM.meter && s.time.join() !== time.join()) problems.push(`bar ${i + 1}: changes of time signature are not allowed at level ${level}`); time = s.time; } times.push(time);
+    if (s.key) { const f = fifthsOf(s.key.tonic, s.key.mode); if (Math.abs(f - home) > keyReach(level)) problems.push(`bar ${i + 1}: that key is too far away for level ${level}`); else if (f !== key) { signs[i].key = f; key = f; } }
+    if (s.bpm && s.bpm !== pace) { if (level < SIGNS_FROM.tempo) problems.push(`bar ${i + 1}: changes of tempo are not allowed at level ${level}`); else { signs[i].bpm = s.bpm; pace = s.bpm; } }
+  });
   for (const [k, side] of (["right", "left"] as const).entries()) {
-    const silent = r.hands === (k ? "R" : "L"); let before: Ev | null = null;
+    const silent = r.hands === (k ? "R" : "L");
     list.forEach((b, i) => {
-      const where = `bar ${i + 1}, ${side}`; let { ev, tied } = readBar(b?.[side], where, problems);
-      if (silent) { if (ev.some((e) => e.midi.length)) problems.push(`${where}: this hand must rest`); ev = []; tied = false; }
+      const where = `bar ${i + 1}, ${side}`, len = (times[i][0] * 4) / times[i][1]; let ev = readBar(b?.[side], where, problems);
+      if (silent) { if (ev.some((e) => e.midi.length)) problems.push(`${where}: this hand must rest`); ev = []; }
       else if (ev.length && !near(total(ev), len)) { wrong++; problems.push(`${where}: the lengths add up to ${Number(total(ev).toFixed(2))} and must be ${len}`); }
-      for (const e of ev) if (e.midi.length && (e.midi.length > 5 || Math.max(...e.midi) - Math.min(...e.midi) > reach(r.level))) problems.push(`${where}: ${e.names!.join("+")} is too wide or too full for one hand at level ${r.level}`);
-      ev = fit(ev, len).map((e) => playable(e, !k, r.level)); notes += ev.reduce((s, e) => s + e.midi.length, 0);
-      // A tie only means something towards the same notes.
-      const head = ev[0], joined = before !== null && head.midi.length > 0 && head.midi.join() === before.midi.join();
-      if (before && !joined) sides[k][sides[k].length - 1] = sides[k].at(-1)!.replace(/~$/, "");
-      const last = ev.at(-1)!; before = tied && last.midi.length ? last : null;
-      ev.forEach((e, j) => { if (e.dyn) sides[k].push(`!${e.dyn}`); sides[k].push(text(e, j === ev.length - 1 && before !== null)); });
+      for (const e of ev) if (e.midi.length && (e.midi.length > 5 || Math.max(...e.midi) - Math.min(...e.midi) > reach(level))) problems.push(`${where}: ${e.names!.join("+")} is too wide or too full for one hand at level ${level}`);
+      const done = fit(ev, len).map((e) => playable(suited(e, level, where, problems), !k, level)); notes += done.reduce((s, e) => s + e.midi.length, 0); hands[k].push(done);
     });
-    if (before) sides[k][sides[k].length - 1] = sides[k].at(-1)!.replace(/~$/, "");
+    join(hands[k]);
   }
   if (notes < 8) return { piece: null, problems: [...problems, "There is almost no music in it"] };
+  problems.push(...monotony(list));
   const seen = [...new Set(problems)], many = seen.length > 14 ? [...seen.slice(0, 14), `and ${seen.length - 14} more like these`] : seen;
   if (wrong > (list.length * (r.hands === "both" ? 2 : 1)) / 2) return { piece: null, problems: many }; // Mending that much would no longer be the model's music.
   const title = String(raw.title ?? "").replace(/\s+/g, " ").trim().slice(0, 120), description = String(raw.description ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
-  const xml = toMusicXml({ r: sides[0].join(" "), l: sides[1].join(" "), time: [beats, unit], key: fifthsOf(tonic, mode), bpm: Math.max(36, Math.min(208, Math.round(Number(raw.bpm)) || 84)), pedal: raw.pedal === true && r.level > 3, title: title || "…" });
+  const bars: Bar[] = list.map((_, i) => ({ r: hands[0][i], l: hands[1][i], beats: times[i][0], unit: times[i][1], len: (times[i][0] * 4) / times[i][1], signs: signs[i] }));
+  const xml = writeBars(bars, { key: home, bpm, title: title || "…", hands: "both", pedal: raw.pedal === true && level > 3, performed: true });
   return { piece: { title: title || say(r.language, "Sin título", "Untitled"), description, xml, bars: list.length, raw: { ...raw, bars: list } }, problems: many };
 }
+/** Pitches and lengths of a bar, without its marks: what is heard as the same. */
+const bare = (s: string) => String(s ?? "").replace(/![a-z]+|\{[^{}]*\}|[()'>^~]|\/\d/g, " ").trim().replace(/\s+/g, " "), rests = (s: string) => !/[A-G]/.test(bare(s));
+/** The usual failure of a long text: the same bar over and over. */
+function monotony(list: RawBar[]): string[] {
+  const heard = list.map((b, i) => ({ i, k: `${bare(b?.right)}|${bare(b?.left)}` })).filter(({ i }) => !(rests(list[i]?.right) && rests(list[i]?.left))), same = new Map<string, number[]>(); for (const { i, k } of heard) same.set(k, [...(same.get(k) ?? []), i + 1]);
+  const worst = [...same.values()].sort((a, b) => b.length - a.length)[0] ?? []; const silent = list.length - heard.length, out: string[] = [];
+  if (heard.length >= 6 && worst.length > Math.max(3, heard.length * 0.34)) out.push(`bars ${worst.join(", ")} are the same bar: give the idea somewhere to go`);
+  if (silent > Math.max(1, list.length / 6)) out.push(`${silent} bars are silent in both hands`);
+  return out;
+}
+/** Reads an answer. `problems` is what the model should be told; `piece` is there whenever the result is usable. */
+export function readPiece(answer: string, r: ComposeRequest): { piece: Piece | null; problems: string[] } {
+  let raw: RawPiece; try { raw = jsonIn(answer) as RawPiece; } catch { return { piece: null, problems: ["The answer is not a valid JSON object"] }; }
+  return build(raw, r);
+}
 
-export type Stage = "writing" | "checking" | "fixing" | "measuring";
+/* Long pieces: a plan, and then each part. */
+const clean = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n), whole = (x: unknown, a: number, b: number, or: number) => (Number.isFinite(Number(x)) ? Math.max(a, Math.min(b, Math.round(Number(x)))) : or);
+export const secondsOf = (parts: PlanPart[]) => parts.reduce((s, p) => s + (p.bars * ((p.beats * 4) / p.unit) * 60 * (p.repeat ? 2 : 1)) / p.bpm, 0);
+/** A plan within what the level and the request allow. Its length is set right here: counting is not left to the model. */
+export function readPlan(answer: string, r: ComposeRequest): { plan: Plan | null; problems: string[] } {
+  let raw: Plan; try { raw = jsonIn(answer) as Plan; } catch { return { plan: null, problems: ["The answer is not a valid JSON object"] }; }
+  const list = Array.isArray(raw.parts) ? raw.parts.slice(0, 12) : []; if (list.length < 3) return { plan: null, problems: ["The plan needs at least three parts"] };
+  const problems: string[] = [], level = r.level, first = list[0], [mb, mu] = r.meter === "auto" ? [Number(first.beats), Number(first.unit)] : r.meter.split("/").map(Number), [beats, unit] = Number.isInteger(mb) && mb >= 1 && mb <= 12 && [2, 4, 8].includes(mu) ? [mb, mu] : [4, 4];
+  const theme = list.find((p) => p.role === "theme") ?? first, tonic = r.tonic !== "auto" ? r.tonic : TONICS.includes(theme.tonic as never) ? theme.tonic : "C", mode = r.mode !== "auto" ? r.mode : theme.mode === "minor" ? "minor" : "major", home = fifthsOf(tonic, mode), pace = whole(theme.bpm, 40, 200, 84);
+  const parts: PlanPart[] = list.map((p, i) => {
+    const returns = Number.isInteger(p.returns) && p.returns >= 1 && p.returns <= i ? p.returns : 0, time = [Number(p.beats), Number(p.unit)], own = level >= SIGNS_FROM.meter && r.meter === "auto" && Number.isInteger(time[0]) && time[0] >= 1 && time[0] <= 12 && [2, 4, 8].includes(time[1]);
+    let t = TONICS.includes(p.tonic as never) ? p.tonic : tonic, m = p.mode === "minor" ? "minor" : "major"; const far = Math.abs(fifthsOf(t, m) - home) > keyReach(level) || (level < SIGNS_FROM.key && (t !== tonic || m !== mode));
+    if (far || (i === list.length - 1 && t !== tonic)) { if (far) problems.push(`part ${i + 1}: ${t} ${m} is too far from ${tonic} ${mode} for level ${level}`); t = tonic; m = mode; }
+    return { name: clean(p.name, 60) || `${i + 1}`, role: ROLES.includes(p.role) ? p.role : "theme", bars: whole(p.bars, 4, 32, 8), returns, exact: Boolean(p.exact) && returns > 0, repeat: Boolean(p.repeat), tonic: t, mode: m, beats: own ? time[0] : beats, unit: own ? time[1] : unit, bpm: level < SIGNS_FROM.tempo ? pace : whole(p.bpm, Math.max(36, Math.round(pace * 0.6)), Math.min(208, Math.round(pace * 1.6)), pace), character: clean(p.character, 500) };
+  });
+  // What comes back exactly is a copy, so it takes everything from its model.
+  const copy = () => parts.forEach((p) => { if (!p.exact) return; const s = parts[p.returns - 1]; Object.assign(p, { bars: s.bars, tonic: s.tonic, mode: s.mode, beats: s.beats, unit: s.unit, bpm: s.bpm }); }); copy();
+  for (let k = 0; k < 6; k++) { const ratio = r.seconds / secondsOf(parts); if (Math.abs(ratio - 1) < 0.08) break; for (const p of parts) if (!p.exact) p.bars = Math.max(4, Math.min(32, Math.round((p.bars * ratio) / 2) * 2)); copy(); }
+  if (secondsOf(parts) < r.seconds * 0.7) problems.push(`The plan lasts ${Math.round(secondsOf(parts))} seconds and about ${r.seconds} were asked for: it needs more parts`);
+  if (secondsOf(parts) > r.seconds * 1.35) problems.push(`The plan lasts ${Math.round(secondsOf(parts))} seconds and about ${r.seconds} were asked for: it needs fewer parts or repeats`);
+  if (!parts.some((p) => p.returns)) problems.push("No theme comes back: the listener needs to recognise something");
+  if (parts.filter((p) => !p.returns).length < 2) problems.push("Everything is the same theme: it needs a contrast");
+  const motif = (Array.isArray(raw.motif) ? raw.motif : []).slice(0, 4).map((b) => ({ right: clean(b?.right, 600), left: clean(b?.left, 600) })); if (!motif.some((b) => !rests(b.right) || !rests(b.left))) problems.push("The motif is empty");
+  return { plan: { title: clean(raw.title, 120), description: clean(raw.description, 500), pedal: raw.pedal === true, motif, parts }, problems };
+}
+/** The steps of the melody, whatever the key: how one recognises a theme. */
+const contour = (list: RawBar[]) => { const out: number[] = []; for (const b of list) { const side = rests(b.right) ? b.left : b.right; for (const w of bare(side).split(" ")) { const m = /^([A-G](?:##|#|bb|b)?\d(?:\+[A-G](?:##|#|bb|b)?\d)*):/.exec(w); if (m) out.push(Math.max(...m[1].split("+").map(pitch))); } } return out.slice(1).map((x, i) => Math.max(-12, Math.min(12, x - out[i]))); };
+/** From 0 to 1, how much of the shorter melody is found in order in the other. Steps a semitone apart count as the same: major against minor. */
+export function alike(a: RawBar[], b: RawBar[]): number {
+  const x = contour(a).slice(0, 60), y = contour(b).slice(0, 90); if (!x.length || !y.length) return 0; let row = Array<number>(y.length + 1).fill(0);
+  for (const p of x) { const next = [0]; y.forEach((q, j) => next.push(Math.abs(p - q) <= 1 && Math.sign(p) === Math.sign(q) ? row[j] + 1 : Math.max(row[j + 1], next[j]))); row = next; }
+  return row[y.length] / Math.min(x.length, y.length);
+}
+export interface Written { bars: RawBar[]; second: RawBar[] }
+const rawOf = (plan: Plan, p: PlanPart, bars: RawBar[]): RawPiece => ({ title: plan.title, description: "", tonic: p.tonic, mode: p.mode, beats: p.beats, unit: p.unit, bpm: p.bpm, pedal: plan.pedal, bars });
+/** A part has its own key, whatever the request says of the whole. */
+const alone = (r: ComposeRequest): ComposeRequest => ({ ...r, meter: "auto", tonic: "auto", mode: "auto" });
+export function readPart(answer: string, r: ComposeRequest, plan: Plan, index: number, done: Written[]): { part: Written | null; piece: Piece | null; problems: string[] } {
+  const p = plan.parts[index]; let raw: RawPart; try { raw = jsonIn(answer) as RawPart; } catch { return { part: null, piece: null, problems: ["The answer is not a valid JSON object"] }; }
+  const strip = (l: unknown) => (Array.isArray(l) ? (l as RawBar[]) : []).map((b) => ({ right: String(b?.right ?? "").slice(0, 2000), left: String(b?.left ?? "").slice(0, 2000) })), all = strip(raw.bars), bars = all.slice(0, Math.min(40, p.bars + 4)), second = p.repeat && r.level >= SIGNS_FROM.ending ? strip(raw.second_ending).slice(0, 2) : [], problems: string[] = [];
+  if (all.length !== p.bars) problems.push(`There are ${all.length} bars and there must be exactly ${p.bars}`);
+  const { piece, problems: found } = build(rawOf(plan, p, bars), alone(r)); problems.push(...found); if (!piece) return { part: null, piece: null, problems };
+  if (second.length) { const x = build(rawOf(plan, p, [...bars.slice(0, 4), ...second]), alone(r)).problems.filter((y) => /^bar [56],/.test(y)); problems.push(...x.map((y) => `second_ending: ${y}`)); }
+  if (p.returns) { const s = done[p.returns - 1]?.bars; if (s && alike(s.slice(0, 8), bars) < 0.45) problems.push(`The theme of part ${p.returns} cannot be recognised: keep the outline of its melody`); }
+  else for (const [k, x] of done.entries()) { const old = new Set(x.bars.filter((b) => !rests(b.right)).map((b) => bare(b.right))), again = bars.filter((b) => old.has(bare(b.right))).length; if (index > 0 && again > bars.length * 0.4) { problems.push(`${again} bars have the melody of part ${k + 1}: this part must bring something new`); break; } }
+  return { part: { bars, second: second.length < bars.length ? second : [] }, piece, problems };
+}
+/** Joins the parts, with the signs that the plan calls for where they meet. */
+export function assemble(plan: Plan, done: Written[], r: ComposeRequest): RawPiece {
+  const bars: RawBar[] = [], first = plan.parts[0]; let now = first;
+  plan.parts.forEach((p, i) => {
+    const { bars: own, second } = done[i], list = [...own, ...(p.repeat ? second : [])].map((b) => ({ right: b.right, left: b.left, signs: "" })), add = (k: number, s: string) => { list[k].signs = `${list[k].signs} ${s}`.trim(); };
+    if (i) { if (p.tonic !== now.tonic || p.mode !== now.mode) add(0, `key=${p.tonic}${p.mode === "minor" ? "m" : ""}`); if (p.beats !== now.beats || p.unit !== now.unit) add(0, `time=${p.beats}/${p.unit}`); if (p.bpm !== now.bpm) add(0, `tempo=${p.bpm}`); else if (slows(done[i - 1]) && r.level >= SIGNS_FROM.pace) { const side = rests(list[0].right) ? "left" : "right"; list[0][side] = `!atempo ${list[0][side].replace(/!atempo/g, "")}`; } }
+    if (p.repeat && own.length > 1) { add(0, "|:"); if (second.length) { add(own.length - second.length, "1."); add(own.length, "2."); } add(own.length - 1, ":|"); }
+    bars.push(...list); now = p;
+  });
+  return { title: plan.title, description: plan.description, tonic: first.tonic, mode: first.mode, beats: first.beats, unit: first.unit, bpm: first.bpm, pedal: plan.pedal, bars };
+}
+/** Whether the pace was left hanging: a slowing down that nobody took back. */
+const slows = (w: Written) => { const s = [...w.bars, ...w.second].map((b) => `${b.right} ${b.left}`).join(" "), a = Math.max(s.lastIndexOf("!rit"), s.lastIndexOf("!accel")); return a >= 0 && a > s.lastIndexOf("!atempo"); };
+
+export type Stage = "planning" | "writing" | "checking" | "fixing" | "measuring";
+export interface At { n: number; of: number; name: string }
 export interface Composed { piece: Piece; analysis: Analysis; data: Uint8Array; tries: number }
+/** What is already written of a long piece. It survives a failure, so trying again goes on from there. */
+export interface Draft { plan?: Plan; done: Written[] }
+type Ask = (retry?: Retry, step?: Step) => Promise<string>; type Measure = (d: Uint8Array) => Promise<Analysis>;
+const missed = (got: number, want: number) => `The app measures its difficulty as ${got} of 10 and ${want} was asked for: make it ${got > want ? "easier (slower, fewer notes per second, thinner left hand, smaller leaps)" : "harder (more movement, fuller left hand, wider range)"}`;
+const bytes = (p: Piece) => new TextEncoder().encode(p.xml);
 /**
  * Asks, checks and measures. What is wrong goes back to the model, twice at most; the
- * usable result nearest to the level asked for is the one that stays.
+ * usable result nearest to what was asked for is the one that stays.
  */
-export async function compose(r: ComposeRequest, ask: (retry?: Retry) => Promise<string>, analyse: (d: Uint8Array) => Promise<Analysis>, onStage: (s: Stage) => void = () => {}): Promise<Composed> {
-  let best: (Composed & { cost: number }) | null = null, retry: Retry | undefined;
+async function refine<T>(ask: (retry?: Retry) => Promise<string>, read: (answer: string) => Promise<{ value: T | null; tell: string[]; cost: number }>, onTry: (n: number) => void): Promise<{ value: T; tries: number }> {
+  let best: { value: T; cost: number; tries: number } | null = null, retry: Retry | undefined;
   for (let n = 1; n <= 3; n++) {
-    onStage(n === 1 ? "writing" : "fixing");
-    let answer: string;
+    onTry(n); let answer: string;
     try { answer = await ask(retry); } catch (e) { if (best) break; throw e; } // A good first draft is not lost to a failed retouch.
-    onStage("checking");
-    const { piece, problems } = readPiece(answer, r), tell = [...problems]; let far = 0;
-    if (piece) {
-      onStage("measuring");
-      const data = new TextEncoder().encode(piece.xml), analysis = await analyse(data), gap = analysis.level - r.level; far = Math.abs(gap);
-      if (far >= 2) tell.push(`The app measures its difficulty as ${analysis.level} of 10 and ${r.level} was asked for: make it ${gap > 0 ? "easier (slower, fewer notes per second, thinner left hand, smaller leaps)" : "harder (more movement, fuller left hand, wider range)"}`);
-      if (analysis.seconds < r.seconds * 0.5 || analysis.seconds > r.seconds * 2) tell.push(`It lasts ${Math.round(analysis.seconds)} seconds and about ${r.seconds} were asked for`);
-      const cost = problems.length + far * 2;
-      if (analysis.notes && (!best || cost < best.cost)) best = { piece, analysis, data, tries: n, cost };
-    }
-    if (piece && !tell.length) break;
+    const { value, tell, cost } = await read(answer);
+    if (value && (!best || cost < best.cost)) best = { value, cost, tries: n };
+    if (value && !tell.length) break;
     if (n === 2 && best && best.cost < 5) break;
-    retry = { answer: answer.slice(0, 60000), problems: tell };
+    retry = { answer: answer.slice(0, 60000), problems: tell.slice(0, 20).map((x) => x.slice(0, 380)) };
   }
   if (!best) throw new Error("compose-unusable");
-  return { piece: best.piece, analysis: best.analysis, data: best.data, tries: best.tries };
+  return best;
+}
+export async function compose(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void = () => {}, draft: Draft = { done: [] }): Promise<Composed> {
+  if (r.seconds >= LONG) return composeLong(r, ask, analyse, onStage, draft);
+  const { value, tries } = await refine<Omit<Composed, "tries">>((retry) => ask(retry), async (answer) => {
+    onStage("checking"); const { piece, problems } = readPiece(answer, r), tell = [...problems]; if (!piece) return { value: null, tell, cost: Infinity };
+    onStage("measuring"); const data = bytes(piece), analysis = await analyse(data), far = Math.abs(analysis.level - r.level);
+    if (far >= 2) tell.push(missed(analysis.level, r.level));
+    if (analysis.seconds < r.seconds * 0.5 || analysis.seconds > r.seconds * 2) tell.push(`It lasts ${Math.round(analysis.seconds)} seconds and about ${r.seconds} were asked for`);
+    return { value: analysis.notes ? { piece, analysis, data } : null, tell, cost: problems.length + far * 2 };
+  }, (n) => onStage(n === 1 ? "writing" : "fixing"));
+  return { ...value, tries };
+}
+async function composeLong(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void, draft: Draft): Promise<Composed> {
+  let tries = 0;
+  if (!draft.plan) {
+    onStage("planning"); const p = await refine<Plan>((retry) => ask(retry, { kind: "plan" }), async (answer) => { const { plan, problems } = readPlan(answer, r); return { value: plan, tell: problems, cost: problems.length }; }, () => {});
+    draft.plan = p.value; draft.done = []; tries += p.tries;
+  }
+  const plan = draft.plan, target = partLevel(r);
+  for (let i = draft.done.length; i < plan.parts.length; i++) {
+    const p = plan.parts[i], at = { n: i + 1, of: plan.parts.length, name: p.name }; if (p.exact) { draft.done.push(draft.done[p.returns - 1]); continue; }
+    const { value, tries: n } = await refine<Written>((retry) => ask(retry, { kind: "part", plan, index: i, done: draft.done.map((d) => d.bars) }), async (answer) => {
+      onStage("checking", at); const { part, piece, problems } = readPart(answer, r, plan, i, draft.done), tell = [...problems]; if (!part || !piece) return { value: null, tell, cost: Infinity };
+      // An introduction may well be simpler than the rest.
+      const level = (await analyse(bytes(piece)).catch(() => null))?.level, far = level === undefined || (p.role === "introduction" && level < target) ? 0 : Math.abs(level - target); if (far >= 2) tell.push(missed(level!, target));
+      return { value: part, tell, cost: problems.length + far * 2 };
+    }, (k) => onStage(k === 1 ? "writing" : "fixing", at));
+    draft.done.push(value); tries += n;
+  }
+  onStage("measuring"); const { piece } = build(assemble(plan, draft.done, r), alone(r)); if (!piece) throw new Error("compose-unusable");
+  const data = bytes(piece); return { piece, data, analysis: await analyse(data), tries };
 }
 /** A few bars of an open score in the same notation, to ask for a study about them. */
 export function passageOf(m: ScoreModel, bars: number[]): string {

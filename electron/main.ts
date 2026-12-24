@@ -16,7 +16,7 @@ import { ScoreReader } from "./reader";
 import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
 import { PROVIDERS, type ApiProvider } from "../shared/ai/config";
-import { composePrompt, DRILL_TYPES, FOCUS, METERS, MOODS, PIECE_SCHEMA, ROUND_SCHEMA, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type TutorRequest } from "../shared/ai/music";
+import { composePrompt, DRILL_TYPES, FOCUS, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
 
 const DEV = process.env.HARMONIA_DEV_URL, TESTS = process.env.HARMONIA_E2E === "1";
 if (process.env.HARMONIA_USER_DATA) app.setPath("userData", process.env.HARMONIA_USER_DATA);
@@ -53,15 +53,18 @@ const provider = z.enum(Object.keys(PROVIDERS) as [ApiProvider, ...ApiProvider[]
 const choice = z.object({ provider, model: modelId, reasoning: z.string().regex(/^[\w-]{1,24}$/).optional() });
 const aiSettings = z.object({ remoteEnabled: z.boolean(), profiles: z.partialRecord(provider, z.object({ baseUrl: z.string().max(400), models: z.array(modelId).max(200) })), composer: choice.nullable(), tutor: choice.nullable() });
 const compose = z.object({
-  language: z.enum(LANGUAGE_CODES), kind: z.enum(["piece", "study"]), idea: z.string().max(2000), level: z.number().int().min(1).max(10), hands: z.enum(["both", "R", "L"]), seconds: z.number().min(10).max(300),
+  language: z.enum(LANGUAGE_CODES), kind: z.enum(["piece", "study"]), idea: z.string().max(2000), level: z.number().int().min(1).max(10), hands: z.enum(["both", "R", "L"]), seconds: z.number().min(10).max(360),
   tempo: z.enum(SPEEDS), meter: z.enum(METERS), tonic: z.enum(["auto", ...TONICS]), mode: z.enum(["auto", "major", "minor"]), style: z.enum(STYLES), mood: z.enum(MOODS), focus: z.enum(FOCUS),
-  passage: z.string().max(6000).optional(), base: z.string().max(60000).optional(), change: z.enum(["easier", "harder", "other"]).optional(),
+  passage: z.string().max(6000).optional(), base: z.string().max(120000).optional(), change: z.enum(["easier", "harder", "other"]).optional(),
 });
 const tutor = z.object({
   language: z.enum(LANGUAGE_CODES), goal: z.string().max(1000), minutes: z.number().min(5).max(60), only: z.enum(DRILL_TYPES).optional(), onlyLevel: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), overall: z.number(), lessons: z.string().max(40),
   skills: z.array(z.object({ skill: z.string().max(20), level: z.number(), sure: z.number() })).max(20), exercises: z.array(z.object({ type: z.string().max(20), level: z.number(), rate: z.number() })).max(60),
   pieces: z.array(z.object({ title: z.string().max(300), level: z.number(), mode: z.string().max(20), hands: z.string().max(10), speed: z.number(), accuracy: z.number(), rhythm: z.number().nullable(), techniques: z.array(z.string().max(20)).max(12), weakBars: z.number() })).max(12), before: z.array(z.string().max(120)).max(10),
 });
+const bar = z.object({ right: z.string().max(2000), left: z.string().max(2000) }), written = z.array(bar).max(40), figure = z.number().int().min(1).max(300);
+const step = z.discriminatedUnion("kind", [z.object({ kind: z.literal("plan") }), z.object({ kind: z.literal("part"), index: z.number().int().min(0).max(15), done: z.array(written).max(16), plan: z.object({ title: z.string().max(200), description: z.string().max(600), pedal: z.boolean(), motif: written,
+  parts: z.array(z.object({ name: z.string().max(80), role: z.enum(ROLES), bars: figure, returns: z.number().int().min(0).max(16), exact: z.boolean(), repeat: z.boolean(), tonic: z.enum(TONICS), mode: z.enum(["major", "minor"]), beats: figure, unit: figure, bpm: figure, character: z.string().max(600) })).min(1).max(16) }) })]).optional();
 const retry = z.object({ answer: z.string().max(60000), problems: z.array(z.string().max(400)).max(30) }).optional(), asking = new Map<string, AbortController>();
 const aiState = () => ai.keyStatus();
 async function askAi(id: string, model: z.infer<typeof choice>, text: { system: string; prompt: string }, schema: { name: string; schema: object }) {
@@ -97,7 +100,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   activityAdd: { schema: z.object({ seconds: z.number().min(0).max(600) }), run: (x) => store.addActivity(x.seconds) },
   importAdd: {
     schema: z.object({ title: z.string().min(1).max(300), composer: z.string().max(300), analysis, data: z.instanceof(Uint8Array).refine((b) => b.length > 0 && b.length <= 25e6), license: z.string().max(300).optional(), source: z.string().max(600).optional(), pack: z.string().max(200).optional(),
-      ai: z.object({ model: z.string().max(260), note: z.string().max(600), request: compose, piece: z.string().max(60000) }).optional(), collection: id.optional() }),
+      ai: z.object({ model: z.string().max(260), note: z.string().max(600), request: compose, piece: z.string().max(120000) }).optional(), collection: id.optional() }),
     run: (x) => store.importAdd(x as ImportInput),
   },
   importRead: { schema: z.object({ id }), run: (x) => store.importRead(x.id) },
@@ -114,7 +117,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   aiKeyWorks: { schema: z.object({ provider }), run: (x) => { const s = store.settings().ai; return ai.keyWorks(x.provider, s.profiles, s.remoteEnabled); } },
   aiModels: { schema: z.object({ provider }), run: (x) => { const s = store.settings().ai; return ai.list(x.provider, s.profiles, s.remoteEnabled, AbortSignal.timeout(60_000)); } },
   aiModelInfo: { schema: choice, run: (x) => { const s = store.settings().ai; return ai.info(x, s.profiles, s.remoteEnabled, AbortSignal.timeout(40_000)); } },
-  aiCompose: { schema: z.object({ id, choice, request: compose, retry }), run: (x) => askAi(x.id, x.choice, composePrompt(x.request as ComposeRequest, x.retry), PIECE_SCHEMA) },
+  aiCompose: { schema: z.object({ id, choice, request: compose, retry, step }), run: (x) => askAi(x.id, x.choice, composePrompt(x.request as ComposeRequest, x.retry, x.step as Step | undefined), schemaOf(x.step as Step | undefined)) },
   aiTutor: { schema: z.object({ id, choice, request: tutor, retry }), run: (x) => askAi(x.id, x.choice, tutorPrompt(x.request as TutorRequest, x.retry), x.request.only ? ROUND_SCHEMA : SESSION_SCHEMA) },
   aiCancel: { schema: z.object({ id }), run: (x) => { asking.get(x.id)?.abort(); } },
   readerStatus: { schema: none, run: () => readerState() },
