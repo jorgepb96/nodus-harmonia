@@ -1,0 +1,108 @@
+/**
+ * Short examples written as text, turned into MusicXML for the same engraver
+ * and the same judge as the pieces of the library.
+ *
+ *   "C4 D4:.5 E4:.5 F4+A4:2 r | G4/3' (C5 B4) !p A4:4"
+ *   pitch+pitch : beats /finger ' staccato ( ) slur !dynamic  r rest  ~ tied to the next  | bar line (only for reading)
+ */
+import { spell } from "./theory.ts";
+export interface Ev { midi: number[]; beats: number; finger?: number; staccato?: boolean; accent?: boolean; slurOn?: boolean; slurOff?: boolean; dyn?: string; names?: string[]; tie?: "start" | "stop" | "both"; /** One for each note of a chord. */ fingers?: number[]; /** Chord symbol written above, such as Am7 or C/E. */ harmony?: string }
+export interface Example { r?: string; l?: string; key?: number; time?: [number, number]; bpm?: number; clef?: "G" | "F"; pedal?: boolean; title?: string }
+const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+export const pitch = (n: string) => { const m = /^([A-G])(##|#|bb|b|n)?(-?\d)$/.exec(n); if (!m) throw new Error(`Note: ${n}`); return 12 * (Number(m[3]) + 1) + PC[m[1]] + ({ "#": 1, "##": 2, b: -1, bb: -2 }[m[2]] ?? 0); };
+export function parse(s: string): Ev[] {
+  const out: Ev[] = []; let dyn: string | undefined, slur = false, held = false;
+  for (let w of s.split(/\s+/)) {
+    if (!w || w === "|") continue;
+    if (w[0] === "!") { dyn = w.slice(1); continue; }
+    const more = w.endsWith("~"); if (more) w = w.slice(0, -1);
+    if (w[0] === "(") { slur = true; w = w.slice(1); }
+    const slurOff = w.endsWith(")"); if (slurOff) w = w.slice(0, -1);
+    const m = /^([^:/'>]+)((?::[\d.]+|\/\d|'|>)*)$/.exec(w); if (!m) throw new Error(`Token: ${w}`);
+    const names = m[1] === "r" ? [] : m[1].split("+"), beats = /:([\d.]+)/.exec(m[2]), finger = /\/(\d)/.exec(m[2]);
+    const before = out[out.length - 1];
+    if (held && before && names.join() === before.names!.join()) { before.beats += beats ? Number(beats[1]) : 1; before.slurOff ||= slurOff; held = more; continue; }
+    held = more;
+    out.push({ midi: names.map(pitch), names, beats: beats ? Number(beats[1]) : 1, finger: finger ? Number(finger[1]) : undefined, staccato: m[2].includes("'"), accent: m[2].includes(">"), slurOn: slur, slurOff, dyn });
+    dyn = undefined; slur = false;
+  }
+  return out;
+}
+export const beatsIn = (e: Ev[]) => e.reduce((s, x) => s + x.beats, 0);
+const TYPES: [number, string, number][] = [[4, "whole", 0], [3, "half", 1], [2, "half", 0], [1.5, "quarter", 1], [1, "quarter", 0], [0.75, "eighth", 1], [0.5, "eighth", 0], [0.25, "16th", 0]];
+const DIV = 24;
+/** Splits at the bar lines, tying what crosses one. */
+export function bars(e: Ev[], len: number): Ev[][] {
+  const out: Ev[][] = [[]]; let at = 0;
+  for (const x of e) {
+    let left = x.beats, first = true;
+    while (left > 1e-6) {
+      const free = len - at, now = Math.min(left, free), more = left - now > 1e-6;
+      out[out.length - 1].push({ ...x, beats: now, tie: more ? (first ? "start" : "both") : first ? undefined : "stop", slurOn: first && x.slurOn, slurOff: !more && x.slurOff, dyn: first ? x.dyn : undefined, finger: first ? x.finger : undefined, fingers: first ? x.fingers : undefined, harmony: first ? x.harmony : undefined });
+      left -= now; at += now; first = false;
+      if (len - at < 1e-6) { out.push([]); at = 0; }
+    }
+  }
+  if (!out[out.length - 1].length) out.pop();
+  return out;
+}
+const triplet = (b: number) => Math.abs(b * 3 - Math.round(b * 3)) < 0.02 && Math.abs(b * 4 - Math.round(b * 4)) > 0.02;
+const KINDS: Record<string, string> = { "": "major", m: "minor", "7": "dominant", maj7: "major-seventh", m7: "minor-seventh", dim: "diminished", dim7: "diminished-seventh", m7b5: "half-diminished", sus4: "suspended-fourth", sus2: "suspended-second", aug: "augmented", "6": "major-sixth" };
+function harmonyXml(s: string) {
+  const m = /^([A-G])(##|bb|#|b)?([^/]*)(?:\/([A-G])(##|bb|#|b)?)?$/.exec(s); if (!m || !(m[3] in KINDS)) throw new Error(`Chord: ${s}`); const alter = (a: string | undefined, k: string) => (a ? `<${k}-alter>${a.length * (a[0] === "#" ? 1 : -1)}</${k}-alter>` : "");
+  return `<harmony placement="above"><root><root-step>${m[1]}</root-step>${alter(m[2], "root")}</root><kind text="${m[3]}">${KINDS[m[3]]}</kind>${m[4] ? `<bass><bass-step>${m[4]}</bass-step>${alter(m[5], "bass")}</bass>` : ""}</harmony>`;
+}
+function notesXml(b: Ev[], staff: number, voice: number, unit: number) {
+  let at = 0, xml = "";
+  // Quavers are beamed inside their beat.
+  const beam = b.map((x) => { const n = triplet(x.beats) ? x.beats * 1.5 : x.beats, pos = at; at += x.beats; return { short: n < 1 && x.midi.length > 0, beat: Math.floor((pos + 1e-6) / (unit === 8 ? 1.5 : 1)) }; });
+  b.forEach((x, i) => {
+    const tr = triplet(x.beats), nominal = tr ? x.beats * 1.5 : x.beats, ty = TYPES.find((q) => Math.abs(q[0] - nominal) < 0.02);
+    if (!ty) throw new Error(`Length ${x.beats}`);
+    if (x.harmony) xml += harmonyXml(x.harmony);
+    if (x.dyn) xml += `<direction placement="below"><direction-type><dynamics><${x.dyn}/></dynamics></direction-type><staff>${staff}</staff></direction>`;
+    const same = (j: number) => beam[j]?.short && beam[i].short && beam[j].beat === beam[i].beat, prev = same(i - 1), next = same(i + 1);
+    const common = (chord: boolean, j: number) => {
+      const marks = [!chord && x.slurOn ? '<slur type="start" number="1"/>' : "", !chord && x.slurOff ? '<slur type="stop" number="1"/>' : "", x.tie === "start" || x.tie === "both" ? '<tied type="start"/>' : "", x.tie === "stop" || x.tie === "both" ? '<tied type="stop"/>' : "",
+        !chord && (x.staccato || x.accent) ? `<articulations>${x.staccato ? "<staccato/>" : ""}${x.accent ? "<accent/>" : ""}</articulations>` : "", j >= 0 && x.fingers?.[j] ? `<technical><fingering placement="${staff === 2 ? "below" : "above"}">${x.fingers[j]}</fingering></technical>` : j === 0 && x.finger ? `<technical><fingering placement="above">${x.finger}</fingering></technical>` : "", !chord && tr && Math.abs((beam[i].beat + 0) - 0) >= 0 && !prev ? '<tuplet type="start" bracket="yes"/>' : "", !chord && tr && prev && !next ? '<tuplet type="stop"/>' : ""].join("");
+      return `<duration>${Math.round(x.beats * DIV)}</duration>${x.tie === "stop" || x.tie === "both" ? '<tie type="stop"/>' : ""}${x.tie === "start" || x.tie === "both" ? '<tie type="start"/>' : ""}<voice>${voice}</voice><type>${ty[1]}</type>${ty[2] ? "<dot/>" : ""}${tr ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : ""}<staff>${staff}</staff>${!chord && (prev || next) ? `<beam number="1">${prev && next ? "continue" : prev ? "end" : "begin"}</beam>` : ""}${marks ? `<notations>${marks}</notations>` : ""}`;
+    };
+    if (!x.midi.length) xml += `<note><rest/>${common(false, 1)}</note>`;
+    x.names!.forEach((n, j) => { const m = /^([A-G])(##|#|bb|b|n)?(-?\d)$/.exec(n)!, alter = { "#": 1, "##": 2, b: -1, bb: -2 }[m[2]] ?? 0; xml += `<note>${j ? "<chord/>" : ""}<pitch><step>${m[1]}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>${m[3]}</octave></pitch>${common(j > 0, j)}</note>`; });
+  });
+  return xml;
+}
+export function toMusicXml(x: Example): string {
+  const [beats, unit] = x.time ?? [4, 4], len = (beats * 4) / unit, R = x.r ? bars(parse(x.r), len) : [], L = x.l ? bars(parse(x.l), len) : [], two = Boolean(x.r && x.l), n = Math.max(R.length, L.length);
+  const single = x.clef ?? (x.r ? "G" : "F"), clef = (s: string, k: number) => `<clef${two ? ` number="${k}"` : ""}><sign>${s}</sign><line>${s === "G" ? 2 : 4}</line></clef>`;
+  const rest = (staff: number) => `<note><rest measure="yes"/><duration>${len * DIV}</duration><voice>${staff === 2 ? 5 : 1}</voice><staff>${staff}</staff></note>`;
+  let body = "";
+  for (let i = 0; i < n; i++) {
+    const up = two || x.r ? (R[i] ? notesXml(R[i], 1, 1, unit) : rest(1)) : notesXml(L[i], 1, 1, unit);
+    body += `<measure number="${i + 1}">${i === 0 ? `<attributes><divisions>${DIV}</divisions><key><fifths>${x.key ?? 0}</fifths></key><time><beats>${beats}</beats><beat-type>${unit}</beat-type></time>${two ? "<staves>2</staves>" + clef("G", 1) + clef("F", 2) : clef(single, 1)}</attributes><direction><sound tempo="${x.bpm ?? 80}"/></direction>` : ""}${x.pedal ? '<direction placement="below"><direction-type><pedal type="start" line="no" sign="yes"/></direction-type><staff>1</staff></direction>' : ""}${up}${two ? `<backup><duration>${len * DIV}</duration></backup>${L[i] ? notesXml(L[i], 2, 5, unit) : rest(2)}` : ""}${x.pedal ? '<direction placement="below"><direction-type><pedal type="stop" line="no" sign="yes"/></direction-type><staff>1</staff></direction>' : ""}${i === n - 1 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ""}</measure>`;
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`;
+}
+/** Bars that already have their notes, each with its own length and time signature. */
+export interface Bar { r: Ev[]; l: Ev[]; beats: number; unit: number; len: number }
+export function writeBars(list: Bar[], o: { key: number; bpm: number; title: string; hands: "both" | "R" | "L" }): string {
+  const two = o.hands === "both", safe = o.title.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!); let time = "", body = "";
+  const clef = (g: boolean, k: number) => `<clef${two ? ` number="${k}"` : ""}><sign>${g ? "G" : "F"}</sign><line>${g ? 2 : 4}</line></clef>`;
+  const hand = (e: Ev[], staff: number, b: Bar) => (e.some((x) => x.midi.length) ? notesXml(e, staff, staff === 2 ? 5 : 1, b.unit) : `<note><rest measure="yes"/><duration>${b.len * DIV}</duration><voice>${staff === 2 ? 5 : 1}</voice><staff>${staff}</staff></note>`);
+  list.forEach((b, i) => {
+    const now = `<time><beats>${b.beats}</beats><beat-type>${b.unit}</beat-type></time>`, short = Math.abs(b.len - (b.beats * 4) / b.unit) > 0.01;
+    const attributes = i === 0 ? `<attributes><divisions>${DIV}</divisions><key><fifths>${o.key}</fifths></key>${now}${two ? "<staves>2</staves>" + clef(true, 1) + clef(false, 2) : clef(o.hands === "R", 1)}</attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${o.bpm}</per-minute></metronome></direction-type><sound tempo="${o.bpm}"/></direction>` : now !== time ? `<attributes>${now}</attributes>` : "";
+    time = now; const up = hand(o.hands === "L" ? b.l : b.r, 1, b), down = two ? `<backup><duration>${b.len * DIV}</duration></backup>${hand(b.l, 2, b)}` : "";
+    body += `<measure number="${i + 1}"${short ? ' implicit="yes"' : ""}>${attributes}${up}${down}${i === list.length - 1 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ""}</measure>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>${safe}</work-title></work><part-list><score-part id="P1"><part-name></part-name></score-part></part-list><part id="P1">${body}</part></score-partwise>`;
+}
+/** The same example as sound. */
+export function toSound(x: Example) {
+  const out: { midi: number[]; at: number; len: number; vel?: number }[] = [], V: Record<string, number> = { pp: 34, p: 48, mp: 62, mf: 76, f: 94, ff: 114 };
+  for (const s of [x.r, x.l]) { if (!s) continue; let at = 0, vel = s === x.l && x.r ? 58 : 78; for (const e of parse(s)) { if (e.dyn) vel = V[e.dyn] ?? vel; if (e.midi.length) out.push({ midi: e.midi, at, len: e.staccato ? Math.min(0.3, e.beats / 2) : x.pedal ? e.beats + 0.6 : e.beats, vel: e.accent ? vel + 18 : vel }); at += e.beats; } }
+  return out;
+}
+const LETTER = "CDEFGAB";
+/** Text name of a key, spelled for the staff. */
+export const written = (midi: number, sharps?: boolean) => { const s = spell(midi, sharps); return `${LETTER[s.step % 7]}${s.acc > 0 ? "#" : s.acc < 0 ? "b" : ""}${Math.floor(s.step / 7)}`; };

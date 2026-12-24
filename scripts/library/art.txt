@@ -1,0 +1,373 @@
+# id | English Wikipedia articles whose picture is wanted, the first that has one | works that use it (work keys, composer:x or genre:x)
+moonlight|Two Men Contemplating the Moon|Ludwig van Beethoven:moon1
+moonsea|Moonrise over the Sea|Claude Debussy:clair
+storm|The Ninth Wave|Ludwig van Beethoven:moon3
+wanderer|Wanderer above the Sea of Fog|Ludwig van Beethoven:sym5
+elise|Lady Standing at a Virginal|Ludwig van Beethoven:elise
+ode|Liberty Leading the People|Ludwig van Beethoven:ode
+abbey|The Abbey in the Oakwood|Ludwig van Beethoven:path1
+sym7|The Monk by the Sea|Ludwig van Beethoven:sym7
+pathet|Woman before the Rising Sun|Ludwig van Beethoven:path2
+turks|The Snake Charmer|Wolfgang Amadeus Mozart:turca
+serenade|Mezzetino (painting);Mezzetin (Watteau);Mezzetin|Wolfgang Amadeus Mozart:nachtm
+swing|The Swing (Fragonard)|Wolfgang Amadeus Mozart:k545
+lacrim|Pietà (El Greco);The Entombment of Christ (Caravaggio)|Wolfgang Amadeus Mozart:lacrimosa
+starry|The Starry Night|pop:twinkle,Wolfgang Amadeus Mozart:twink265
+rhone|Starry Night Over the Rhône|Frédéric Chopin:noc92
+nocturneblack|Nocturne in Black and Gold – The Falling Rocket|Frédéric Chopin:noc20
+nocturneblue|Nocturne: Blue and Gold – Old Battersea Bridge|Frédéric Chopin:noc91
+waltzrenoir|Dance at Bougival|Frédéric Chopin:wal642
+rain|Paris Street; Rainy Day|Frédéric Chopin:pre2815
+dancecity|Dance in the City|Frédéric Chopin:walam
+polon|Stańczyk (painting)|Frédéric Chopin:polher
+revol|Battle of Grunwald (painting)|Frédéric Chopin:et1012
+sadness|At Eternity's Gate|Frédéric Chopin:et103
+fallwinter|The Sea of Ice|Frédéric Chopin:et2511
+ballade|Isle of the Dead (painting)|Frédéric Chopin:balg
+funeral|The Funeral of the Anarchist Galli;Death in the Sickroom|Frédéric Chopin:funeral
+arab|Water Lilies (Monet series)|Claude Debussy:arab1
+reverie|Ophelia (painting)|Claude Debussy:reverie
+flaxen|A Girl with a Watering Can|Claude Debussy:cheveux
+cathedral|Rouen Cathedral (Monet series)|Claude Debussy:cathed
+gymno|Young Spartans Exercising|Erik Satie:gym1
+gnoss|The Apparition (Moreau, Musée d'Orsay);The Apparition (Moreau)|Erik Satie:gno1
+jete|At the Moulin Rouge|Erik Satie:jeteveux
+chatnoir|Le Chat Noir|Erik Satie:gno3
+stand|The Poor Poet|Franz Schubert:stand
+avemaria|Sistine Madonna|Franz Schubert:avem
+trout|The Gulf Stream (painting)|Franz Schubert:trucha
+erl|Erlkönig|Franz Schubert:erlk
+dreams|Soap Bubbles (painting);Soap Bubbles (Chardin)|Robert Schumann:traum
+farmer|The Gleaners|Robert Schumann:happyf
+rider|Whistlejacket|Robert Schumann:wildr
+cradle|The Cradle (Morisot);The Cradle (painting)|Johannes Brahms:wieg
+hungary|Mihály Munkácsy|Johannes Brahms:hung5
+love|The Kiss (Hayez)|Franz Liszt:liebe3
+swan|L'Étoile|Pyotr Ilyich Tchaikovsky:swan
+ballet|The Ballet Class (Degas);The Ballet Class|Pyotr Ilyich Tchaikovsky:sugar
+flowers|Sunflowers (Van Gogh series)|Pyotr Ilyich Tchaikovsky:flowers
+nutcracker|The Dance Class (Degas, Metropolitan Museum of Art);Blue Dancers;Dancers in Blue|Pyotr Ilyich Tchaikovsky:nutmarch
+autumn|Golden Autumn (Levitan);Golden Autumn|Pyotr Ilyich Tchaikovsky:autumn
+troll|Theodor Kittelsen|Edvard Grieg:halls
+morning|Winter at the Sognefjord;Bridal Procession on the Hardangerfjord|Edvard Grieg:morning
+canon|The Entrance to the Grand Canal, Venice;The Stonemason's Yard|Johann Pachelbel:canon
+primavera|Primavera (Botticelli)|Antonio Vivaldi:spring
+summer|The Harvesters (painting)|Antonio Vivaldi:summer
+autumnv|The Four Seasons (Arcimboldo);Vertumnus (painting)|Antonio Vivaldi:autumnv
+hunters|The Hunters in the Snow|Antonio Vivaldi:winter
+music|The Music Lesson|Johann Sebastian Bach:wtc846
+virginal|Lady Seated at a Virginal|Johann Sebastian Bach:min114
+organ|Interior of the Buurkerk, Utrecht;Pieter Jansz. Saenredam|Johann Sebastian Bach:toccata565
+jesu|Ghent Altarpiece|Johann Sebastian Bach:jesu147
+sheep|Shepherdess with Her Flock;The Shepherdess (Bouguereau)|Johann Sebastian Bach:sheep208
+bumble|Jan van Kessel the Elder|Nikolai Rimsky-Korsakov:bumble
+kiev|Viktor Hartmann|Modest Mussorgsky:kiev
+pavane|Las Meninas|Maurice Ravel:pavane
+swanss|The Threatened Swan|Camille Saint-Saëns:cygne
+macabre|Danse Macabre|Camille Saint-Saëns:danmac
+carmen|El Jaleo|Georges Bizet:haban
+bull|La Tauromaquia|Georges Bizet:carmov
+cancan|Le Chahut|Jacques Offenbach:cancan
+valkyrie|Åsgårdsreien (painting);The Wild Hunt of Odin|Richard Wagner:valky
+danube|Rudolf von Alt|Johann Strauss II:donau
+babbino|Birth of Venus (Botticelli);The Birth of Venus|Giacomo Puccini:babbino
+wedding|The Peasant Wedding|Felix Mendelssohn:wedmar,Richard Wagner:bridal
+gondola|San Giorgio Maggiore at Dusk|Felix Mendelssohn:vgond6
+newworld|The Oxbow|Antonín Dvořák:newwor
+rococo|Madame de Pompadour (Boucher);Portrait of Madame de Pompadour|Jean-Philippe Rameau:sauvag
+alhambra|Alhambra|Isaac Albéniz:asturl
+jupiter|Jupiter|Gustav Holst:jupit
+ragtime|Maple Leaf Rag|pop:mapleleaf
+entertainer|The Entertainer (rag)|pop:entertainer
+nativity|Nativity at Night|pop:silent,pop:holynight,pop:manger,pop:nanita,pop:ihrkinder,pop:lulajze,pop:gdysie
+angels|The Mystical Nativity|pop:hark,pop:angelsheard,pop:adeste,pop:dingdong,pop:froliche,pop:clearmid,pop:shepherds,pop:gabriel
+sleigh|Currier and Ives|pop:jingle,pop:uponhouse,pop:susser,pop:klingglock
+magi|Adoration of the Magi (Gentile da Fabriano)|pop:threekings,pop:firstnoel,pop:yavienen,pop:marchrois
+snow|Winter Landscape with Skaters and a Bird Trap;Winter Landscape with a Bird Trap|genre:xmas,pop:leise,pop:schneeflock
+wren|Viggo Johansen|pop:tannenbaum,pop:wewish,pop:deckhalls
+bells|Mykola Pymonenko|pop:carolbells
+lady|Lady Lilith|pop:greensleeves
+fair|The Hay Wain|pop:scarborough
+highlands|The Monarch of the Glen (painting)|pop:auld,pop:lochlomond,pop:scotlandbrave,pop:annielaurie,pop:waterwide,pop:bluebells,pop:banksbraes,pop:flowersforest,pop:charlie,pop:comin,pop:campbells,pop:edinburghfl
+skye|Horatio McCulloch|pop:skyeboat,pop:bonnie
+irish|The Marriage of Strongbow and Aoife|genre:folk
+irelandcoast|The Meeting on the Turret Stairs|pop:danny,pop:starcounty,pop:sallygardens,pop:lastrose,pop:foggydew,pop:carrick,pop:siuil,pop:partingglass,pop:dawning,pop:cliffsmoher
+dancekermis|The Peasant Dance|pop:kesh,pop:irishwasher,pop:morrisons,pop:swallowtail,pop:drowsy,pop:soldiersjoy,pop:haste,pop:offshegoes,pop:offcalifornia,pop:banish,pop:saddlepony,pop:blarney,pop:bluehill,pop:missmcleod,pop:silverspear,pop:fathero
+ship|Breezing Up (A Fair Wind)|pop:drunkensailor,pop:sailorhornpipe,pop:blowman,pop:sloopjohn,pop:leaveher,pop:southaustralia,pop:spanishladies,pop:haulaway,pop:riogrande,pop:leavingliv
+river|Fur Traders Descending the Missouri|pop:shenandoah,pop:michaelrow,pop:riverpray,pop:ohshenandoah,pop:silverbirch
+neworleans|A Cotton Office in New Orleans|pop:risingsun,pop:saints
+grace|Rain, Steam and Speed – The Great Western Railway|pop:workrailroad
+slaveship|The Slave Ship|pop:amazing,pop:motherless,pop:steal,pop:deepriver
+church|The Banjo Lesson|genre:spiritual
+prairie|The Rocky Mountains, Lander's Peak|pop:redriver,pop:homerange,pop:clementine,pop:streetslaredo,pop:yellowrose,pop:downvalley,pop:onsmoky
+fiddle|The Bone Player;William Sidney Mount|pop:ohsusanna,pop:camptown,pop:turkey,pop:arkansas,pop:cripple,pop:buffalo,pop:oldjoe,pop:cumberland,pop:lizajane,pop:goldenslippers
+home|Negro Life at the South|pop:swanee,pop:hardtimes,pop:sweethomeh
+kidsplay|Children's Games (Bruegel)|genre:kids
+lamb|The Young Shepherdess|pop:mary,pop:baabaa
+bridge|The Thames below Westminster|pop:london
+boat|The Skiff (La Yole);La Yole;Luncheon of the Boating Party|pop:rowboat
+monk|The Bookworm (painting)|pop:frere
+birthday|The Feast of Saint Nicholas|pop:birthday
+pierrot|Pierrot (Watteau);Pierrot (painting)|pop:clairlune
+lark|The Birds of America|pop:alouette
+spirit76|The Spirit of '76 (Willard);The Spirit of '76 (painting);Archibald Willard|pop:yankee,pop:johnnymarch
+naples|Mount Vesuvius|pop:osolemio,pop:santalucia,pop:surriento,pop:funiculi,pop:mattinata
+tarant|Tarantella|pop:tarantella,pop:tarantellasic,pop:gypsyfr
+venice|Bucentaur|pop:carnivalvenice
+partisan|The Fourth Estate (painting)|pop:bellaciao,pop:internationale
+tango|Pedro Figari|pop:choclo
+guitar|The Spanish Singer|pop:romance
+folia|The Parasol|pop:folia,genre:world
+waves|The Great Wave off Kanagawa|pop:overthewaves
+cherry|Plum Park in Kameido|pop:sakura,pop:takeda,pop:edolullaby,pop:kojo
+korea|Inwangjesaekdo;Geumgang jeondo|pop:arirang
+china|A Thousand Li of Rivers and Mountains|pop:jasmine
+russia|Morning in a Pine Forest|pop:korobeiniki,pop:kalinka,pop:troika,pop:stenkarazin,pop:birch,pop:yolochka
+gypsy|Portrait of an Unknown Woman|pop:darkeyes
+jewish|Isidor Kaufmann|pop:havanagila,pop:hatikvah,pop:himnoalegre,pop:hevenu,pop:dreydl,pop:durme
+australia|Down on His Luck|pop:waltzingm,pop:clickgo,pop:botany
+hawaii|D. Howard Hitchcock|pop:aloha
+marsei|Isidore Pils|pop:marseillaise
+flag|Washington Crossing the Delaware (1851 painting)|pop:starspangled,pop:battlehymn
+trafalgar|The Fighting Temeraire|pop:rule,pop:godsave,pop:britishgren
+waterloo|Scotland Forever!|pop:garryowen,pop:minstrel
+wales|Snowdon|pop:ashgrove,pop:menharlech,pop:suogan,pop:allnight
+harp|Turlough O'Carolan|composer:Turlough O'Carolan
+lute|The Lute Player (Caravaggio)|composer:John Dowland
+branle|The Wedding Dance|composer:Thoinot Arbeau,composer:Tielman Susato,composer:Michael Praetorius
+concert|The Concert (ter Borch);The Concert (Vermeer)|composer:Arcangelo Corelli
+burns|Robert Burns|composer:Robert Burns
+pianorenoir|Girls at the Piano|genre:classic
+corot|Souvenir de Mortefontaine|genre:classic
+cezanne|Girl at the Piano (The Overture to Tannhäuser);Overture to Tannhäuser|genre:classic
+menzel|Frederick the Great Playing the Flute at Sanssouci;Flute Concert at Sanssouci|genre:classic
+classic1|Girl with a Pearl Earring|genre:classic
+classic2|The Milkmaid (Vermeer)|genre:classic
+classic3|View of Delft|genre:classic
+classic4|The Art of Painting|genre:classic
+classic5|Woman Reading a Letter at an Open Window|genre:classic
+classic6|The Astronomer (Vermeer)|genre:classic
+classic7|The Lacemaker (Vermeer)|genre:classic
+classic8|The Guitar Player (Vermeer)|genre:classic
+classic9|Impression, Sunrise|genre:classic
+classic10|Woman with a Parasol – Madame Monet and Her Son|genre:classic
+classic11|Bal du moulin de la Galette|genre:classic
+classic12|The Luncheon on the Grass (Monet)|genre:classic
+classic13|The Umbrellas (Renoir)|genre:classic
+classic14|La Loge|genre:classic
+classic15|A Sunday Afternoon on the Island of La Grande Jatte|genre:classic
+classic16|Bathers at Asnières|genre:classic
+classic17|The Fifer|genre:classic
+classic18|A Bar at the Folies-Bergère|genre:classic
+classic19|The Orchestra at the Opera|genre:classic
+classic20|Café Terrace at Night|genre:classic
+classic21|Wheatfield with Crows|genre:classic
+classic22|Irises (painting)|genre:classic
+classic23|Almond Blossoms|genre:classic
+classic24|The Sower (Van Gogh)|genre:classic
+classic25|Bedroom in Arles|genre:classic
+classic26|Wheat Field with Cypresses|genre:classic
+classic27|The Magpie (Monet)|genre:classic
+classic28|The Kiss (Klimt)|genre:classic
+classic29|Portrait of Adele Bloch-Bauer I|genre:classic
+classic30|Chalk Cliffs on Rügen|genre:classic
+classic31|The Stages of Life|genre:classic
+classic32|The Cross in the Mountains|genre:classic
+classic33|The Lady with an Ermine|genre:classic
+classic34|The School of Athens|genre:classic
+classic35|Venus and Mars (Botticelli)|genre:classic
+classic36|The Tempest (Giorgione)|genre:classic
+classic37|Pastoral Concert|genre:classic
+classic38|The Embarkation for Cythera|genre:classic
+classic39|The Love Letter (Fragonard)|genre:classic
+classic40|The Reader (Fragonard)|genre:classic
+classic41|A Young Girl Reading|genre:classic
+classic42|Mr and Mrs Andrews|genre:classic
+classic43|The Blue Boy|genre:classic
+classic44|Dido building Carthage|genre:classic
+classic45|Wivenhoe Park|genre:classic
+classic46|Salisbury Cathedral from the Meadows|genre:classic
+classic47|The Lady of Shalott (painting)|genre:classic
+classic48|Proserpine (Rossetti)|genre:classic
+classic49|Flaming June|genre:classic
+classic50|Carnation, Lily, Lily, Rose|genre:classic
+classic51|Madame X (painting)|genre:classic
+classic52|Symphony in White, No. 1: The White Girl|genre:classic
+classic53|Whistler's Mother|genre:classic
+classic54|Nighthawks|genre:classic
+classic55|The Night Watch|genre:classic
+classic56|The Jewish Bride|genre:classic
+classic57|The Mill (Rembrandt)|genre:classic
+classic58|The Avenue at Middelharnis|genre:classic
+classic59|Landscape with the Fall of Icarus|genre:classic
+classic60|The Tower of Babel (Bruegel)|genre:classic
+classic61|The Ambassadors (Holbein)|genre:classic
+classic62|Saint Cecilia|genre:classic
+classic63|The Musicians (Caravaggio)|genre:classic
+classic64|The Cardsharps|genre:classic
+classic65|Judgement of Paris (Rubens)|genre:classic
+classic66|The Garden of Love (Rubens)|genre:classic
+classic67|The Garden of Earthly Delights|genre:classic
+classic68|The Arnolfini Portrait|genre:classic
+classic69|Portrait of Doge Leonardo Loredan|genre:classic
+classic70|The Course of Empire (paintings)|genre:classic
+classic71|The Heart of the Andes|genre:classic
+classic72|Niagara (painting)|genre:classic
+classic73|Twilight in the Wilderness|genre:classic
+classic74|The Voyage of Life|genre:classic
+classic75|Kindred Spirits (painting)|genre:classic
+classic76|The Floor Scrapers|genre:classic
+classic77|Le Pont de l'Europe|genre:classic
+classic78|The Balcony (painting)|genre:classic
+classic79|Boulevard Montmartre, Spring|genre:classic
+classic80|The Sleeping Gypsy|genre:classic
+classic81|The Dream (Rousseau)|genre:classic
+classic82|Tiger in a Tropical Storm|genre:classic
+classic83|Where Do We Come From? What Are We? Where Are We Going?|genre:classic
+classic84|Vision After the Sermon|genre:classic
+classic85|The Yellow Christ|genre:classic
+classic86|Mont Sainte-Victoire (Cézanne)|genre:classic
+classic87|The Card Players|genre:classic
+classic88|The Railway|genre:classic
+classic89|Music in the Tuileries|genre:classic
+classic90|The Old Guitarist|genre:classic
+classic91|The Absinthe Drinker (Manet)|genre:classic
+classic92|The Third-Class Carriage|genre:classic
+classic93|The Angelus (painting)|genre:classic
+classic94|The Stone Breakers|genre:classic
+classic95|The Desperate Man|genre:classic
+classic96|The Wave (Courbet)|genre:classic
+classic97|Ophelia (Waterhouse)|genre:classic
+classic98|Hylas and the Nymphs (painting)|genre:classic
+classic99|Boreas (painting)|genre:classic
+classic100|The Bower Meadow|genre:classic
+classic101|The Golden Stairs|genre:classic
+classic102|Beata Beatrix|genre:classic
+classic103|The Day Dream (Rossetti)|genre:classic
+classic104|The Roses of Heliogabalus|genre:classic
+classic105|A Reading from Homer|genre:classic
+classic106|Spring (Alma-Tadema)|genre:classic
+classic107|The Sluggard|genre:classic
+folk1|The Hay Wain|genre:folk
+folk2|Flatford Mill (painting)|genre:folk
+folk3|The Cornfield|genre:folk
+folk4|The Fair at Bezons|genre:folk
+folk5|The Village Bride|genre:folk
+folk6|The Potato Eaters|genre:folk
+folk7|Haystacks (Monet series)|genre:folk
+folk8|The Horse Fair|genre:folk
+folk9|Ploughing in the Nivernais|genre:folk
+folk10|The Blind Girl|genre:folk
+folk11|The Last of England (painting)|genre:folk
+folk12|An English Autumn Afternoon|genre:folk
+folk13|Work (painting)|genre:folk
+folk14|The Reaper|genre:folk
+folk15|Netherlandish Proverbs|genre:folk
+folk16|The Fight Between Carnival and Lent|genre:folk
+folk17|The Hay Harvest|genre:folk
+folk18|The Return of the Herd|genre:folk
+folk19|The Magpie on the Gallows|genre:folk
+folk20|The Veteran in a New Field|genre:folk
+folk21|Snap the Whip|genre:folk
+folk22|The Cotton Pickers|genre:folk
+folk23|Eel Spearing at Setauket|genre:folk
+folk24|The Jolly Flatboatmen|genre:folk
+folk25|Max Schmitt in a Single Scull|genre:folk
+folk26|The Country School|genre:folk
+xmas1|The Adoration of the Shepherds (Giorgione)|genre:xmas
+xmas2|Adoration of the Magi (Botticelli, 1475)|genre:xmas
+xmas3|The Census at Bethlehem|genre:xmas
+xmas4|The Numbering at Bethlehem|genre:xmas
+xmas5|The Adoration of the Kings in the Snow|genre:xmas
+xmas6|Adoration of the Magi (Leonardo)|genre:xmas
+xmas7|Nativity (Barocci)|genre:xmas
+xmas8|Nativity (Piero della Francesca)|genre:xmas
+xmas9|Portinari Altarpiece|genre:xmas
+xmas10|Adoration of the Shepherds (Murillo)|genre:xmas
+xmas11|Winter Landscape (Friedrich)|genre:xmas
+xmas12|The Skating Minister|genre:xmas
+xmas13|Rest on the Flight into Egypt (Caravaggio)|genre:xmas
+xmas14|Virgin of the Rocks|genre:xmas
+xmas15|The Virgin of the Lilies|genre:xmas
+xmas16|Snow Storm: Steam-Boat off a Harbour's Mouth|genre:xmas
+xmas17|The Red Vineyard|genre:xmas
+kids1|The Children's Afternoon at Wargemont|genre:kids
+kids2|Boy with a Basket of Fruit|genre:kids
+kids3|Boys in a Dory|genre:kids
+kids4|The Boating Party|genre:kids
+kids5|Little Girl in a Blue Armchair|genre:kids
+kids6|The Child's Bath|genre:kids
+kids7|Children Playing on the Beach|genre:kids
+kids8|Breakfast in Bed (painting)|genre:kids
+kids9|Bubbles (painting)|genre:kids
+kids10|The Daughters of Edward Darley Boit|genre:kids
+kids11|Boy Blowing Bubbles|genre:kids
+kids12|The Hülsenbeck Children|genre:kids
+kids13|Cherry Ripe (Millais)|genre:kids
+kids14|Boy Bitten by a Lizard|genre:kids
+kids15|Don Manuel Osorio Manrique de Zúñiga|genre:kids
+world1|Fine Wind, Clear Morning|genre:world
+world2|Sudden Shower over Shin-Ōhashi bridge and Atake|genre:world
+world3|Thunderstorm Beneath the Summit|genre:world
+world4|Along the River During the Qingming Festival|genre:world
+world5|Barge Haulers on the Volga|genre:world
+world6|The Rooks Have Come Back|genre:world
+world7|Reply of the Zaporozhian Cossacks|genre:world
+world8|Above the Eternal Peace|genre:world
+world9|The Swan Princess (Vrubel)|genre:world
+world10|Bogatyrs (painting)|genre:world
+world11|Girl with Peaches|genre:world
+world12|March (painting)|genre:world
+world13|Moonlit Night on the Dnieper|genre:world
+world14|A Rye Field|genre:world
+world15|The Women of Algiers|genre:world
+world16|The Third of May 1808|genre:world
+world17|The Straw Manikin|genre:world
+world18|The Grape Harvest (Goya)|genre:world
+world19|Walk on the Beach|genre:world
+world20|Sad Inheritance|genre:world
+world21|The Valley of Mexico from the Santa Isabel Mountain Range|genre:world
+world22|Shearing the Rams|genre:world
+world23|The Pioneer (painting)|genre:world
+world24|On the Wallaby Track|genre:world
+world25|Fire's On|genre:world
+world26|The Jack Pine|genre:world
+world27|The West Wind (painting)|genre:world
+world28|The Kiss (Hayez)|genre:world
+spiritual1|The Thankful Poor|genre:spiritual
+spiritual2|The Annunciation (Tanner)|genre:spiritual
+spiritual3|The Banjo Lesson|genre:spiritual
+spiritual4|The Good Samaritan (Van Gogh)|genre:spiritual
+spiritual5|Daniel in the Lions' Den (Rubens)|genre:spiritual
+spiritual6|The Light of the World (painting)|genre:spiritual
+spiritual7|Christ in the Storm on the Sea of Galilee|genre:spiritual
+spiritual8|Moses with the Ten Commandments (Rembrandt)|genre:spiritual
+spiritual9|A Ride for Liberty – The Fugitive Slaves|genre:spiritual
+spiritual10|The Gulf Stream (painting)|genre:spiritual
+spiritual11|Jacob's Dream (Ribera)|genre:spiritual
+spiritual12|The Return of the Prodigal Son (Rembrandt)|genre:spiritual
+anthem1|The Coronation of Napoleon|genre:anthem
+anthem2|Napoleon Crossing the Alps|genre:anthem
+anthem3|The Surrender of Breda|genre:anthem
+anthem4|The Charge of the Mamelukes|genre:anthem
+anthem5|Constitution of May 3, 1791 (painting)|genre:anthem
+anthem6|The Declaration of Independence (Trumbull)|genre:anthem
+anthem7|The Oath of the Horatii|genre:anthem
+anthem8|Washington Crossing the Delaware (1851 painting)|genre:anthem
+anthem9|The Rue Montorgueil in Paris. Celebration of June 30, 1878|genre:anthem
+anthem10|The Death of General Wolfe|genre:anthem
+anthem11|The Proclamation of the German Empire (paintings)|genre:anthem
+anthem12|Rouget de Lisle|genre:anthem
+ragtime1|At the Moulin Rouge, The Dance|genre:ragtime
+ragtime2|Moulin Rouge: La Goulue|genre:ragtime
+ragtime3|The Circus (Seurat)|genre:ragtime
+ragtime4|Circus Sideshow|genre:ragtime
+ragtime5|Ambassadeurs – Aristide Bruant|genre:ragtime
+ragtime6|Cliff Dwellers (painting)|genre:ragtime
+ragtime7|Stag at Sharkey's|genre:ragtime
+ragtime8|McSorley's Bar|genre:ragtime
+ragtime9|The Bowery|genre:ragtime
+ragtime10|New York (Bellows)|genre:ragtime
+ragtime11|Jane Avril Dancing|genre:ragtime
+ragtime12|Reine de Joie|genre:ragtime
+ragtime13|The Laundress (Toulouse-Lautrec)|genre:ragtime

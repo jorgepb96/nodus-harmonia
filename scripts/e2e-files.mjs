@@ -1,0 +1,12 @@
+/** Small files made for the tests: a scale in MusicXML, another in MIDI and a repertoire pack. */
+import { crc32 } from "node:zlib";
+export const xmlScale = (title) => `<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>${title}</work-title></work><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${[["C", "D", "E", "F"], ["G", "A", "B", "C"], ["C", "B", "A", "G"], ["F", "E", "D", "C"]].map((b, i) => `<measure number="${i + 1}">${i ? "" : "<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"}${b.map((n, k) => `<note><pitch><step>${n}</step><octave>${(i === 1 && k === 3) || (i === 2 && k === 0) ? 5 : 4}</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>`).join("")}</measure>`).join("")}</part></score-partwise>`;
+export function cMajor() {
+  const t = [0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20]; for (const m of [60, 64, 67, 64, 59, 62, 67, 62, 57, 60, 64, 60, 59, 62, 67, 72]) t.push(0, 0x90, m, 80, 0x83, 0x60, 0x80, m, 0); t.push(0, 0xff, 0x2f, 0);
+  return Buffer.from([...Buffer.from("MThd"), 0, 0, 0, 6, 0, 0, 0, 1, 1, 0xe0, ...Buffer.from("MTrk"), 0, 0, t.length >> 8, t.length & 255, ...t]);
+}
+export function packFile(o = {}) {
+  const files = { "pack.json": JSON.stringify({ format: "nodus-harmonia-pack", version: 1, name: "Paquete de prueba", author: "Pruebas", scores: [{ file: "una.xml", title: "Del paquete", composer: "Nadie", license: "CC0-1.0", source: "https://example.org", ...o }] }), "una.xml": xmlScale("Del paquete").replace("<step>D", "<step>E") }, a = [], d = []; let at = 0;
+  for (const [n, s] of Object.entries(files)) { const b = Buffer.from(s), k = Buffer.from(n), h = Buffer.alloc(30), c = Buffer.alloc(46); h.writeUInt32LE(0x04034b50); h.writeUInt32LE(crc32(b), 14); h.writeUInt32LE(b.length, 18); h.writeUInt32LE(b.length, 22); h.writeUInt16LE(k.length, 26); c.writeUInt32LE(0x02014b50); c.writeUInt32LE(crc32(b), 16); c.writeUInt32LE(b.length, 20); c.writeUInt32LE(b.length, 24); c.writeUInt16LE(k.length, 28); c.writeUInt32LE(at, 42); a.push(h, k, b); d.push(c, k); at += 30 + k.length + b.length; }
+  const dir = Buffer.concat(d), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50); e.writeUInt16LE(2, 8); e.writeUInt16LE(2, 10); e.writeUInt32LE(dir.length, 12); e.writeUInt32LE(at, 16); return Buffer.concat([...a, dir, e]);
+}

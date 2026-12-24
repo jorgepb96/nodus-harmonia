@@ -1,0 +1,108 @@
+name: CI
+# As in Nodus Research: CI runs on pull requests and by hand, never on a push.
+# A merge into main is not validated again, and a release runs this same
+# workflow as its quality gate (release-draft.yml), so no separate validation
+# run appears beside a release.
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit or tag to validate
+        type: string
+        required: true
+      skip_mac_intel:
+        # A release leaves Intel to release-macos-intel.yml, which runs these
+        # same checks on Intel before appending its files, so the slower
+        # Intel runner never holds back the other platforms.
+        description: Leave out the macOS Intel jobs
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ inputs.ref || github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # Typecheck, lint and the scores read only the sources: once is enough.
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run lint
+      # Every score of the library, opened and played whole by a simulated pupil.
+      - run: npm run test:scores
+  desktop:
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.skip_mac_intel && '[{"os":"macos-latest","target":"mac","arch":"arm64"},{"os":"windows-latest","target":"win","arch":"x64"},{"os":"ubuntu-22.04","target":"linux","arch":"x64"},{"os":"ubuntu-24.04-arm","target":"linux","arch":"arm64"}]' || '[{"os":"macos-latest","target":"mac","arch":"arm64"},{"os":"macos-15-intel","target":"mac","arch":"x64"},{"os":"windows-latest","target":"win","arch":"x64"},{"os":"ubuntu-22.04","target":"linux","arch":"x64"},{"os":"ubuntu-24.04-arm","target":"linux","arch":"arm64"}]') }}
+    runs-on: ${{ matrix.os }}
+    env:
+      HARMONIA_DISABLE_UPDATES: "1"
+      WORKERS: "2"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: ./.github/actions/install-dependencies
+        with: { os: "${{ matrix.os }}" }
+      - run: npm test
+      - run: npm run build
+      # On pull requests, and as a release's quality gate (inputs.ref), every
+      # desktop flow runs once, on the installed package below. Started by
+      # hand, they also run from source first and on every package format.
+      - if: github.event_name != 'pull_request' && !inputs.ref
+        run: ${{ matrix.target == 'linux' && 'xvfb-run -a ' || '' }}npm run test:desktop:all
+      - run: npx electron-builder --${{ matrix.target }} --${{ matrix.arch }} --config build/electron-builder.cjs --publish never
+      - name: Install and exercise current packages
+        run: ${{ matrix.target == 'linux' && 'xvfb-run -a ' || '' }}node scripts/packaged-e2e.mjs
+        env:
+          HARMONIA_PACKAGED_SMOKE: ${{ (github.event_name == 'pull_request' || inputs.ref) && '1' || '0' }}
+      - run: node scripts/artifact-manifest.mjs release
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unsigned-test-${{ matrix.target }}-${{ matrix.arch }}-${{ github.sha }}
+          if-no-files-found: warn
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+            release/latest*.yml
+            release/*.blockmap
+            release/*manifest*.json
+            release/SHA256SUMS
+            test-results/*.json
+            test-results/e2e/*.png
+  # The single required check, as in Nodus Research: every platform passed,
+  # and the repository automation (CLA and PR checks) still behaves.
+  test:
+    if: always()
+    needs: [static, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Repository automation tests
+        run: node --test scripts/test-cla.mjs scripts/test-cla-reminder.mjs scripts/test-pr-checks.mjs
+      - name: Every platform passed
+        run: |
+          test "${{ needs.static.result }}" = success
+          test "${{ needs.desktop.result }}" = success

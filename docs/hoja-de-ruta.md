@@ -1,0 +1,38 @@
+# Hoja de ruta
+
+## 0.1
+
+Curso, ejercicios, biblioteca, práctica guiada y a tempo, recomendaciones, MIDI en los dos sentidos, importación, copias, micrófono, digitación, técnica y lectura, versiones fáciles, partituras en PDF y foto, compositor y tutor con IA, edición para navegador; español, inglés, francés y portugués.
+
+### Probado
+
+| | Simulado | Real |
+| --- | --- | --- |
+| Notas, acordes, intensidad, pedal | Sí | Pendiente |
+| Desconexión y reconexión | Sí | Pendiente |
+| Sonido por el piano, sin eco ni notas colgadas | Sí | Pendiente |
+| Medición de latencia | Sí | Pendiente |
+| USB, adaptador DIN y Bluetooth | No procede | Pendiente |
+| Micrófono | Sí, con sonido generado y muestras de piano | Pendiente, con un piano acústico en una habitación |
+| Repasos, rachas y resúmenes a lo largo de semanas | Sí, con seis semanas inventadas | Pendiente |
+| IA | Sí, con un proveedor simulado | Pendiente |
+| Edición para navegador | Chrome en macOS | Pendiente en Safari, Firefox, iPad y Android |
+| Francés y portugués | Textos completos | Pendiente la revisión por hablantes nativos |
+| Windows y Linux | En CI, al publicarse | Pendiente |
+
+### Primera prueba con un piano
+
+1. Conectar por USB: aparece solo en Ajustes › Piano.
+2. Tocar todas las teclas, suave y fuerte, y el pedal.
+3. Medir la latencia.
+4. Una pieza en modo guiado y otra a tempo.
+5. Salida «Tu piano»: que no suene doble ni quede ninguna nota.
+6. Desenchufar a mitad de pieza y volver a enchufar.
+
+## Después
+
+- Paquetes de repertorio por tema.
+- Lectura más fiable de fotos y de partituras densas.
+- Publicar la edición para navegador.
+- Certificado de firma para Windows.
+- MIDI por Bluetooth en Windows si Web MIDI no basta: módulo nativo tras `MidiHub`.

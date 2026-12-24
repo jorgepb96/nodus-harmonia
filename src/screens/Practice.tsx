@@ -1,0 +1,130 @@
+import { useMic } from "../mic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { passageOf } from "../music/composer";
+import { ArrowDownWideNarrow, FileMusic, Rows2, Ear, Flag, Hand, Minus, Pause, Play, Plus, Repeat, RotateCcw, SkipForward, SlidersHorizontal, Timer, Volume2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { authorOf, titleOf } from "../components/Cover";
+import { FallingNotes, type FallingHandle } from "../components/FallingNotes";
+import { fitRange, Keyboard, type KeyboardHandle } from "../components/Keyboard";
+import { ScoreView } from "../components/ScoreView";
+import { useMidi } from "../components/Shell";
+import { Button, Segmented, Slider, Switch } from "../components/ui";
+import type { Hand as HandName, ScoreModel } from "../engine/model";
+import type { PracticeResult, Suggestion } from "../engine/practice";
+import { Engraver, layoutOptions } from "../engine/score";
+import type { Mode } from "../engine/session";
+import { countBeats } from "../engine/player";
+import { playedRange, type Sheet } from "../engine/sheet";
+import { useLanguage, useT } from "../i18n";
+import { isStudy } from "../music/studies";
+import { listen, readScore } from "../listen";
+import { noteName, points } from "../music/theory";
+import { usePractice } from "../practice";
+import { useApp, type Route } from "../state";
+import { Result } from "./Result";
+
+type Range = { from: number; to: number } | null;
+export function Practice({ route }: { route: Extract<Route, { at: "practice" }> }) {
+  const { shelf, settings, setSettings, setProgress, go, back, notify, progress, info } = useApp(), t = useT(), lang = useLanguage(), midi = useMidi(), ear = useMic().on, found = shelf.byVersion.get(route.version);
+  const [model, setModel] = useState<ScoreModel | null>(null), [pages, setPages] = useState<string[]>([]), [failed, setFailed] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>(route.mode ?? "wait"), [hands, setHands] = useState<HandName[]>(route.hands ?? ["R", "L"]), [speed, setSpeed] = useState(route.speed ?? 1), [range, setRange] = useState<Range>(route.from !== undefined ? { from: route.from, to: route.to ?? route.from } : null);
+  const [loop, setLoop] = useState(route.loop ?? false), [metronome, setMetronome] = useState(false), [accompany, setAccompany] = useState(true), [adaptive, setAdaptive] = useState(true), [panel, setPanel] = useState(false), [result, setResult] = useState<PracticeResult | null>(null), [turn, setTurn] = useState<PracticeResult | null>(null);
+  const sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), falling = useRef<FallingHandle>(null), engraver = useRef<Engraver | null>(null), pane = useRef<HTMLDivElement>(null), laid = useRef(""), id = found?.version.id;
+  const showScore = settings.view !== "falling", showFall = settings.view !== "score", width = useCallback(() => Math.max(320, (pane.current?.clientWidth ?? 1000) - 66), []);
+  useEffect(() => { listen.close(); }, []);
+  useEffect(() => {
+    if (!id) return; let on = true; const e = new Engraver(); engraver.current = e;
+    const o = layoutOptions(width(), settings.scoreSize); laid.current = JSON.stringify(o);
+    readScore({ id }).then((d) => e.load(d, o, settings.fingers === "score")).then((r) => { if (!on) return; if (!r.model.notes.length) throw new Error("empty"); setPages(r.pages); setModel(r.model); setHands((h) => { const k = h.filter((x) => r.model.hands.includes(x)); return k.length ? k : [...r.model.hands]; }); }).catch((x: Error) => { if (on) setFailed(x.message); });
+    return () => { on = false; engraver.current = null; e.close(); };
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const relay = useCallback(() => { const e = engraver.current, o = layoutOptions(width(), settings.scoreSize), k = JSON.stringify(o); if (!e || laid.current === k || !pane.current) return; laid.current = k; void e.layout(o).then((r) => { if (laid.current === k) setPages(r.pages); }).catch((x: Error) => { if (engraver.current === e) notify(x.message, true); }); }, [settings.scoreSize, width, notify]);
+  const inked = useRef(settings.fingers === "score");
+  useEffect(() => { const e = engraver.current, on = settings.fingers === "score"; if (!model || !e || inked.current === on) return; inked.current = on; void e.fingers(on).then((r) => { if (inked.current === on) setPages(r.pages); }).catch((x: Error) => { if (engraver.current === e) notify(x.message, true); }); }, [model, settings.fingers, notify]);
+  useEffect(() => { if (!model || !pane.current) return; relay(); let timer: ReturnType<typeof setTimeout>; const o = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(relay, 180); }); o.observe(pane.current); return () => { clearTimeout(timer); o.disconnect(); }; }, [model, relay, showScore]);
+  const played = useMemo(() => (model && range ? playedRange(model, range.from, range.to) : null), [model, range]);
+  const p = usePractice(model, { mode, hands, speed, range: played, loop, metronome, accompany, adaptive, countIn: settings.countIn }, { sheet, board, falling }, {
+    onPass(r, last, notes) {
+      if (!r.total || r.hit + r.wrong === 0) return; // Nobody was playing: nothing to learn from it.
+      void window.harmonia.call("sessionAdd", { piece: id!, result: r, notes: r.whole && notes.length ? notes : undefined }).then(setProgress).catch((e: Error) => notify(e.message, true));
+      if (last) setResult(r); else setTurn(r);
+    },
+  }), { live } = p;
+  useEffect(() => { p.repaint(); }, [pages]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [low, high] = useMemo(() => (model && settings.keyboardRange === "fit" ? fitRange(Math.min(...model.notes.map((n) => n.midi)), Math.max(...model.notes.map((n) => n.midi))) : [21, 108]), [model, settings.keyboardRange]);
+  const toggle = useCallback(() => { setPanel(false); setTurn(null); p.toggle(); }, [p]), leave = useCallback(() => { p.reset(); back(); }, [p, back]);
+  const tempo = useCallback((d: number) => setSpeed((v) => Math.max(0.3, Math.min(1.5, Math.round((v + d) * 20) / 20))), []);
+  // The tempo that moved by itself is where the buttons carry on from.
+  useEffect(() => { if (live.speed !== speed && adaptive && live.running) setSpeed(live.speed); }, [live.speed]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (result || document.querySelector("dialog[open]")) return; const field = (e.target as HTMLElement).closest("input,select,textarea");
+      if (e.code === "Space" && !field) { e.preventDefault(); if (!e.repeat) toggle(); }
+      else if (e.key === "Escape") { if (panel) setPanel(false); else if (live.active) p.reset(); else leave(); }
+      else if (e.key === "ArrowUp" && !field) { e.preventDefault(); tempo(0.05); } else if (e.key === "ArrowDown" && !field) { e.preventDefault(); tempo(-0.05); }
+    };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [result, toggle, panel, live.active, p, leave, tempo]);
+  const pick = useCallback((from: number, to: number) => {
+    const s = p.session.current; if (!s || !model) return;
+    if (s.options.mode === "listen" && from === to) { const m = model.measures.find((x) => x.written === from); if (m) s.seek(m.ms); return; }
+    if (s.running && s.options.mode === "tempo") return;
+    setRange({ from, to }); if (to > from) setLoop(true);
+  }, [p, model]);
+  const apply = useCallback((s: Suggestion | "again") => {
+    setResult(null); setTurn(null);
+    if (s !== "again") {
+      if (s.kind === "next") { go({ at: isStudy(id!) ? "technique" : "home" }); return; }
+      if (s.speed !== undefined) setSpeed(s.speed);
+      if (s.kind === "passage") { setRange({ from: s.from!, to: s.to! }); setLoop(true); }
+      if (s.kind === "hand") setHands([s.hand!]);
+      if (s.kind === "full") { setHands([...model!.hands]); setRange(null); setLoop(false); }
+      if (s.kind === "faster" && mode === "wait") setMode("tempo");
+    }
+    setTimeout(() => void p.start(), 250);
+  }, [go, model, mode, p, id]);
+  if (!found) return <main className="page"><div className="empty"><h2>{t("Esta partitura ya no está", "This score is no longer here")}</h2><Button primary onClick={() => go({ at: "library" })}>{t("Ir a la biblioteca", "Go to the library")}</Button></div></main>;
+  const title = titleOf(found.work, lang), nm = (m: number) => noteName(m, lang, settings.notes), next = p.session.current?.next ?? [], bpm = Math.round((model?.tempo[0]?.bpm ?? found.version.bpm) * live.speed), last = live.last, total = p.session.current?.judge?.expected.length ?? 0;
+  const hint = live.count > 0 ? "" : mode === "listen" ? (live.running ? t("Escucha y sigue la partitura con la vista.", "Listen and follow the score with your eyes.") : t("Pulsa para escuchar. Toca un compás para empezar desde ahí.", "Press play to listen. Click a bar to start from there."))
+    : !live.active ? (mode === "wait" ? t("Pulsa empezar y toca la primera nota: la app te espera.", "Press start and play the first note: the app waits for you.") : t("Pulsa empezar: sonará un compás de entrada.", "Press start: you will hear one bar of count-in."))
+    : last?.state === "wrong" ? `${t("Tocaste", "You played")} ${nm(last.midi)}${next.length ? `. ${t("Busca", "Look for")} ${next.map((n) => nm(n.midi)).join(" + ")}` : ""}`
+    : mode === "wait" ? `${t("Toca", "Play")} ${next.map((n) => nm(n.midi)).join(" + ")}` : last?.state === "early" ? t("Un poco pronto", "A little early") : last?.state === "late" ? t("Un poco tarde", "A little late") : live.streak >= 8 ? t(`${live.streak} notas seguidas`, `${live.streak} notes in a row`) : last ? t("A tiempo", "In time") : "";
+  const legend: [string, string][] = [["good", t("Bien", "Right")], ["off", t("A destiempo", "Off the beat")], ["missed", t("Se te pasó", "Missed")]];
+  return (
+    <div className={`practice view-${settings.view}`} data-version={found.version.id} data-ready={model !== null} data-running={live.running} data-active={live.active} data-mode={mode} data-speed={live.speed} data-hit={live.hit} data-wrong={live.wrong} data-total={total} data-next={next.map((n) => n.midi).join(",")} data-bars={model?.writtenMeasures}>
+      <header>
+        <div className="pr-title"><div><h1>{title}</h1><p>{authorOf(found.work, lang)}{range ? ` · ${t("compases", "bars")} ${range.from + 1}–${range.to + 1}` : ""}</p></div></div>
+        <Segmented label={t("Modo", "Mode")} value={mode} onChange={(m) => { setTurn(null); setMode(m); }} options={[{ value: "listen", label: <><Ear size={16} />{t("Escuchar", "Listen")}</> }, { value: "wait", label: <><Hand size={16} />{t("Guiado", "Guided")}</>, title: t("Espera a que toques la nota correcta", "Waits until you play the right note") }, { value: "tempo", label: <><Timer size={16} />{t("A tempo", "In time")}</>, title: t("La música avanza y se evalúa el ritmo", "The music moves on and your rhythm is judged") }]} />
+        <div className="pr-right"><Segmented small label={t("Vista", "View")} value={settings.view} onChange={(view) => setSettings({ view })} options={[{ value: "score", title: t("Partitura", "Score"), label: <><FileMusic size={16} /><span>{t("Partitura", "Score")}</span></> }, { value: "falling", title: t("Notas que caen", "Falling notes"), label: <><ArrowDownWideNarrow size={16} /><span>{t("Notas que caen", "Falling notes")}</span></> }, { value: "both", title: t("Ambas", "Both"), label: <><Rows2 size={16} /><span>{t("Ambas", "Both")}</span></> }]} /><Button className="finish" disabled={!live.active || mode === "listen"} onClick={() => { const r = p.finish(); if (r && r.hit + r.wrong === 0) notify(t("Aún no habías tocado nada", "You had not played anything yet")); }}><Flag size={16} /><span>{t("Terminar", "Finish")}</span></Button><Button icon className="leave" title={t("Salir", "Leave")} aria-label={t("Salir de la práctica", "Leave practice")} onClick={leave}><X size={20} /></Button></div>
+      </header>
+      <div className="pr-stage" ref={pane}>
+        {failed ? <div className="empty" role="alert"><h2>{t("No se pudo abrir la partitura", "The score could not be opened")}</h2><p>{failed}</p><Button primary onClick={leave}>{t("Volver", "Back")}</Button></div> : !model ? <p className="pr-loading muted" aria-live="polite">{t("Abriendo la partitura…", "Opening the score…")}</p> : <>
+          {showScore && <ScoreView ref={sheet} pages={pages} model={model} selection={range} onSelect={pick} onReady={() => p.repaint()} />}
+          {live.count > 0 && <strong className="count" aria-live="assertive">{countOf(model, played?.from ?? 0, live.count)}</strong>}
+          <p className={`pr-hint ${last?.state === "wrong" && live.active ? "bad" : ""}`} aria-live="polite">{turn && live.active && !last ? `${t("Vuelta anterior", "Last time round")}: ${points(turn.accuracy)} %` : hint}</p></>}
+      </div>
+      <div className="pr-controls" role="group" aria-label={t("Controles", "Controls")}>
+        <div className="row"><button type="button" className="play" data-testid="play" disabled={!model} aria-label={live.running ? t("Pausa", "Pause") : t("Empezar", "Start")} onClick={toggle}>{live.running ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}</button><Button icon aria-label={t("Volver al principio", "Back to the start")} disabled={!model} onClick={() => { setTurn(null); p.reset(); }}><RotateCcw size={18} /></Button>{mode === "wait" && live.active && <Button icon aria-label={t("Saltar esta nota", "Skip this note")} onClick={() => p.skip()}><SkipForward size={18} /></Button>}</div>
+        {model && model.hands.length > 1 && mode !== "listen" && <Segmented label={t("Manos", "Hands")} value={hands.join("")} onChange={(v) => setHands(v.split("") as HandName[])} options={[{ value: "L", label: t("Izquierda", "Left") }, { value: "RL", label: t("Ambas", "Both") }, { value: "R", label: t("Derecha", "Right") }]} />}
+        <div className="tempo" role="group" aria-label="Tempo"><Button icon aria-label={t("Más lento", "Slower")} onClick={() => tempo(-0.05)} disabled={mode === "wait"}><Minus size={17} /></Button><span title={adaptive && mode === "tempo" ? t("El tempo se adapta a cómo vas", "The tempo follows how you are doing") : undefined}><b>{mode === "wait" ? t("A tu ritmo", "Your pace") : `${Math.round(live.speed * 100)} %`}</b><small>{mode === "wait" ? "" : `${bpm} ${t("ppm", "bpm")}`}</small></span><Button icon aria-label={t("Más rápido", "Faster")} onClick={() => tempo(0.05)} disabled={mode === "wait"}><Plus size={17} /></Button></div>
+        <div className="row"><Button icon aria-pressed={metronome} aria-label={t("Metrónomo", "Metronome")} title={t("Metrónomo", "Metronome")} disabled={mode === "wait"} onClick={() => setMetronome(!metronome)}><Timer size={18} /></Button><Button icon aria-pressed={loop} aria-label={t("Repetir", "Loop")} title={t("Repetir", "Loop")} onClick={() => setLoop(!loop)}><Repeat size={18} /></Button>
+          {range && <span className="range-chip">{t("Compases", "Bars")} {range.from + 1}–{range.to + 1}<button type="button" aria-label={t("Quitar el fragmento", "Clear the passage")} onClick={() => { setRange(null); setLoop(false); }}><X size={15} /></button></span>}
+          <Button icon aria-expanded={panel} aria-label={t("Más opciones", "More options")} onClick={() => setPanel(!panel)}><SlidersHorizontal size={18} /></Button></div>
+        {mode !== "listen" && live.active ? <p className="pr-score" aria-label={t("Marcador", "Score so far")}><b>{live.hit}</b>/{total}{live.wrong > 0 && <em>{live.wrong} {live.wrong === 1 ? t("error", "slip") : t("errores", "slips")}</em>}</p> : <ul className="legend">{legend.map(([c, n]) => <li key={c}><i className={c} />{n}</li>)}</ul>}
+        {panel && <div className="pr-panel card">
+          <h2>{t("Fragmento", "Passage")}</h2><div className="row">{(["from", "to"] as const).map((k) => <label className="field" key={k}><span>{k === "from" ? t("Desde el compás", "From bar") : t("Hasta el compás", "To bar")}</span><input type="number" min={1} max={model?.writtenMeasures ?? 1} value={(range?.[k] ?? (k === "from" ? 0 : (model?.writtenMeasures ?? 1) - 1)) + 1} onChange={(e) => { const v = Math.max(0, Math.min((model?.writtenMeasures ?? 1) - 1, Number(e.target.value) - 1)), r = range ?? { from: 0, to: (model?.writtenMeasures ?? 1) - 1 }; if (Number.isFinite(v) && e.target.value) setRange(k === "from" ? { from: v, to: Math.max(v, r.to) } : { from: Math.min(v, r.from), to: v }); }} /></label>)}</div>
+          <Switch label={t("La app toca la otra mano", "The app plays the other hand")} checked={accompany} onChange={setAccompany} /><Switch label={t("Tempo que se adapta", "Tempo that adapts")} hint={t("Baja si te atascas y sube cuando vas seguro.", "It eases off when you struggle and picks up when you are sure.")} checked={adaptive} onChange={setAdaptive} />
+          <Switch label={t("Compás de entrada", "Count-in")} checked={settings.countIn} onChange={(countIn) => setSettings({ countIn })} /><Switch label={t("Nombres en las teclas", "Names on the keys")} checked={settings.showNames} onChange={(showNames) => setSettings({ showNames })} />
+          <Switch label={t("Las 88 teclas", "All 88 keys")} hint={t("Si no, solo la zona que usa la pieza.", "Otherwise, only the part the piece uses.")} checked={settings.keyboardRange === "full"} onChange={(v) => setSettings({ keyboardRange: v ? "full" : "fit" })} />
+          <Segmented small label={t("Dedos", "Fingers")} value={settings.fingers} onChange={(fingers) => setSettings({ fingers })} options={[{ value: "off", label: t("Sin dedos", "No fingers") }, { value: "keys", label: t("En las teclas", "On the keys") }, { value: "score", label: t("Y en la partitura", "On the score too") }]} /><p className="muted small">{t("Los dedos impresos se respetan; el resto es una sugerencia calculada para una mano media.", "Printed fingers are kept; the rest is a suggestion worked out for an average hand.")}</p>
+          <h2><Volume2 size={16} />{t("Volumen", "Volume")}</h2>{([["performance", t("Lo que tocas", "What you play")], ["accompaniment", t("Acompañamiento", "Accompaniment")], ["metronome", t("Metrónomo", "Metronome")]] as const).map(([k, n]) => <Slider key={k} label={n} value={Math.round(settings.volumes[k] * 100)} onChange={(v) => setSettings({ volumes: { ...settings.volumes, [k]: v / 100 } })} format={(v) => `${v} %`} />)}
+          <h2>{t("Tamaño de la partitura", "Score size")}</h2><div className="row"><Button icon aria-label={t("Más pequeña", "Smaller")} onClick={() => setSettings({ scoreSize: Math.max(25, settings.scoreSize - 5) })}><ZoomOut size={18} /></Button><Button icon aria-label={t("Más grande", "Larger")} onClick={() => setSettings({ scoreSize: Math.min(90, settings.scoreSize + 5) })}><ZoomIn size={18} /></Button></div>
+        </div>}
+      </div>
+      <div className="pr-keys">{showFall && model && <FallingNotes ref={falling} model={model} low={low} high={high} />}<Keyboard ref={board} low={low} high={high} height={showFall && !showScore ? 132 : 146} names={settings.showNames ? "all" : "c"} style={settings.notes} />
+        {!midi.input && !ear && !live.active && mode !== "listen" && <p className="no-piano">{t("Sin piano conectado. Puedes tocar con el ratón o con las letras A a Ñ del ordenador; Z y X cambian de octava.", "No piano connected. You can play with the mouse or the computer keys A to L; Z and X change octave.")} <button type="button" className="link" onClick={() => go({ at: "settings", tab: "piano" })}>{t("Conectar piano o micrófono", "Connect a piano or microphone")}</button></p>}</div>
+      {result && model && <Result result={result} piece={id!} model={model} title={title} before={progress.recent.filter((s) => s.piece === id).map((s) => s.result)} best={progress.pieces.find((x) => x.piece === id)?.best ?? 0} onPick={apply} onStudy={info.platform === "web" ? undefined : (bars) => { setResult(null); go({ at: "composer", preset: { kind: "study", idea: `${t("Los pasajes difíciles de", "The hard passages of")} «${title}»`, level: Math.max(1, Math.min(10, found.version.level)), hands: hands.length > 1 ? "both" : hands[0], seconds: 30, passage: passageOf(model, bars) } }); }} onClose={() => { setResult(null); p.wipe(); }} onLeave={() => { setResult(null); leave(); }} />}
+    </div>
+  );
+}
+/** Counts one, two, three… up to the beats of the bar that comes next. */
+function countOf(model: ScoreModel, from: number, left: number) { const m = model.measures[from], n = countBeats(m.beats, m.unit).count; return (((n - left) % n) + n) % n + 1; }

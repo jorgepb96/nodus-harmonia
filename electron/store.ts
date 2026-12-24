@@ -1,0 +1,265 @@
+/** Progress, settings and imported scores, in one SQLite file on this computer. */
+import { DatabaseSync, type StatementSync } from "node:sqlite";
+import fs from "node:fs";
+import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { AI_COLLECTION, DEFAULT_SETTINGS, STUDY_COLLECTION, type Collection, type ExerciseStat, type Generated, type ImportInput, type ImportedPiece, type Progress, type LevelDay, type LogEntry, type Session, type Settings, type Take, type Takes, type TutorSession } from "../shared/api";
+import type { PracticeResult } from "../src/engine/practice";
+
+const SCHEMA = 3;
+const DDL = `
+CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+CREATE TABLE pieces(piece TEXT PRIMARY KEY, favourite INTEGER NOT NULL DEFAULT 0, best REAL NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0,
+  plays INTEGER NOT NULL DEFAULT 0, seconds INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, speed REAL NOT NULL DEFAULT 1, bar INTEGER NOT NULL DEFAULT 0) STRICT;
+CREATE TABLE sessions(id INTEGER PRIMARY KEY, piece TEXT NOT NULL, at INTEGER NOT NULL, result TEXT NOT NULL) STRICT;
+CREATE INDEX sessions_piece ON sessions(piece, at DESC);
+CREATE TABLE lessons(id TEXT PRIMARY KEY, at INTEGER NOT NULL, stars INTEGER NOT NULL) STRICT;
+CREATE TABLE exercises(type TEXT NOT NULL, level INTEGER NOT NULL, right INTEGER NOT NULL, total INTEGER NOT NULL, best REAL NOT NULL, rounds INTEGER NOT NULL, last INTEGER NOT NULL, PRIMARY KEY(type, level)) STRICT;
+CREATE TABLE days(day TEXT PRIMARY KEY, seconds INTEGER NOT NULL) STRICT;
+CREATE TABLE achievements(id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;
+CREATE TABLE imports(id TEXT PRIMARY KEY, title TEXT NOT NULL, composer TEXT NOT NULL, added INTEGER NOT NULL, analysis TEXT NOT NULL,
+  license TEXT NOT NULL, source TEXT NOT NULL, pack TEXT NOT NULL, format TEXT NOT NULL, data BLOB NOT NULL) STRICT;`;
+
+/** What each version of the data adds to the one before. */
+const STEPS: Record<number, string> = {
+  3: `
+CREATE TABLE reviews(piece TEXT PRIMARY KEY, step INTEGER NOT NULL, due INTEGER NOT NULL, seen INTEGER NOT NULL, was INTEGER NOT NULL, since INTEGER NOT NULL) STRICT;
+INSERT INTO reviews SELECT piece, 0, last + 259200000, last, 0, last FROM pieces WHERE stars=3 AND piece NOT LIKE 'st.%';
+CREATE TABLE takes(piece TEXT NOT NULL, slot TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(piece, slot)) STRICT;
+CREATE TABLE levels(day TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT;`,
+  2: `
+CREATE TABLE generated(piece TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT;
+CREATE TABLE collections(id TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+CREATE TABLE collection_items(collection TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE, piece TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(collection, piece)) STRICT;
+CREATE TABLE tutor(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL) STRICT;`,
+};
+
+import { dayOf, playedDays, restsOf, streakOf } from "../shared/streak.ts";
+import { reviewed, type Review } from "../shared/review.ts";
+export { dayOf, streakOf };
+
+export class Store {
+  private db: DatabaseSync;
+  private cache = new Map<string, StatementSync>();
+  constructor(readonly file: string, private now = () => Date.now()) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    this.db = this.open();
+  }
+  private open() {
+    const db = new DatabaseSync(this.file);
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=4000;");
+    const v = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+    if (v < SCHEMA) {
+      db.exec("BEGIN IMMEDIATE");
+      try { if (v === 0) db.exec(DDL); for (let n = Math.max(2, v + 1); n <= SCHEMA; n++) db.exec(STEPS[n]); db.exec(`PRAGMA user_version=${SCHEMA}`); db.exec("COMMIT"); }
+      catch (e) { db.exec("ROLLBACK"); db.close(); throw e; }
+    } else if (v > SCHEMA) { db.close(); throw new Error("Los datos son de una versión más reciente de Nodus Harmonia. Actualiza la aplicación para abrirlos."); }
+    return db;
+  }
+  private q(sql: string) { let s = this.cache.get(sql); if (!s) this.cache.set(sql, (s = this.db.prepare(sql))); return s; }
+  private tx<T>(f: () => T): T { this.db.exec("BEGIN IMMEDIATE"); try { const r = f(); this.db.exec("COMMIT"); return r; } catch (e) { this.db.exec("ROLLBACK"); throw e; } }
+  close() { this.cache.clear(); this.db.close(); }
+
+  settings(): Settings {
+    const row = this.q("SELECT value FROM meta WHERE key='settings'").get() as { value: string } | undefined;
+    const s = row ? (JSON.parse(row.value) as Partial<Settings>) : {};
+    return { ...DEFAULT_SETTINGS, ...s, volumes: { ...DEFAULT_SETTINGS.volumes, ...s.volumes }, midi: { ...DEFAULT_SETTINGS.midi, ...s.midi }, ai: { ...DEFAULT_SETTINGS.ai, ...s.ai }, mic: { ...DEFAULT_SETTINGS.mic, ...s.mic } };
+  }
+  setSettings(patch: Partial<Settings>): Settings {
+    const cur = this.settings(), next = { ...cur, ...patch, volumes: { ...cur.volumes, ...patch.volumes }, midi: { ...cur.midi, ...patch.midi }, ai: { ...cur.ai, ...patch.ai }, mic: { ...cur.mic, ...patch.mic } };
+    this.q("INSERT INTO meta VALUES('settings',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(next));
+    return next;
+  }
+  progress(): Progress {
+    return {
+      pieces: (this.q("SELECT * FROM pieces").all() as Record<string, unknown>[]).map((r) => ({ ...r, favourite: Boolean(r.favourite) })) as unknown as Progress["pieces"],
+      lessons: this.q("SELECT * FROM lessons").all() as unknown as Progress["lessons"],
+      exercises: this.q("SELECT * FROM exercises").all() as unknown as ExerciseStat[],
+      imports: (this.q("SELECT id,title,composer,added,analysis,license,source,pack,format,g.data ai FROM imports LEFT JOIN generated g ON g.piece=id ORDER BY added DESC, imports.rowid DESC").all() as Record<string, string>[]).map((r) => ({ ...r, analysis: JSON.parse(r.analysis), ai: r.ai ? (JSON.parse(r.ai) as Generated) : undefined })) as unknown as ImportedPiece[],
+      days: this.q("SELECT * FROM days ORDER BY day").all() as unknown as Progress["days"],
+      achievements: this.q("SELECT * FROM achievements ORDER BY at").all() as unknown as Progress["achievements"],
+      recent: this.sessions("SELECT * FROM sessions ORDER BY at DESC, id DESC LIMIT 60"),
+      collections: this.collections(),
+      tutor: (this.q("SELECT * FROM tutor ORDER BY id DESC LIMIT 40").all() as { id: number; at: number; data: string }[]).map((r) => ({ ...JSON.parse(r.data), id: r.id, at: r.at }) as TutorSession),
+      reviews: this.q("SELECT * FROM reviews ORDER BY due").all() as unknown as Review[],
+      log: (this.q(`SELECT piece, at, json_extract(result,'$.accuracy') accuracy, json_extract(result,'$.stars') stars, json_extract(result,'$.speed') speed, json_extract(result,'$.mode') mode,
+        json_extract(result,'$.hands') hands, coalesce(json_extract(result,'$.whole'),0) whole FROM sessions WHERE at>? ORDER BY at DESC, id DESC LIMIT 2000`).all(this.now() - 35 * 864e5) as unknown as (Omit<LogEntry, "whole"> & { whole: number })[])
+        .map((r) => ({ ...r, hands: (JSON.parse(r.hands) as string[]).sort().join(""), whole: r.whole === 1 })),
+      levels: (this.q("SELECT * FROM (SELECT * FROM levels ORDER BY day DESC LIMIT 400) ORDER BY day").all() as { day: string; data: string }[]).map((r): LevelDay => ({ day: r.day, levels: JSON.parse(r.data) })),
+    };
+  }
+  private collections(): Collection[] {
+    const items = this.q("SELECT collection, piece FROM collection_items ORDER BY at DESC, rowid DESC").all() as { collection: string; piece: string }[];
+    return (this.q("SELECT * FROM collections ORDER BY at, rowid").all() as { id: string; name: string; at: number }[]).map((c) => ({ ...c, pieces: items.filter((i) => i.collection === c.id).map((i) => i.piece) }));
+  }
+  /** Those of the app have no name of their own until the player gives them one. */
+  collectionSave(name: string, id: string = randomUUID()) {
+    this.q("INSERT INTO collections VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name").run(id, name.trim(), this.now());
+    return { id, progress: this.progress() };
+  }
+  /** Only the grouping goes; the scores stay in the library. */
+  collectionRemove(id: string) { this.q("DELETE FROM collections WHERE id=?").run(id); return this.progress(); }
+  private put(id: string, piece: string) {
+    if (id === AI_COLLECTION || id === STUDY_COLLECTION) this.q("INSERT OR IGNORE INTO collections VALUES(?,'',?)").run(id, this.now());
+    if (!this.q("SELECT 1 FROM collections WHERE id=?").get(id)) throw new Error("Esa colección ya no existe.");
+    this.q("INSERT OR IGNORE INTO collection_items VALUES(?,?,?)").run(id, piece, this.now());
+  }
+  collectionPut(id: string, piece: string, on: boolean) {
+    if (on) this.tx(() => this.put(id, piece)); else this.q("DELETE FROM collection_items WHERE collection=? AND piece=?").run(id, piece);
+    return this.progress();
+  }
+  tutorAdd(x: Pick<TutorSession, "model" | "goal" | "session">) {
+    const id = Number(this.q("INSERT INTO tutor(at,data) VALUES(?,?)").run(this.now(), JSON.stringify({ ...x, done: x.session.drills.map(() => null), study: "" })).lastInsertRowid);
+    return { id, progress: this.progress() };
+  }
+  tutorSet(x: { id: number; drill?: number; right?: number; study?: string }) {
+    const row = this.q("SELECT data FROM tutor WHERE id=?").get(x.id) as { data: string } | undefined;
+    if (row) {
+      const d = JSON.parse(row.data) as TutorSession;
+      if (x.drill !== undefined && x.right !== undefined && x.drill < d.done.length) d.done[x.drill] = Math.max(d.done[x.drill] ?? 0, x.right);
+      if (x.study !== undefined) d.study = x.study;
+      this.q("UPDATE tutor SET data=? WHERE id=?").run(JSON.stringify(d), x.id);
+    }
+    return this.progress();
+  }
+  tutorRemove(id: number) { this.q("DELETE FROM tutor WHERE id=?").run(id); return this.progress(); }
+  private sessions(sql: string, ...a: (string | number)[]): Session[] {
+    return (this.q(sql).all(...a) as { id: number; piece: string; at: number; result: string }[]).map((r) => ({ ...r, result: JSON.parse(r.result) }));
+  }
+  sessionsOf(piece: string) { return this.sessions("SELECT * FROM sessions WHERE piece=? ORDER BY at DESC, id DESC LIMIT 30", piece); }
+  takesOf(piece: string): Takes {
+    const get = (slot: string) => { const r = this.q("SELECT data FROM takes WHERE piece=? AND slot=?").get(piece, slot) as { data: string } | undefined; return r ? (JSON.parse(r.data) as Take) : null; };
+    return { first: get("first"), last: get("last") };
+  }
+  /** Kept by day, so that one can look back at where one was. */
+  levelsSet(levels: Record<string, number>) { this.q("INSERT INTO levels VALUES(?,?) ON CONFLICT(day) DO UPDATE SET data=excluded.data").run(dayOf(this.now()), JSON.stringify(levels)); return this.progress(); }
+  addSession(piece: string, r: PracticeResult, notes?: number[]) {
+    this.tx(() => {
+      const at = this.now();
+      this.q("INSERT INTO sessions(piece,at,result) VALUES(?,?,?)").run(piece, at, JSON.stringify(r));
+      this.q(`INSERT INTO pieces(piece,best,stars,plays,seconds,last,speed) VALUES(?,?,?,1,?,?,?)
+        ON CONFLICT(piece) DO UPDATE SET best=max(best,excluded.best), stars=max(stars,excluded.stars), plays=plays+1, seconds=seconds+excluded.seconds, last=excluded.last, speed=excluded.speed`)
+        .run(piece, r.stars ? r.score : 0, r.stars, Math.round(r.seconds), at, r.speed);
+      if (r.whole) {
+        // Studies come round by themselves in the warm-up.
+        const old = this.q("SELECT * FROM reviews WHERE piece=?").get(piece) as unknown as Review | undefined, next = piece.startsWith("st.") ? undefined : reviewed(old, piece, r.stars, at);
+        if (next) this.q("INSERT OR REPLACE INTO reviews VALUES(?,?,?,?,?,?)").run(piece, next.step, next.due, next.seen, next.was, next.since);
+        if (notes?.length) {
+          const take: Take = { at, accuracy: r.accuracy, speed: r.speed, mode: r.mode, hands: r.hands, stars: r.stars, notes }, first = !this.q("SELECT 1 FROM takes WHERE piece=? AND slot='first'").get(piece);
+          this.q("INSERT OR REPLACE INTO takes VALUES(?,?,?)").run(piece, first ? "first" : "last", JSON.stringify(take));
+        }
+      }
+      this.award();
+    });
+    return this.progress();
+  }
+  setPiece(p: { piece: string; favourite?: boolean; speed?: number; bar?: number }) {
+    this.tx(() => {
+      this.q("INSERT OR IGNORE INTO pieces(piece) VALUES(?)").run(p.piece);
+      if (p.favourite !== undefined) this.q("UPDATE pieces SET favourite=? WHERE piece=?").run(p.favourite ? 1 : 0, p.piece);
+      if (p.speed !== undefined) this.q("UPDATE pieces SET speed=? WHERE piece=?").run(p.speed, p.piece);
+      if (p.bar !== undefined) this.q("UPDATE pieces SET bar=?, last=? WHERE piece=?").run(p.bar, this.now(), p.piece);
+    });
+    return this.progress();
+  }
+  lessonDone(id: string, stars: number) {
+    this.tx(() => {
+      this.q("INSERT INTO lessons VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET stars=max(stars,excluded.stars)").run(id, this.now(), stars);
+      this.award();
+    });
+    return this.progress();
+  }
+  exerciseDone(type: string, level: number, right: number, total: number) {
+    this.tx(() => {
+      this.q(`INSERT INTO exercises VALUES(?,?,?,?,?,1,?) ON CONFLICT(type,level) DO UPDATE SET right=right+excluded.right, total=total+excluded.total,
+        best=max(best,excluded.best), rounds=rounds+1, last=excluded.last`).run(type, level, right, total, total ? (100 * right) / total : 0, this.now());
+      this.award();
+    });
+    return this.progress();
+  }
+  addActivity(seconds: number) {
+    const day = dayOf(this.now());
+    this.tx(() => {
+      this.q("INSERT INTO days VALUES(?,?) ON CONFLICT(day) DO UPDATE SET seconds=seconds+excluded.seconds").run(day, Math.round(seconds));
+      this.award();
+    });
+    return this.q("SELECT * FROM days WHERE day=?").get(day) as { day: string; seconds: number };
+  }
+  streak(): number {
+    return streakOf(playedDays(this.q("SELECT * FROM days").all() as unknown as Progress["days"]), this.now(), restsOf(this.settings().weekDays));
+  }
+  /** Achievements follow from the data, so they can never disagree with it. */
+  private award() {
+    const n = (sql: string) => Number((this.q(sql).get() as { n: number }).n ?? 0);
+    const lessons = n("SELECT count(*) n FROM lessons"), stars = n("SELECT count(*) n FROM pieces WHERE stars>0"), three = n("SELECT count(*) n FROM pieces WHERE stars=3");
+    const hours = n("SELECT coalesce(sum(seconds),0) n FROM days") / 3600, right = n("SELECT coalesce(sum(right),0) n FROM exercises"), streak = this.streak();
+    const types = n("SELECT count(DISTINCT type) n FROM exercises"), perfect = n("SELECT count(*) n FROM exercises WHERE best=100 AND level=3");
+    const got: [string, boolean][] = [
+      ["first-lesson", lessons >= 1], ["lessons-10", lessons >= 10], ["lessons-40", lessons >= 40], ["course", lessons >= 85],
+      ["first-piece", stars >= 1], ["pieces-10", stars >= 10], ["pieces-50", stars >= 50], ["three-stars", three >= 1], ["three-stars-10", three >= 10],
+      ["streak-3", streak >= 3], ["streak-7", streak >= 7], ["streak-30", streak >= 30], ["streak-100", streak >= 100],
+      ["hours-1", hours >= 1], ["hours-10", hours >= 10], ["hours-100", hours >= 100],
+      ["answers-100", right >= 100], ["answers-1000", right >= 1000], ["all-exercises", types >= 12], ["ear-master", perfect >= 3],
+    ];
+    for (const [id, ok] of got) if (ok) this.q("INSERT OR IGNORE INTO achievements VALUES(?,?)").run(id, this.now());
+  }
+  importAdd(p: ImportInput) {
+    const data = new Uint8Array(p.data), id = "my-" + createHash("sha256").update(data).digest("hex").slice(0, 24);
+    const twin = (this.q("SELECT id, analysis FROM imports").all() as { id: string; analysis: string }[]).find((r) => r.id === id || JSON.parse(r.analysis).print === p.analysis.print);
+    if (twin) return { id: twin.id, duplicate: true, progress: this.progress() };
+    this.tx(() => {
+      this.q("INSERT INTO imports VALUES(?,?,?,?,?,?,?,?,?,?)").run(id, p.title, p.composer, this.now(), JSON.stringify(p.analysis), p.license ?? "", p.source ?? "", p.pack ?? "", data[0] === 0x50 ? "mxl" : "musicxml", data);
+      if (p.ai) this.q("INSERT OR REPLACE INTO generated VALUES(?,?)").run(id, JSON.stringify(p.ai));
+      // A collection deleted meanwhile must not cost the player the piece.
+      if (p.collection) this.put([AI_COLLECTION, STUDY_COLLECTION].includes(p.collection) || this.q("SELECT 1 FROM collections WHERE id=?").get(p.collection) ? p.collection : AI_COLLECTION, id);
+    });
+    return { id, duplicate: false, progress: this.progress() };
+  }
+  importRead(id: string): Uint8Array {
+    const r = this.q("SELECT data FROM imports WHERE id=?").get(id) as { data: Uint8Array } | undefined;
+    if (!r) throw new Error("Esa partitura ya no está en tu biblioteca.");
+    return r.data;
+  }
+  importRemove(id: string) { this.tx(() => { for (const t of ["imports WHERE id", "pieces WHERE piece", "sessions WHERE piece", "reviews WHERE piece", "takes WHERE piece", "generated WHERE piece", "collection_items WHERE piece"]) this.q(`DELETE FROM ${t}=?`).run(id); }); return this.progress(); }
+  reset() { this.tx(() => { for (const t of ["pieces", "sessions", "lessons", "exercises", "days", "achievements", "tutor", "reviews", "takes", "levels"]) this.db.exec(`DELETE FROM ${t}`); }); return this.progress(); }
+
+  /** A complete copy, checked by reading it back before it counts as one. */
+  backup(target: string) {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const tmp = `${target}.${process.pid}.tmp`;
+    fs.rmSync(tmp, { force: true });
+    try {
+      this.db.prepare("VACUUM INTO ?").run(tmp);
+      check(tmp);
+      fs.renameSync(tmp, target);
+    } finally { fs.rmSync(tmp, { force: true }); }
+    return target;
+  }
+  /** Swaps the data for those of a copy; the current ones are kept beside it until the copy opens. */
+  restore(source: string) {
+    check(source);
+    const aside = `${this.file}.before-restore`;
+    this.backup(aside);
+    this.close();
+    try {
+      for (const s of ["-wal", "-shm"]) fs.rmSync(this.file + s, { force: true });
+      fs.copyFileSync(source, this.file);
+      this.db = this.open(); this.progress(); this.settings();
+    } catch (e) {
+      try { this.db.close(); } catch { /* it did not open */ }
+      for (const s of ["-wal", "-shm"]) fs.rmSync(this.file + s, { force: true });
+      fs.copyFileSync(aside, this.file); this.db = this.open();
+      throw e;
+    }
+  }
+}
+function check(file: string) {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    const ok = (db.prepare("PRAGMA integrity_check").get() as { integrity_check: string }).integrity_check === "ok";
+    const names = (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((r) => r.name);
+    if (!ok || !["meta", "pieces", "sessions", "lessons", "days"].every((t) => names.includes(t))) throw new Error("content");
+  } catch { throw new Error("El archivo no es una copia válida de Nodus Harmonia."); }
+  finally { db?.close(); }
+}

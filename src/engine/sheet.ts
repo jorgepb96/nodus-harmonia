@@ -1,0 +1,102 @@
+/**
+ * The engraved page once it is on screen: colours its notes, moves the cursor
+ * and finds which bar was clicked. Kept away from React so that sixty frames a
+ * second cost nothing.
+ */
+import type { ScoreModel } from "./model.ts";
+import { stepsOf, type Step } from "./model.ts";
+import type { NoteState } from "./practice.ts";
+
+interface Spot { x: number; top: number; height: number; page: number }
+interface BarBox { page: number; x: number; w: number; top: number; height: number; written: number }
+export class Sheet {
+  private cursor: HTMLElement;
+  private shade: HTMLElement;
+  private steps: Step[];
+  private spots = new Map<number, Spot | null>();
+  private bars: BarBox[] | null = null;
+  private byId = new Map<string, Element | null>();
+  private nextIds: string[] = [];
+  private marked = new Set<Element>();
+  private row = -1;
+  constructor(readonly root: HTMLElement, private scroller: HTMLElement, readonly model: ScoreModel) {
+    this.steps = stepsOf(model.notes.filter((n) => !n.grace));
+    this.shade = this.layer("sheet-selection"); this.cursor = this.layer("sheet-cursor");
+  }
+  private layer(cls: string) { this.root.querySelector(`:scope > .${cls}`)?.remove(); const d = document.createElement("div"); d.className = cls; this.root.append(d); return d; }
+  /** After a new layout every place is measured again. */
+  forget() { this.spots.clear(); this.bars = null; this.byId.clear(); this.row = -1; }
+  private el(id: string) { let e = this.byId.get(id); if (e === undefined) { e = this.root.querySelector(`[id="${CSS.escape(id)}"]`) ?? null; this.byId.set(id, e); } return e; }
+  private pageOf(e: Element) { return Number(e.closest<HTMLElement>("[data-page]")?.dataset.page ?? 0); }
+  private rel(r: DOMRect) { const o = this.root.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; }
+  mark(id: string, s: NoteState) { const e = this.el(id); if (!e) return; e.classList.remove("s-good", "s-early", "s-late", "s-missed", "s-wrong"); if (s !== "pending") { e.classList.add(`s-${s}`); this.marked.add(e); } }
+  clear() { for (const e of this.marked) e.classList.remove("s-good", "s-early", "s-late", "s-missed", "s-wrong"); this.marked.clear(); this.next([]); }
+  next(ids: string[]) {
+    if (ids.length === this.nextIds.length && ids.every((x, i) => x === this.nextIds[i])) return;
+    for (const i of this.nextIds) this.el(i)?.classList.remove("s-next"); for (const i of ids) this.el(i)?.classList.add("s-next"); this.nextIds = ids;
+  }
+  private spot(i: number): Spot | null {
+    let s = this.spots.get(i);
+    if (s !== undefined) return s;
+    s = null;
+    for (const n of this.steps[i]?.notes ?? []) {
+      const e = this.el(n.id); if (!e) continue;
+      const head = e.querySelector(".notehead") ?? e, h = this.rel(head.getBoundingClientRect()), sys = this.rel((e.closest(".system") ?? e).getBoundingClientRect());
+      s = { x: h.x + h.w / 2, top: sys.y, height: sys.h, page: this.pageOf(e) }; break;
+    }
+    this.spots.set(i, s); return s;
+  }
+  private at = 0;
+  /** Moves the cursor to a position in the music, gliding between notes on the same line. */
+  place(ms: number, glide: boolean, follow = true) {
+    const s = this.steps;
+    if (!s.length) return;
+    if (this.at >= s.length || s[this.at].ms > ms) this.at = 0;
+    while (this.at + 1 < s.length && s[this.at + 1].ms <= ms + 0.5) this.at++;
+    const a = this.spot(this.at), b = glide ? this.spot(this.at + 1) : null;
+    if (!a) return;
+    let x = a.x;
+    if (b && Math.abs(b.top - a.top) < 4 && b.x > a.x) x += (b.x - a.x) * Math.max(0, Math.min(1, (ms - s[this.at].ms) / (s[this.at + 1].ms - s[this.at].ms)));
+    this.cursor.style.transform = `translate(${x}px,${a.top - 6}px)`; this.cursor.style.height = `${a.height + 12}px`; this.cursor.style.opacity = "1";
+    if (follow && Math.abs(this.row - a.top) > 4) {
+      this.row = a.top;
+      const v = this.scroller, y = a.top + this.root.offsetTop, free = v.clientHeight - a.height;
+      // The line being played stays in the upper part, with the next one in sight.
+      if (y < v.scrollTop + 8 || y + a.height > v.scrollTop + v.clientHeight - Math.min(free * 0.5, a.height * 0.9)) v.scrollTo({ top: Math.max(0, y - Math.max(14, Math.min(free * 0.2, 60))), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
+  }
+  hideCursor() { this.cursor.style.opacity = "0"; }
+  private boxes() {
+    if (this.bars) return this.bars;
+    const seen = new Set<number>(); this.bars = [];
+    for (const m of this.model.measures) {
+      if (seen.has(m.written)) continue; seen.add(m.written);
+      const e = this.el(m.id); if (!e) continue;
+      const lines = [...e.querySelectorAll(":scope > .staff")].map((x) => this.rel(x.getBoundingClientRect())), sys = this.rel((e.closest(".system") ?? e).getBoundingClientRect());
+      if (!lines.length) continue;
+      const x = Math.min(...lines.map((l) => l.x)), r = Math.max(...lines.map((l) => l.x + l.w));
+      this.bars.push({ page: this.pageOf(e), x, w: r - x, top: sys.y, height: sys.h, written: m.written });
+    }
+    return this.bars;
+  }
+  barAt(clientX: number, clientY: number): number | null {
+    const o = this.root.getBoundingClientRect(), x = clientX - o.left, y = clientY - o.top;
+    let best: BarBox | null = null, d = Infinity;
+    for (const b of this.boxes()) { const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.top - y, 0, y - b.top - b.height), k = dx + dy * 2; if (k < d) { d = k; best = b; } }
+    return best && d < 60 ? best.written : null;
+  }
+  select(from: number | null, to: number | null) {
+    this.shade.replaceChildren();
+    if (from === null || to === null) return;
+    const rows = new Map<number, { x: number; r: number; top: number; h: number }>();
+    for (const b of this.boxes()) if (b.written >= from && b.written <= to) { const k = Math.round(b.top), q = rows.get(k); if (q) { q.x = Math.min(q.x, b.x); q.r = Math.max(q.r, b.x + b.w); } else rows.set(k, { x: b.x, r: b.x + b.w, top: b.top, h: b.height }); }
+    for (const q of rows.values()) { const d = document.createElement("i"); Object.assign(d.style, { left: `${q.x - 3}px`, width: `${q.r - q.x + 6}px`, top: `${q.top - 8}px`, height: `${q.h + 16}px` }); this.shade.append(d); }
+  }
+  reveal(written: number) { const b = this.boxes().find((x) => x.written === written); if (b) this.scroller.scrollTo({ top: Math.max(0, b.top + this.root.offsetTop - 40) }); }
+}
+/** Bars as played for a stretch of bars as written: repeats inside it are kept, those outside are not. */
+export function playedRange(model: ScoreModel, a: number, b: number) {
+  const m = model.measures, from = Math.max(0, m.findIndex((x) => x.written === a)); let to = from;
+  for (let i = from; i < m.length && m[i].written >= a && m[i].written <= b; i++) { to = i; if (m[i].written === b) break; }
+  return { from, to };
+}

@@ -1,0 +1,296 @@
+name: Stable release
+# Pushing a v-prefixed tag that matches package.json builds, signs and
+# publishes the release; it can also be started by hand for an existing tag.
+# Nothing is published unless the tagged code passed the pull-request CI and
+# every package builds and passes its checks. The quality gate (that CI, run
+# on the tagged commit, without macOS Intel) only runs when no pull request
+# already validated exactly the same code.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v-prefixed tag matching package.json
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: harmonia-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  # A version merged from a pull request whose branch was up to date with
+  # main has the same files as the pull request's last commit, and CI
+  # already passed on it: running it again would only delay the release.
+  # Validated only when the tag is that merge, main was already in the
+  # branch, the trees are identical and CI succeeded on that commit.
+  pr-validated:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      validated: ${{ steps.check.outputs.validated }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HARMONIA_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+      - id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          validated=false
+          if head=$(git rev-parse -q --verify "$HARMONIA_RELEASE_TAG^2^{commit}"); then
+            base=$(git rev-parse "$HARMONIA_RELEASE_TAG^1^{commit}")
+            if git merge-base --is-ancestor "$base" "$head" &&
+              [[ "$(git rev-parse "$HARMONIA_RELEASE_TAG^{tree}")" == "$(git rev-parse "$head^{tree}")" ]]; then
+              passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event pull_request --commit "$head" --status success --json databaseId --jq length)
+              if [[ "$passed" -gt 0 ]]; then validated=true; fi
+            fi
+          fi
+          echo "validated=$validated" >> "$GITHUB_OUTPUT"
+          if [[ "$validated" == true ]]; then
+            echo "CI already passed on $head, whose files are identical to $HARMONIA_RELEASE_TAG: the quality gate is skipped."
+          else
+            echo "No pull request validated these exact files: the quality gate runs."
+          fi
+  # As in Nodus Research (release-build.yml «quality-gate»): the same CI as
+  # pull requests, on the tagged commit, when no pull request validated it.
+  # It runs beside the packages, and publication waits for both. macOS Intel
+  # is left to release-macos-intel.yml, which tests it before appending it.
+  quality-gate:
+    needs: pr-validated
+    if: needs.pr-validated.outputs.validated != 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+      skip_mac_intel: true
+  packages:
+    environment: release-signing
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Intel is not in this matrix on purpose, as in Nodus Research:
+          # release-macos-intel.yml builds it from the same tag and appends it
+          # after publication, so the slower Intel runner never holds back
+          # Apple silicon, Windows and Linux.
+          - { os: macos-latest, target: mac, arch: arm64 }
+          - { os: windows-latest, target: win, arch: x64 }
+          - { os: ubuntu-22.04, target: linux, arch: x64 }
+          - { os: ubuntu-24.04-arm, target: linux, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      HARMONIA_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      HARMONIA_DISABLE_UPDATES: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      # The application comes from the tag. The stapling retry and the install
+      # action come from this workflow's commit and stay out of the bundle, so
+      # a tooling fix can also rebuild a tag published before it.
+      - name: Checkout this workflow's build tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .release-tools
+          sparse-checkout: |
+            scripts/macos-stapler-retry.cjs
+            .github/actions/install-dependencies/action.yml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Apply this workflow's build tooling
+        shell: bash
+        run: |
+          cp .release-tools/scripts/macos-stapler-retry.cjs scripts/
+          mkdir -p .github/actions/install-dependencies
+          cp .release-tools/.github/actions/install-dependencies/action.yml .github/actions/install-dependencies/
+          rm -rf .release-tools
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Validate immutable release tag
+        shell: bash
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const v=JSON.parse(fs.readFileSync("package.json")).version; if(process.env.HARMONIA_RELEASE_TAG!=="v"+v)throw Error("Tag/version mismatch"); fs.appendFileSync(process.env.GITHUB_ENV,"HARMONIA_RELEASE_CHANNEL="+(v.includes("-")?"beta":"latest")+"\n");'
+          test "$(git describe --tags --exact-match HEAD)" = "$HARMONIA_RELEASE_TAG"
+      # node_modules comes from the cache main filled for these dependencies
+      # (deps-cache.yml); without one, the action runs a full npm ci.
+      - uses: ./.github/actions/install-dependencies
+        with: { os: "${{ matrix.os }}" }
+      # Typecheck, lint, unit and desktop tests run in the quality gate.
+      - run: npm run build
+      # Same secrets, names and method as Nodus Research (release-build.yml):
+      # Developer ID .p12 imported into an isolated keychain, notarization with
+      # an App Store Connect API key. Windows builds unsigned unless a
+      # certificate is provided, as in Nodus.
+      - name: Import macOS signing certificate and notary key
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          for name in MACOS_CERTIFICATE_BASE64 MACOS_CERTIFICATE_PASSWORD APPLE_API_KEY_BASE64 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required macOS release secret is not configured: $name"
+              exit 1
+            fi
+          done
+          certificate_path="$RUNNER_TEMP/harmonia-signing-certificate.p12"
+          api_key_path="$RUNNER_TEMP/harmonia-notary-api-key.p8"
+          keychain_path="$RUNNER_TEMP/harmonia-signing.keychain-db"
+          keychain_password="$(openssl rand -base64 32)"
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$MACOS_CERTIFICATE_BASE64" | base64 --decode > "$certificate_path"
+          printf '%s' "$APPLE_API_KEY_BASE64" | base64 --decode > "$api_key_path"
+          chmod 600 "$certificate_path" "$api_key_path"
+          openssl pkey -in "$api_key_path" -noout
+          security create-keychain -p "$keychain_password" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$keychain_password" "$keychain_path"
+          security import "$certificate_path" -k "$keychain_path" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain_path" >/dev/null
+          search_keychains=("$keychain_path")
+          while IFS= read -r existing; do
+            if [[ -n "$existing" && "$existing" != "$keychain_path" ]]; then search_keychains+=("$existing"); fi
+          done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"([^"]+)".*/\1/')
+          security list-keychains -d user -s "${search_keychains[@]}"
+          identities="$(security find-identity -v -p codesigning "$keychain_path")"
+          if [[ "$identities" != *'"Developer ID Application:'* ]]; then
+            echo "::error::The imported .p12 does not contain a valid Developer ID Application identity and private key"
+            exit 1
+          fi
+          # Fail before the long build if codesign cannot use the key here.
+          identity_hash="$(awk '/"Developer ID Application:/ { print $2; exit }' <<< "$identities")"
+          probe="$RUNNER_TEMP/harmonia-codesign-probe"
+          cp /usr/bin/true "$probe"
+          codesign --force --sign "$identity_hash" --keychain "$keychain_path" --timestamp --options runtime "$probe"
+          codesign --verify --strict "$probe"
+          rm -f "$probe"
+          {
+            echo "CSC_KEYCHAIN=$keychain_path"
+            echo "APPLE_API_KEY=$api_key_path"
+          } >> "$GITHUB_ENV"
+      - name: Build, sign and notarize (macOS) or build (Windows, Linux)
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ runner.os == 'macOS' }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          # Optional: with a Windows certificate the installer is signed.
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          # @electron/notarize 2.5.0 never retries stapling: a lost connection
+          # to Apple's ticket service (error 68) would fail a notarized build.
+          HARMONIA_RETRY_MACOS_STAPLING: "1"
+        run: node --require "$GITHUB_WORKSPACE/scripts/macos-stapler-retry.cjs" node_modules/electron-builder/cli.js --${{ matrix.target }} --${{ matrix.arch }} --config build/electron-builder.release.cjs --publish never
+      # Every desktop flow on the DMG, NSIS and AppImage; ZIP, DEB and RPM
+      # carry the same files and get a launch check.
+      - name: Validate installed packages
+        run: ${{ matrix.target == 'linux' && 'xvfb-run -a ' || '' }}node scripts/packaged-e2e.mjs
+        env:
+          HARMONIA_PACKAGED_SMOKE: "1"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-${{ matrix.target }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.rpm
+            release/*.blockmap
+            release/latest*.yml
+            release/beta*.yml
+  publish:
+    needs: [pr-validated, quality-gate, packages]
+    # The gate either passed or was skipped because a pull request had
+    # already validated these exact files.
+    if: >-
+      !cancelled() && needs.packages.result == 'success' &&
+      (needs.quality-gate.result == 'success' ||
+      (needs.quality-gate.result == 'skipped' && needs.pr-validated.outputs.validated == 'true'))
+    runs-on: ubuntu-22.04
+    environment: release-signing
+    permissions:
+      contents: write
+    env:
+      HARMONIA_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.tag || github.ref_name }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with: { pattern: "signed-*", path: artifacts }
+      - name: Verify all bytes and merge architecture feeds
+        run: node scripts/assemble-update-feeds.mjs artifacts feeds "${HARMONIA_RELEASE_TAG#v}" --without-mac-intel
+      - name: Upload to a draft, then publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The description is the What's New text in English, in the same order.
+          node scripts/generate-release-notes.mjs "$HARMONIA_RELEASE_TAG" "$RUNNER_TEMP/release-notes.md"
+          # Files go to a draft first, so nobody downloads a half-uploaded
+          # release; it is published only once every file is in place.
+          gh release create "$HARMONIA_RELEASE_TAG" --draft --verify-tag --title "Nodus Harmonia $HARMONIA_RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          find artifacts -type f ! -name '*.yml' -print0 | xargs -0 gh release upload "$HARMONIA_RELEASE_TAG"
+          gh release upload "$HARMONIA_RELEASE_TAG" feeds/*.yml
+          if [[ "$HARMONIA_RELEASE_TAG" == *-* ]]; then
+            gh release edit "$HARMONIA_RELEASE_TAG" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$HARMONIA_RELEASE_TAG" --draft=false --prerelease=false --latest
+          fi
+  download-stats:
+    # Publishing with GITHUB_TOKEN does not trigger release.published workflows.
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      STATS_WORKFLOW_REF: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Refresh README download counters
+        run: gh workflow run download-stats.yml --repo "$GITHUB_REPOSITORY" --ref "$STATS_WORKFLOW_REF"
+  macos-intel:
+    # A release published with this workflow's token does not start other
+    # workflows, so Intel is started here, after publication, as its own run:
+    # it appends its DMG and ZIP to the published release and never holds
+    # back or changes the result of this one.
+    needs: [pr-validated, publish]
+    # The quality gate can be skipped when PR CI already passed.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HARMONIA_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      INTEL_WORKFLOW_REF: ${{ github.ref_name }}
+      # Pull request CI covers Intel too, so its source checks are not repeated.
+      PR_VALIDATED: ${{ needs.pr-validated.outputs.validated == 'true' }}
+    steps:
+      - name: Start the macOS Intel release
+        run: gh workflow run release-macos-intel.yml --repo "$GITHUB_REPOSITORY" --ref "$INTEL_WORKFLOW_REF" -f tag="$HARMONIA_RELEASE_TAG" -f pr_validated="$PR_VALIDATED"

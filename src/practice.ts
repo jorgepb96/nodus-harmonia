@@ -1,0 +1,87 @@
+/** Joins a practice session to the window: keys in, marks on the page and lights on the keyboard out. */
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { keys, out, synth } from "./audio";
+import { useMic } from "./mic";
+import { PracticeSession, type SessionOptions } from "./engine/session";
+import type { ScoreModel, ScoreNote } from "./engine/model";
+import type { JudgeEvent, NoteState, PracticeResult } from "./engine/practice";
+import type { Sheet } from "./engine/sheet";
+import type { KeyboardHandle } from "./components/Keyboard";
+import type { FallingHandle } from "./components/FallingNotes";
+import { useApp } from "./state";
+
+export interface PracticeHooks { onPass?: (r: PracticeResult, last: boolean, notes: number[]) => void; onJudge?: (e: JudgeEvent) => void }
+interface Parts { sheet: RefObject<Sheet | null>; board: RefObject<KeyboardHandle | null>; falling?: RefObject<FallingHandle | null> }
+export interface Live { running: boolean; active: boolean; count: number; hit: number; wrong: number; streak: number; speed: number; bar: number; last: JudgeEvent | null }
+const REST: Live = { running: false, active: false, count: 0, hit: 0, wrong: 0, streak: 0, speed: 1, bar: 0, last: null };
+
+export function usePractice(model: ScoreModel | null, asked: Partial<SessionOptions>, parts: Parts, hooks: PracticeHooks, tap = false) {
+  const heard = useMic().on, options: Partial<SessionOptions> = { ...asked, graceMs: heard ? 200 : 0 };
+  const { settings, active } = useApp(), [live, setLive] = useState<Live>(REST), session = useRef<PracticeSession | null>(null);
+  const cb = useRef(hooks), opts = useRef(options), shown = useRef(new Map<ScoreNote, NoteState>()); cb.current = hooks; opts.current = options;
+  const latency = useCallback(() => settings.latencyMs + (opts.current.mode === "wait" ? 0 : out.latencyMs), [settings.latencyMs]);
+  const lat = useRef(latency); lat.current = latency; const fing = useRef(true); fing.current = settings.fingers !== "off";
+  useEffect(() => {
+    if (!model) return;
+    const clear = () => { shown.current.clear(); parts.sheet.current?.clear(); parts.board.current?.clear(); };
+    let hit = 0, wrong = 0, streak = 0, last: JudgeEvent | null = null, bar = 0, stale = true;
+    const s = new PracticeSession(model, out, { ...opts.current, latencyMs: lat.current() }, {
+      onJudge(e) {
+        last = e;
+        if (e.note) { shown.current.set(e.note, e.state); parts.sheet.current?.mark(e.note.id, e.state); }
+        if (e.state === "wrong") { wrong++; streak = 0; parts.board.current?.flash(e.midi, "bad", 420); } else if (e.state !== "pending") { hit++; streak++; parts.board.current?.flash(e.midi, "ok", 420); }
+        cb.current.onJudge?.(e); push();
+      },
+      onMissed(n) { streak = 0; for (const x of n) { shown.current.set(x, "missed"); parts.sheet.current?.mark(x.id, "missed"); } push(); },
+      onPass(r, end, notes) { cb.current.onPass?.(r, end, notes); if (!end) { clear(); hit = wrong = streak = 0; } push(); },
+      onSpeed() { push(); },
+      // Stopped, not paused: the next pass counts from nothing.
+      onState() { if (!s.active) stale = true; else if (stale) { stale = false; hit = wrong = streak = 0; last = null; } push(); },
+    });
+    const push = () => setLive({ running: s.running, active: s.active, count: s.player.countdown, hit, wrong, streak, speed: s.options.speed, bar, last });
+    (window as { __probe?: (s: PracticeSession) => void }).__probe?.(s); // Only the simulated pupil of the tests listens here.
+    session.current = s; s.target = Math.max(1, s.options.speed); push();
+    let raf = 0, count = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop); s.frame();
+      const ear = s.hearing; keys.expect(ear.now, ear.soon); out.hush = s.running && s.options.mode !== "listen";
+      const wait = s.options.mode === "wait", pos = s.position;
+      if (s.running) active();
+      parts.sheet.current?.place(pos, !wait && s.running); const next = s.next; parts.sheet.current?.next(next.map((n) => n.id));
+      parts.falling?.current?.draw(pos, (n) => shown.current.get(n), (n) => s.options.mode === "listen" || s.options.hands.includes(n.hand), fing.current);
+      if (s.options.mode === "listen") { const on = s.running ? model.notes.filter((n) => n.ms <= pos && n.ms + n.dms > pos) : []; parts.board.current?.guide(on, fing.current); } else parts.board.current?.guide(next, fing.current);
+      const c = s.player.countdown; let b = 0; for (const m of model.measures) { if (m.ms > pos + 1) break; b = m.written; }
+      if (c !== count || b !== bar) { count = c; bar = b; push(); }
+    };
+    raf = requestAnimationFrame(loop);
+    const off = keys.on((e) => {
+      if (e.type === "off") s.noteOff(e.midi, Math.max(0, Math.min(250, performance.now() - e.time)));
+      if (e.type !== "on" || !s.running) return;
+      active();
+      const age = Math.max(0, Math.min(e.source === "mic" ? 420 : 250, performance.now() - e.time));
+      s.noteOn(tap ? nearest(s, e.midi, age) : e.midi, e.vel, age);
+    }), offPedal = keys.onPedal((down, time) => s.pedal(down, Math.max(0, performance.now() - time)));
+    return () => { cancelAnimationFrame(raf); keys.expect([]); out.hush = false; off(); offPedal(); s.dispose(); session.current = null; shown.current.clear(); setLive(REST); }; // eslint-disable-line react-hooks/exhaustive-deps
+  }, [model, tap, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = JSON.stringify(options), sent = useRef<Partial<SessionOptions>>(options);
+  useEffect(() => {
+    // Only what changed: the tempo may have moved by itself and must not jump back when the metronome is switched on.
+    const s = session.current, was = sent.current, now = opts.current; sent.current = now; if (!s) return;
+    const diff = Object.fromEntries((Object.keys(now) as (keyof SessionOptions)[]).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(was[k])).map((k) => [k, now[k]])) as Partial<SessionOptions>;
+    if (["mode", "hands", "range"].some((k) => k in diff)) { shown.current.clear(); parts.sheet.current?.clear(); parts.board.current?.clear(); }
+    if (now.speed !== undefined) s.target = Math.max(1, now.speed);
+    s.set({ ...diff, latencyMs: lat.current() });
+  }, [key, latency]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wipe = useCallback(() => { shown.current.clear(); parts.sheet.current?.clear(); parts.board.current?.clear(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const start = useCallback(async () => { const s = session.current; if (!s || s.running) return; await synth.resume(); if (!s.active) wipe(); s.options.latencyMs = lat.current(); s.start(); }, [wipe]);
+  return useMemo(() => ({ live, session, start, wipe, pause: () => session.current?.pause(), toggle: () => (session.current?.running ? session.current.pause() : void start()), reset: () => { session.current?.reset(); wipe(); }, finish: () => session.current?.finish() ?? null, skip: () => session.current?.skip(),
+    /** After a new layout the marks are put back. */
+    repaint: () => { for (const [n, st] of shown.current) parts.sheet.current?.mark(n.id, st); } }), [live, start, wipe]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+export type PracticeControl = ReturnType<typeof usePractice>;
+/** For rhythm alone any key will do: it stands for the written note nearest in time. */
+function nearest(s: PracticeSession, midi: number, age: number) {
+  const j = s.judge, at = s.player.position - (age + s.options.latencyMs) * s.options.speed; let best = midi, d = 260;
+  for (const n of j?.expected ?? []) { if (j!.states.get(n) !== "pending") continue; const k = Math.abs(n.ms - at); if (k < d) { d = k; best = n.midi; } if (n.ms > at + 300) break; }
+  return best;
+}
