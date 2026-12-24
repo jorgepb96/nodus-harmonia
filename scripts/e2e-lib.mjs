@@ -26,7 +26,7 @@ export function fakeMidi() {
   window.addEventListener("error", (e) => window.__errors.push(e.message)); window.addEventListener("unhandledrejection", (e) => window.__errors.push(String(e.reason?.message ?? e.reason)));
   Object.defineProperty(navigator, "requestMIDIAccess", { value: async () => access, configurable: true });
 }
-export async function open({ data = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-e2e-")), settings, piano = true, env = {}, width = 1360, height = 860, executablePath = process.env.HARMONIA_E2E_EXECUTABLE || electron, args = ["--use-mock-keychain", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.env.HARMONIA_E2E_EXECUTABLE ? [] : [ROOT])] } = {}) {
+export async function open({ data = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-e2e-")), settings, piano = true, env = {}, width = 1360, height = 860, executablePath = process.env.HARMONIA_E2E_EXECUTABLE || electron, args = ["--use-mock-keychain", "--disable-backgrounding-occluded-windows", ...(process.platform === "linux" ? ["--no-sandbox"] : []), ...(process.env.HARMONIA_E2E_EXECUTABLE ? [] : [ROOT])] } = {}) {
   const e = { ...process.env, HARMONIA_E2E: "1", HARMONIA_E2E_HIDDEN: "1", HARMONIA_USER_DATA: data, HARMONIA_DISABLE_UPDATES: "1", HARMONIA_DISABLE_ANNOUNCEMENTS: "1", ...env };
   delete e.ELECTRON_RUN_AS_NODE; for (const k of Object.keys(e)) if (e[k] === undefined) delete e[k];
   const app = await _electron.launch({ executablePath, args, env: e }), page = await app.firstWindow(), errors = [];
