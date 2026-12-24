@@ -1,6 +1,6 @@
 import { LANGUAGES, LANGUAGE_CODES } from "../../shared/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, FolderDown, FolderUp, Heart, Piano, RotateCcw, Trash2, Volume2 } from "lucide-react";
+import { Database, ExternalLink, FolderDown, FolderUp, Gauge, Heart, Info, Palette, Piano, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, type LucideIcon } from "lucide-react";
 import { AFFIRM, GOALS } from "./goals";
 import { hub, keys, out, playSequence, synth } from "../audio";
 import { HarmoniaMark } from "../components/HarmoniaMark";
@@ -20,6 +20,7 @@ export const DONATIONS = [["PayPal", "https://paypal.me/Jorgepb96"], ["Ko-fi", "
 export const openUrl = (url: string) => void window.harmonia.call("openExternalLink", { url }).catch(() => {});
 const REPO = "https://github.com/jorgepb96/nodus-harmonia";
 type Tab = "piano" | "sound" | "practice" | "ai" | "general" | "data" | "updates" | "about";
+const ICONS: Record<Tab, LucideIcon> = { piano: Piano, sound: Volume2, practice: Gauge, ai: Sparkles, general: Palette, data: Database, updates: RefreshCw, about: Info };
 export function Settings({ tab, onWhatsNew, installation }: { tab?: string; onWhatsNew: () => void; installation: UpdateInstallation }) {
   const t = useT(), lang = useLanguage(), { settings, setSettings, info, notify, setProgress, shelf } = useApp(), [at, setAt] = useState<Tab>((tab as Tab) ?? "piano"), [asking, setAsking] = useState<"reset" | "restore" | null>(null);
   useEffect(() => { if (tab) setAt(tab as Tab); }, [tab]);
@@ -30,7 +31,7 @@ export function Settings({ tab, onWhatsNew, installation }: { tab?: string; onWh
   return (
     <main className="page settings">
       <header className="page-head"><h1>{t("Ajustes", "Settings")}</h1></header>
-      <div className="settings-grid"><nav aria-label={t("Apartados", "Sections")}>{shown.map(([k, n]) => <button type="button" key={k} data-tab={k} aria-current={k === at ? "page" : undefined} onClick={() => setAt(k)}>{n}</button>)}</nav>
+      <div className="settings-grid"><nav aria-label={t("Apartados", "Sections")}>{shown.map(([k, n]) => { const Icon = ICONS[k]; return <button type="button" key={k} data-tab={k} aria-current={k === at ? "page" : undefined} onClick={() => setAt(k)}><Icon size={18} aria-hidden="true" />{n}</button>; })}</nav>
         <div className="settings-body" key={at}>
           {at === "piano" && <PianoTab />}
           {at === "sound" && <section className="settings-section stack"><h2>{t("Por dónde suena", "Where it sounds")}</h2>
