@@ -15,6 +15,7 @@ export function texts() {
         const n = x.expression.getText(s), a = x.arguments;
         if (n === "t" && a.length === 2) add(text(a[1])); if ((n === "translate" || n === "say") && a.length === 3) add(text(a[2])); if ((n === "speak" || n === "this.say") && a.length === 2) add(text(a[1])); if (n === "translate" && a.length === 3) add(text(a[2]));
         if (course && ["read", "press", "play", "ask", "drill", "free", "piece"].includes(n)) { for (const e of a[1].elements) add(text(e)); if (n === "ask") for (const o of a[2].elements) add(text(o.elements[1])); }
+        if (/music\/chords/.test(f) && n === "k" && a.length === 4) add(text(a[2]));
         if (course && n === "lesson") add(text(a[3]));
       }
       if (main && ts.isAsExpression(x) && ts.isArrayLiteralExpression(x.expression) && x.expression.elements.length === 2 && x.expression.elements.every(ts.isStringLiteralLike)) add(text(x.expression.elements[1]));
@@ -26,6 +27,8 @@ export function texts() {
       if (!course && ts.isArrayLiteralExpression(x) && x.elements.length === 4 && x.elements.every((e) => ts.isStringLiteralLike(e)) && /^https:/.test(x.elements[1].text)) add(text(x.elements[3]));
       // [value, Spanish, English]
       if (!course && ts.isArrayLiteralExpression(x) && x.elements.length === 3 && x.elements.every((e) => ts.isStringLiteralLike(e))) add(text(x.elements[2]));
+      // [Spanish, English, degrees or ratio…] in the figures of the theory
+      if (/TheoryFigure/.test(f) && ts.isArrayLiteralExpression(x) && x.elements.length >= 3 && x.elements.slice(0, 3).every((e) => ts.isStringLiteralLike(e)) && /^[\d#b:. ]+$/.test(x.elements[2].text)) add(text(x.elements[1]));
       ts.forEachChild(x, visit);
     };
     if (!/i18nPorted/.test(f)) visit(s); else ts.forEachChild(s, function v(x) { if (ts.isPropertyAssignment(x)) add(text(x.initializer)); ts.forEachChild(x, v); });
