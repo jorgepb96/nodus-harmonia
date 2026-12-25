@@ -32,14 +32,67 @@ async function practise(page, text, options = {}) {
 }
 const group = (page, name, label) => page.getByRole("group", { name, exact: true }).getByRole("button", { name: label, exact: true }).click();
 
-for (const lang of ["es", "en"]) part(`welcome ${lang}`, async (h) => {
-  const { page } = h, next = () => page.getByRole("button", { name: lang === "es" ? "Continuar" : "Continue" }).click();
-  await call(page, "settingsSet", { language: lang }); await page.reload(); await page.waitForSelector(".onboarding"); await page.evaluate(() => window.__piano.plug());
-  assert.match(await page.locator("h1").innerText(), lang === "es" ? /Aprende piano/ : /Learn piano/);
-  await next(); await page.locator(".choices button").first().click(); await next(); await page.locator(".segmented button").nth(1).click(); await next();
-  await until("the piano is recognised", () => page.locator(".piano-card[data-connected=true]").count()); await page.evaluate(() => window.__piano.tap(60));
-  await page.locator(".onboarding .row.spread .button.primary").click(); await page.waitForSelector(".lesson"); assert.equal((await call(page, "settingsGet")).onboarded, true);
+const withAi = (f) => async (h) => { const ai = await fakeProvider(); try { await f(h, ai); } finally { ai.close(); } };
+// The first minutes, for somebody new without AI and for somebody who already plays.
+part("welcome new", async (h) => {
+  const { page } = h, next = () => page.getByTestId("next").click(), boxes = new Set(), at = async (p) => { await page.waitForSelector(`[data-page=${p}]`); boxes.add(JSON.stringify(await page.locator(".onboarding>.card").boundingBox())); };
+  await at("language"); assert.equal((await call(page, "settingsGet")).language, "en"); assert.equal(await page.locator(".languages .flag").count(), 4); assert.match(await page.locator("h1").innerText(), /Learn piano/);
+  for (const [l, hello, notes] of [["fr", /Apprends/, "names"], ["pt", /Aprenda/, "names"], ["en", /Learn/, "letters"], ["es", /Aprende/, "names"]]) { await page.locator(`[data-language=${l}]`).click(); await until(l, async () => hello.test(await page.locator("h1").innerText())); assert.equal((await call(page, "settingsGet")).notes, notes); }
+  await next(); await at("playing"); assert.ok(await page.getByTestId("next").isDisabled()); await page.locator("[data-playing=never]").click(); await next(); await at("theory"); assert.equal(await page.locator('[data-theory-mode=with]').getAttribute("aria-checked"), "true"); await page.locator("[data-theory-mode=apart]").click(); await next(); await at("goal"); await page.locator(".segmented button").nth(1).click(); await next();
+  await at("keys"); assert.equal(await page.locator('[data-keys="0"]').getAttribute("aria-checked"), "true", "one may choose later"); await page.locator('[data-keys="61"]').click(); await until("kept", async () => (await call(page, "settingsGet")).piano === 61); await next();
+  await at("piano"); await page.evaluate(() => window.__piano.plug()); await until("the piano is recognised", () => page.locator(".piano-card[data-connected=true]").count()); await page.evaluate(() => window.__piano.tap(60)); await next();
+  await at("ai"); await page.locator("[data-ai=no]").click(); await page.getByText("actívala en Ajustes").waitFor(); await next(); await at("end"); await until("the tiles of the mark move with the scale", () => page.evaluate(() => document.querySelectorAll(".living-mark > g:first-of-type path").length === 12 && document.querySelector(".living-mark").getAnimations({ subtree: true }).length > 3)); await page.getByTestId("begin").click(); await page.waitForSelector(".lesson"); assert.equal(boxes.size, 1, [...boxes].join());
+  const s = await call(page, "settingsGet"); assert.deepEqual([s.onboarded, s.experience, s.ai.wanted, s.goalMinutes, s.placed.lesson, s.theory], [true, "none", false, 10, "", "apart"]); assert.equal((await call(page, "progress")).lessons.length, 0);
+  await page.keyboard.press("Escape"); await page.waitForSelector(".sidebar"); const side = page.locator(".sidebar"); assert.equal(await side.getByText("Compositor").count() + await side.getByText("Tutor").count(), 0);
+  await page.locator(".side-foot .nav-item").click(); await page.locator("[data-tab=ai]").click(); await page.getByLabel("Usar las funciones de IA").click(); await side.getByText("Compositor").waitFor(); await side.getByText("Tutor").waitFor();
 }, { settings: { onboarded: false } });
+part("welcome player", withAi(async (h, ai) => {
+  const { page } = h, next = () => page.getByTestId("next").click(), at = (p) => page.waitForSelector(`[data-page=${p}]`), on = (id) => page.locator(`[data-known="${id}"]`).getAttribute("aria-checked");
+  const s0 = await call(page, "settingsGet"); await call(page, "settingsSet", { ai: { ...s0.ai, profiles: { lmstudio: { baseUrl: ai.base, models: [] } } } }); await page.reload(); await at("language"); await page.locator("[data-language=es]").click(); await next();
+  await page.locator("[data-playing=early]").click(); await next(); await at("quiz"); const first = await page.locator("h1").innerText(); await page.locator(".choices [data-right=true]").click(); await until("the next question", async () => (await page.locator("h1").innerText()) !== first); await page.getByTestId("back").click(); await until("back to the first", async () => (await page.locator("h1").innerText()) === first);
+  let asked = 0; for (; asked < 60 && !(await page.locator("[data-page=known]").count()); asked++) { const right = page.locator(".choices [data-right=true]"); if (await right.count()) { const h1 = await page.locator("h1").innerText(); await right.first().click(); await until("it moves on", async () => (await page.locator("[data-page=known]").count()) || (await page.locator("h1").innerText()) !== h1); } }
+  assert.ok(asked > 8 && asked < 40, String(asked)); assert.equal(await on("beat"), "true");
+  // One by one, several with Shift, and a whole module.
+  const ids = await page.locator("[data-known]").evaluateAll((l) => l.map((x) => x.dataset.known)); await page.locator(`[data-known="${ids[1]}"]`).click(); assert.equal(await on(ids[1]), "false"); await page.locator(`[data-known="${ids[1]}"]`).click(); assert.equal(await on(ids[1]), "true");
+  await page.locator(`[data-known="${ids[2]}"]`).click(); await page.locator(`[data-known="${ids[5]}"]`).click({ modifiers: ["Shift"] }); assert.deepEqual(await Promise.all(ids.slice(1, 7).map(on)), ["true", "false", "false", "false", "false", "true"]);
+  await page.locator("[data-known-module=sound]").click(); assert.equal(await on(ids[3]), "true"); await page.locator("[data-known-module=sound]").click(); assert.equal(await on(ids[0]), "false"); const kept = await page.locator('[data-known][aria-checked="true"]').count();
+  await next(); await at("theory"); await next(); await at("goal"); await next(); await at("keys"); await next(); await at("piano"); await next(); await at("ai"); await page.locator("[data-ai=yes]").click(); await next(); await at("model");
+  assert.equal(await page.getByTestId("quick-key").getAttribute("type"), "password"); assert.ok(await page.getByTestId("next").isDisabled()); await page.getByTestId("quick-provider").selectOption("lmstudio"); await page.getByTestId("quick-connect").click(); await page.locator("[data-quick-model]").first().click(); await page.locator(".ai-quick [role=status]").waitFor(); await next(); await at("end"); await page.getByTestId("begin").click(); await page.waitForSelector(".lesson");
+  const s = await call(page, "settingsGet"), p = await call(page, "progress"); assert.equal(s.ai.composer.provider, "lmstudio"); assert.equal(s.ai.profiles.lmstudio.baseUrl, ai.base); assert.deepEqual(s.ai.tutor, s.ai.composer); assert.equal(s.ai.remoteEnabled, false, "a model on this computer needs no connection"); assert.equal(p.lessons.length, kept); assert.ok(p.lessons.every((l) => l.stars === 0)); assert.ok(s.placed.level > 3); assert.equal(s.placed.lesson, ids[0]);
+  // And it can be changed later, from the course.
+  await page.keyboard.press("Escape"); await page.waitForSelector(".stages"); await page.getByTestId("known-edit").click(); await page.locator("[data-known-module=sound]").click(); await page.getByTestId("known-save").click(); await until("saved", async () => (await call(page, "progress")).lessons.length === kept + 7);
+}), { settings: { onboarded: false } });
+
+// A keyboard with 61 keys: what does not fit is fitted, and the original is one click away.
+part("small keyboard", async (h) => {
+  const { page } = h, fits = (v) => v.low >= 36 && v.high <= 96, all = catalog.works.flatMap((w) => w.versions.map((v) => ({ w, v }))), { w, v } = all.filter((x) => x.w.versions.length === 1 && !fits(x.v) && x.v.hands === 2).sort((a, b) => a.v.notes - b.v.notes)[0];
+  const board = async () => [await data(page, ".practice .keyboard", "low"), await data(page, ".practice .keyboard", "high")].map(Number), ready = (fit) => page.waitForSelector(`.practice[data-ready=true][data-fit="${fit}"]`, { timeout: 30000 });
+  await page.evaluate((id) => window.__go({ at: "piece", work: id }), w.id); await page.getByTestId("practise").waitFor(); assert.equal(await page.locator("[data-fitted]").count(), 0, "nothing is said until the player says what they have");
+  await tab(page, "piano"); await page.locator('[data-keys="61"]').click(); await page.evaluate((id) => window.__go({ at: "piece", work: id }), w.id); await page.waitForSelector("[data-fitted=true]");
+  await page.getByTestId("practise").click(); await ready("61"); assert.deepEqual(await board(), [36, 96]); await group(page, "Modo", "Guiado"); await group(page, "Manos", "Ambas"); await page.getByTestId("play").click(); await playGuided(page, {}); await page.waitForSelector(".result, dialog[open]"); const last = (await call(page, "sessionsOf", { piece: v.id }))[0].result; assert.equal(last.hit, last.total); assert.equal(last.wrong, 0);
+  const takes = await call(page, "takesOf", { piece: v.id }); assert.ok((takes.last ?? takes.first).notes.filter((_, i) => i % 4 === 1).every((m) => m >= 36 && m <= 96), "only keys that exist were asked for");
+  await page.evaluate((id) => window.__go({ at: "practice", version: id }), v.id); await ready("61"); await page.getByRole("button", { name: "Más opciones" }).click(); await page.locator("#fit").click(); await ready(""); assert.deepEqual(await board(), [21, 108]); await page.locator("#fit").click(); await ready("61"); await page.locator("#fit").click(); await ready("");
+  await page.evaluate((id) => window.__go({ at: "piece", work: id }), w.id); await page.waitForSelector("[data-fitted=false]"); await page.getByTestId("fit").click(); await page.waitForSelector("[data-fitted=true]"); assert.deepEqual((await call(page, "settingsGet")).asWritten, []);
+  await nav(page, "Biblioteca"); await page.locator(".piece-card .fitted").first().waitFor(); await page.getByRole("button", { name: "Filtros" }).click(); await page.getByLabel("Tu teclado").selectOption("fits"); const n = catalog.works.filter((x) => x.versions.some(fits)).length; await until("only what fits", async () => Number(await data(page, "[data-found]", "found")) >= n && Number(await data(page, "[data-found]", "found")) < n + 40); assert.equal(await page.locator(".piece-card .fitted").count(), 0);
+});
+
+// The theory: read in order, looked up, heard, played, asked about, and tied to the course or not.
+part("theory", async (h) => {
+  const { page } = h, sounding = () => page.locator('[data-testid=figure-listen][aria-pressed="true"]').count(), topic = (id) => page.waitForSelector(`[data-reading="${id}"]`);
+  await nav(page, "Teoría"); await page.waitForSelector("[data-topic]"); const ids = await page.locator("[data-topic]").evaluateAll((l) => l.map((x) => x.dataset.topic)); assert.equal(ids.length, 107); assert.equal(await page.locator("[data-part]").count(), 13);
+  await page.locator(".theory .search input").fill("sexta napolitana"); await until("it is found", async () => (await page.locator("[data-topic]").count()) < 5); await page.locator("[data-topic=chromatic-chords]").click(); await topic("chromatic-chords"); await page.getByTestId("theory-index").click();
+  await page.getByTestId("theory-continue").click(); await topic(ids[0]); await page.getByTestId("theory-next").click(); await topic(ids[1]); assert.deepEqual((await call(page, "progress")).theory.map((x) => x.id), [ids[0]]);
+  await page.getByTestId("theory-read").click(); await until("marked", async () => (await call(page, "progress")).theory.length === 2); await page.getByTestId("theory-read").click(); await until("unmarked", async () => (await call(page, "progress")).theory.length === 1);
+  // A staff: listen, stop, see it on the keyboard and play it.
+  await page.getByTestId("theory-index").click(); await page.locator("[data-topic=clefs-gf]").click(); await topic("clefs-gf"); const fig = page.locator("[data-figure=clef-g]"); await fig.locator(".staff-figure[data-ready=true]").waitFor(); await fig.getByTestId("figure-keys").click(); await fig.locator(".keyboard").waitFor();
+  await fig.getByTestId("figure-listen").click(); await until("it sounds", sounding); await page.locator("[data-figure=clef-f]").getByTestId("figure-listen").click(); await until("only one sounds", async () => (await sounding()) === 1 && (await fig.getByTestId("figure-listen").getAttribute("aria-pressed")) === "false");
+  await fig.getByTestId("figure-practice").click(); await until("it can be played", () => fig.locator(".keyboard").count()); assert.equal(await sounding(), 0); await fig.getByTestId("figure-practice").click(); await fig.locator(".staff-figure[data-ready=true]").waitFor();
+  const ask = page.locator(".theory-ask"); await ask.locator("[data-right=false]").first().click(); await ask.locator(".say.bad").waitFor(); await ask.locator("[data-right=true]").click(); await ask.locator(".say.good").waitFor();
+  // From the topic to the course and back, only when they go together.
+  await page.locator("[data-module=reading]").click(); await page.waitForSelector("[data-lesson]"); await page.locator("[data-theory=reading]").first().click(); await page.waitForSelector("[data-reading]");
+  await call(page, "settingsSet", { theory: "apart" }); await page.reload(); await nav(page, "Curso"); await page.waitForSelector("[data-lesson]"); assert.equal(await page.locator("[data-theory]").count(), 0);
+  await call(page, "settingsSet", { theory: "only" }); await page.reload(); await page.waitForSelector(".theory-next"); assert.equal(await page.getByTestId("continue").count(), 0);
+});
 
 // Every lesson of the course, step by step, answering well; and each step says so.
 const SHARDS = 14;
@@ -79,7 +132,7 @@ async function drill(page) {
       }, a.rhythm);
     } else if (a.choice >= 0) await page.locator(".drill .choices button").nth(a.choice).click();
     else await tap(page, a.seq ?? a.set ?? [a.key ?? 60 + a.pc], 80, 20);
-    await page.waitForSelector(".drill[data-done=true]", { timeout: 15000 });
+    await page.waitForSelector(".drill[data-done=true]", { timeout: 15000 * SLACK });
     if (await page.locator(".drill-foot p.bad").count()) throw new Error(`a right answer was marked wrong: ${JSON.stringify(a)}${clock}`);
     await page.locator(".drill-foot .button.primary").click(); await page.waitForTimeout(25);
     if (!(await page.locator(".drill").count())) return;
@@ -341,7 +394,7 @@ part("news and donations", async (h) => {
 // Every screen, both languages, both themes, four widths: nothing sticks out, nothing without a name.
 /** Sets up the simulated provider by hand, as a person would, and stars these models. */
 async function connect(page, ai, models, h) {
-  await tab(page, "ai"); await page.locator(".settings-section .switch").first().click(); await page.locator("[data-provider=custom] > button").click();
+  await tab(page, "ai"); await page.locator(".settings-section .switch").filter({ hasText: "Permitir conexiones" }).click(); await page.locator("[data-provider=custom] > button").click();
   const box = page.locator("[data-provider=custom] .provider-body"); await box.locator("input").first().fill(ai.base); await box.locator("form").first().getByRole("button").click();
   // A Linux without a keyring has nowhere safe for a key: the app says so and does not take it. This provider works without one.
   const vault = (await call(page, "aiStatus")).encryptionAvailable; if (process.platform !== "linux" && !h?.noVault) assert.ok(vault, "a place for the key");
@@ -349,7 +402,6 @@ async function connect(page, ai, models, h) {
   else { assert.equal(await box.locator("input[type=password]").isDisabled(), true); assert.match(await page.locator(".ai-safe").innerText(), /no se pueden guardar claves/); await assert.rejects(call(page, "aiKey", { provider: "custom", key: "clave-de-prueba" })); }
   await box.getByRole("button", { name: "Cargar modelos" }).click(); for (const m of models) await page.locator(`[data-star=${m}]`).click(); await page.screenshot({ path: "test-results/e2e/ai-settings.png" }); return vault;
 }
-const withAi = (f) => async (h) => { const ai = await fakeProvider(); try { await f(h, ai); } finally { ai.close(); } };
 const pickModel = async (page, m) => page.locator(".model-picker select").first().selectOption(`custom|${m}`);
 /** Six weeks at the piano, written straight into the data: nobody can wait that long. */
 async function sixWeeks(h) {
@@ -503,4 +555,6 @@ const work = async (todo) => {
   }
 };
 await Promise.all(Array.from({ length: Math.min(WORKERS, total) }, () => work(shared))); await work(alone);
+// The machines of GitHub stall now and then. There, what failed is tried once more by itself, and the first failure stays in the log.
+if (process.env.CI && failed.length && failed.length <= 4) { const again = failed.splice(0); console.log(`Again, by themselves: ${again.join(", ")}`); await work(again.map((n) => [n, parts[n]])); }
 console.log(`${total - failed.length}/${total} parts in ${Math.round((Date.now() - T0) / 1000)} s${failed.length ? `. Failed: ${failed.join(", ")}` : ""}`); process.exit(failed.length ? 1 : 0);

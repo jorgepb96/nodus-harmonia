@@ -13,9 +13,16 @@ import { COURSE, LESSON_COUNT, lessonOf, nextLesson } from "../music/course";
 import { NAMES, type ExerciseType } from "../music/exercises";
 import { nextStudy } from "../music/studies";
 import { SKILL_NAMES } from "../skills";
+import { useTheory } from "../theory/load";
 import { useApp } from "../state";
 import { LastWeek, useGoal } from "../components/Week";
 
+/** The next topic of the theory: the first thing for whoever has chosen to begin with it. */
+function TheoryNext({ only }: { only: boolean }) {
+  const t = useT(), { progress, go } = useApp(), { parts } = useTheory(useLanguage()), read = new Set(progress.theory.map((x) => x.id)), part = parts?.find((p) => p.topics.some((x) => !read.has(x.id))), x = part?.topics.find((y) => !read.has(y.id));
+  if (!part || !x || (!only && !read.size)) return null;
+  return <section className="next-step theory-next"><div><p className="label">{only ? t("Siguiente tema", "Next topic") : t("Teoría", "Theory")}</p><h2>{x.title}</h2><p className="muted">{part.title} · {x.minutes} min</p></div><Button primary={only} className={only ? "big" : ""} data-testid="theory-go" onClick={() => go({ at: "theory", topic: x.id })}>{read.size ? t("Continuar", "Continue") : t("Empezar", "Start")}<ArrowRight size={16} /></Button></section>;
+}
 export function Home() {
   const { settings, progress, shelf, coach, profile, go, info } = useApp(), t = useT(), lang = useLanguage(), [now] = useState(() => Date.now());
   const week = daysFrom(progress.days, weekStart(now), 7), today = week.find((d) => d.day === dayOf(now))?.seconds ?? 0, goal = settings.goalMinutes * 60, days = playedDays(progress.days), rests = restsOf(settings.weekDays), streak = streakOf(days, now, rests), left = restsLeft(days, now, rests), thisWeek = week.filter((d) => days.has(d.day)).length, next = useGoal();
@@ -42,7 +49,8 @@ export function Home() {
   return (
     <main className="page home">
       <section className="hero"><HarmoniaMark size={64} /><div><p className="kicker">NODUS HARMONIA<i /></p><h1>{hello}</h1><p>{today >= goal ? t("Objetivo de hoy cumplido. Todo lo demás es propina.", "Today’s goal is done. Everything else is a bonus.") : t(`Hoy llevas ${Math.floor(today / 60)} de ${settings.goalMinutes} minutos.`, `You have done ${Math.floor(today / 60)} of ${settings.goalMinutes} minutes today.`)}</p></div></section>
-      {first && <section className="next-step"><div><p className="label">{t("Siguiente paso", "Next step")}</p><h2>{view(first).title}</h2><p className="muted">{view(first).what}</p></div><Button primary className="big" data-testid="continue" onClick={view(first).open}><Play size={16} fill="currentColor" />{progress.recent.length || progress.lessons.length ? t("Continuar", "Continue") : t("Empezar", "Start")}</Button></section>}
+      {first && settings.theory !== "only" && <section className="next-step"><div><p className="label">{t("Siguiente paso", "Next step")}</p><h2>{view(first).title}</h2><p className="muted">{view(first).what}</p></div><Button primary className="big" data-testid="continue" onClick={view(first).open}><Play size={16} fill="currentColor" />{progress.recent.length || progress.lessons.length ? t("Continuar", "Continue") : t("Empezar", "Start")}</Button></section>}
+      <TheoryNext only={settings.theory === "only"} />
       <LastWeek />
       <section className="panel"><header className="panel-head"><span className="panel-icon"><Target size={21} /></span><div><h2>{t("Tu sesión de hoy", "Today’s session")}</h2><p className="muted">{t("Calentamiento, lección, ejercicio y pieza, según cómo vas.", "Warm-up, lesson, exercise and piece, according to how you are doing.")}</p></div><span className="muted">{plan.reduce((s, x) => s + x.minutes, 0)} min</span></header>
         <div className="stats">

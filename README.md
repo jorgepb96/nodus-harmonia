@@ -14,9 +14,22 @@
 
 Nodus Harmonia is a free, open-source desktop application developed by Jorge Pérez Burgueño for learning the piano. It takes you from your first note to whole pieces: you play, the app listens, marks what you got right on the score and tells you what to work on next.
 
-Everything is included: a course of 251 lessons, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
+Everything is included: a course of 251 lessons, a complete section on music theory, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
 
-The interface is available in Spanish, English, French and Portuguese. You can change the language in Settings.
+The interface is available in Spanish, English, French and Portuguese. You choose it on the first screen and can change it in Settings.
+
+<table>
+  <tr>
+    <td width="33%"><a href="docs/screenshots/readme-course.png"><img src="docs/screenshots/readme-course.png" alt="The piano course: stages, modules, lessons and stars"></a><br><sub>Course from zero</sub></td>
+    <td width="33%"><a href="docs/screenshots/readme-practice.png"><img src="docs/screenshots/readme-practice.png" alt="Practising Für Elise: right notes in green, falling notes and the 88 keys"></a><br><sub>Practice with your piano</sub></td>
+    <td width="33%"><a href="docs/screenshots/readme-library.png"><img src="docs/screenshots/readme-library.png" alt="The library, with a cover, a level and a length for every work"></a><br><sub>Library</sub></td>
+  </tr>
+  <tr>
+    <td width="33%"><a href="docs/screenshots/readme-lesson.png"><img src="docs/screenshots/readme-lesson.png" alt="A lesson that shows F, G, A and B around the three black keys"></a><br><sub>A lesson, step by step</sub></td>
+    <td width="33%"><a href="docs/screenshots/readme-falling.png"><img src="docs/screenshots/readme-falling.png" alt="Gymnopédie No. 1 as falling notes in the dark theme"></a><br><sub>Falling notes, dark theme</sub></td>
+    <td width="33%"><a href="docs/screenshots/readme-progress.png"><img src="docs/screenshots/readme-progress.png" alt="Progress: this week, the next goal, the streak and the last four weeks"></a><br><sub>Your progress</sub></td>
+  </tr>
+</table>
 
 ## Cite Nodus Harmonia
 
@@ -30,15 +43,15 @@ Pérez Burgueño, J. (2026). Nodus Harmonia (Version 0.1.0) [Computer software].
 
 Download the installer for your computer and open it. There is nothing to configure and no account is required to begin.
 
-| | Platform | Latest installer | Total downloads | Latest version downloads |
-| :---: | --- | --- | ---: | ---: |
-| <img alt="macOS" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-macos.png" width="36" height="28" align="absmiddle"> | macOS with Apple silicon | [Download DMG](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-mac-arm64.dmg) | <img alt="Total downloads of the macOS Apple silicon build" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-arm64.svg"> | <img alt="Downloads of the macOS Apple silicon build in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-arm64-latest.svg"> |
-| <img alt="macOS" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-macos.png" width="36" height="28" align="absmiddle"> | macOS with an Intel processor | [Download DMG](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-mac-x64.dmg) | <img alt="Total downloads of the macOS Intel build" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-intel.svg"> | <img alt="Downloads of the macOS Intel build in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-intel-latest.svg"> |
-| <img alt="Windows" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-windows.png" width="36" height="28" align="absmiddle"> | Windows 10 and 11 | [Download EXE](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-win-x64.exe) | <img alt="Total downloads of the Windows build" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/windows.svg"> | <img alt="Downloads of the Windows build in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/windows-latest.svg"> |
-| <img alt="Ubuntu" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-ubuntu.png" width="36" height="28" align="absmiddle"> | Ubuntu and Debian | [Download DEB](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-amd64.deb) · [ARM64](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-arm64.deb) | <img alt="Total downloads of the Debian and Ubuntu package" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-deb.svg"> | <img alt="Downloads of the Debian and Ubuntu package in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-deb-latest.svg"> |
-| <img alt="Fedora" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-fedora.png" width="36" height="28" align="absmiddle"> | Fedora, openSUSE and other RPM-based distributions | [Download RPM](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-x86_64.rpm) · [ARM64](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-aarch64.rpm) | <img alt="Total downloads of the RPM package" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-rpm.svg"> | <img alt="Downloads of the RPM package in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-rpm-latest.svg"> |
-| <img alt="Linux" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-linux.png" width="36" height="28" align="absmiddle"> | Other Linux distributions | [Download AppImage](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-x86_64.AppImage) · [ARM64](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-arm64.AppImage) | <img alt="Total downloads of the AppImage" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-appimage.svg"> | <img alt="Downloads of the AppImage in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-appimage-latest.svg"> |
-| | **Total** | | <img alt="Total downloads of every Nodus Harmonia installer" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/total.svg"> | <img alt="Downloads of every Nodus Harmonia installer in the latest version" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/total-latest.svg"> |
+| Platform | Latest installer | Total downloads | Latest version downloads |
+| --- | --- | ---: | ---: |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-macos.png" width="36" height="28" align="absmiddle">&nbsp; macOS with Apple silicon | [Download DMG](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-mac-arm64.dmg) | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-arm64.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-arm64-latest.svg"> |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-macos.png" width="36" height="28" align="absmiddle">&nbsp; macOS with an Intel processor | [Download DMG](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-mac-x64.dmg) | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-intel.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/macos-intel-latest.svg"> |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-windows.png" width="36" height="28" align="absmiddle">&nbsp; Windows 10 and 11 | [Download EXE](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-win-x64.exe) | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/windows.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/windows-latest.svg"> |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-ubuntu.png" width="36" height="28" align="absmiddle">&nbsp; Ubuntu and Debian | [Download DEB](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-amd64.deb) · [ARM64](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-arm64.deb) | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-deb.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-deb-latest.svg"> |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-fedora.png" width="36" height="28" align="absmiddle">&nbsp; Fedora, openSUSE and other RPM-based distributions | [Download RPM](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-x86_64.rpm) · [ARM64](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-aarch64.rpm) | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-rpm.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-rpm-latest.svg"> |
+| <img alt="" src="https://cdn.jsdelivr.net/gh/jorgepb96/nodus@b99d23dcb612043f516b2b8fd9c8bfac4ac3b3d9/docs/badges/platform-linux.png" width="36" height="28" align="absmiddle">&nbsp; Other Linux distributions | [Download AppImage](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-x86_64.AppImage) · [ARM64](https://github.com/jorgepb96/nodus-harmonia/releases/latest/download/Nodus-Harmonia-linux-arm64.AppImage) | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-appimage.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/linux-appimage-latest.svg"> |
+| **Total** | | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/total.svg"> | <img alt="–" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/total-latest.svg"> |
 
 - **macOS:** the app is signed and notarized by Apple, so it opens like any other app. Choose Apple silicon for M-series Macs and Intel for older ones.
 - **Windows:** the installer is not yet signed with a code-signing certificate. If Windows SmartScreen shows a warning, choose **More info › Run anyway**.
@@ -60,7 +73,7 @@ In your first lesson you play a tune you already know: the *Ode to Joy*. From th
 | 4. Advanced | Octaves, polyrhythm, modes, styles, ninths to thirteenths | *Clair de lune* |
 | 5. High level | How to prepare great works, passage by passage | Chopin and Liszt, up to *La Campanella* |
 
-You don't need to read music to start. Drawings of both hands show which finger is which, and the number of each finger appears on the keys. If you already play, a five-minute **level test** finds where to begin.
+You don't need to read music to start. Drawings of both hands show which finger is which, and the number of each finger appears on the keys. If you already know some music, a few **questions at the start** find your level and tick the lessons you can skip; you can untick any of them. A five-minute **level test** at the piano is also there whenever you want it.
 
 Along the way you learn 35 kinds of chord in all twelve keys, by hand, by ear and from their symbols.
 
@@ -68,7 +81,17 @@ The app hears which keys you play, but it cannot see your posture or your finger
 
 ![The piano course: five stages, with modules, lessons, stars and pieces to play afterwards](docs/screenshots/readme-course.png)
 
-### 2. Play, and see how you are doing
+### 2. Understand the music you play
+
+The **theory section** explains music and the piano in 107 topics, in thirteen parts: sound, notation, rhythm, scales, intervals, chords, harmony, melody and counterpoint, form, expression, piano technique, ear and creation, and styles and history.
+
+Every topic has examples you can listen to, see on the keyboard and play yourself, and a question to check what you have read. Playing is always optional: you can simply read, in order or by searching for a concept.
+
+At the start you choose how to study it: **together with the piano**, with links between each part of the course and its theory; **separately**; or **theory first**. You can change this in Settings.
+
+![A theory topic about the inversions of a chord, with an example on the staff and on the keyboard](docs/screenshots/readme-theory.png)
+
+### 3. Play, and see how you are doing
 
 Choose how you want to practise:
 
@@ -80,7 +103,7 @@ Follow the traditional score, falling notes or both. Notes turn green when you g
 
 ![Practising Für Elise: right notes in green, missed ones in red, falling notes and the 88 keys](docs/screenshots/readme-practice.png)
 
-### 3. Find something you like to play
+### 4. Find something you like to play
 
 The library brings 1,154 works in 1,679 versions, from nursery rhymes and Christmas carols to Bach, Chopin and Joplin. They are all inside the app, ready to play. Listen to a preview, filter by level, length, technique or hands, and keep your favourites in collections.
 
@@ -88,7 +111,7 @@ Many works come in several versions, so you can start with an easy one and move 
 
 ![The library, with a cover, a level and a length for every work](docs/screenshots/readme-library.png)
 
-### 4. Improve without losing what you learned
+### 5. Improve without losing what you learned
 
 After each attempt you see how every bar went and what will help you most now. Harmonia uses that to build each day's session and to adjust the tempo.
 
@@ -99,7 +122,7 @@ After each attempt you see how every bar went and what will help you most now. H
 
 ![Progress: this week, the next goal, the streak and the last four weeks](docs/screenshots/readme-progress.png)
 
-### 5. Train your fingers, your eyes and your ears
+### 6. Train your fingers, your eyes and your ears
 
 **Technique** offers scales, arpeggios, chords, five-finger patterns, accompaniments, coordination, rhythm and sight-reading, in all twelve keys and with fingering. There are 164 studies in order, and new music to read whenever you want.
 
@@ -107,7 +130,7 @@ After each attempt you see how every bar went and what will help you most now. H
 
 ![Technique: five-finger patterns in every key, with the score and its fingering](docs/screenshots/readme-technique.png)
 
-### 6. Use the piano you have
+### 7. Use the piano you have
 
 | Your piano | How it connects |
 | --- | --- |
@@ -117,13 +140,15 @@ After each attempt you see how every bar went and what will help you most now. H
 
 The sound can come from the computer, from your piano or from both.
 
-### 7. Bring your own scores
+**Fewer than 88 keys?** Tell Harmonia whether you have 49, 61, 73 or 76, at the start or later in Settings. When a score does not fit, you will see it **fitted to your keyboard**: only the notes you do not have move to another octave, and the original is always one click away. The library can also show just the works that fit as they are.
+
+### 8. Bring your own scores
 
 Import MusicXML, MXL and MIDI files and practise them like any other piece. Harmonia can also read **PDFs and photos of printed scores** on your computer, after a one-time download of 87 MB. Check the result before you play, above all with dense music or a crooked photo.
 
 The library contains only music in the public domain or released as CC0, so modern songs and film music are not included. If you have your own file, import it and everything works the same.
 
-### 8. Add AI, if you want it
+### 9. Add AI, if you want it
 
 Everything above works without AI. If you want more, a **composer** can write pieces and studies for your level, and a **tutor** can prepare extra exercises on what you find hardest. The composer takes your idea, one or several styles, a length of up to six minutes and a level from 1 to 10. There is also an **impossible** level, with thousands of notes that no pianist could play: it is for listening and laughing. Pieces written by real models come as examples, with the model and settings of each one.
 

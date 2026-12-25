@@ -55,7 +55,7 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   });
   const choose = (i: number) => { if (done) return; active(); setPick(i); const ok = q.choices![i].ok; setA({ ...START_ANSWER, done: true, right: ok }); if (q.type === "name") playSequence([{ midi: q.note!, at: 0, len: 2 }]); end(ok); };
-  const label = (c: NonNullable<Question["choices"]>[number]) => (c.pc !== undefined ? nm(c.pc) : t(...c.text!)), fill = (s: string) => s.replace("{n}", q.note !== undefined ? nm(q.note) : "");
+  const label = (c: NonNullable<Question["choices"]>[number]) => (c.pc !== undefined ? nm(c.pc) : q.type === "quality" ? t(...c.text!).replace(/^./u, (x) => x.toUpperCase()) : t(...c.text!)), fill = (s: string) => s.replace("{n}", q.note !== undefined ? nm(q.note) : "");
   const good = q.choices?.find((c) => c.ok), right = log.filter(Boolean).length;
   const say = !done ? (a.bad !== null ? `${t("Esa era", "That was")} ${nm(a.bad)}. ${t("Prueba otra.", "Try another.")}` : q.seq || q.set ? `${a.hits.length}/${(q.seq ?? q.set)!.length}` : "")
     : a.right ? t("Correcto", "Correct") + (q.staff && q.key !== undefined ? `: ${nm(q.key)}` : "") + "." : q.rhythm ? t("Alguna nota llegó fuera de tiempo o faltó.", "A note was off the beat or missing.") : good ? `${t("Era", "It was")}: ${label(good)}.` : q.key !== undefined || q.pc !== undefined ? `${t("Era", "It was")} ${nm(q.note!)}${a.bad !== null ? `, ${t("y tocaste", "and you played")} ${nm(a.bad)}` : ""}.` : t("Completado, con algún tropiezo.", "Done, with a slip on the way.");

@@ -13,8 +13,8 @@ export type Language = "es" | "en" | "fr" | "pt";
 export type SoundOutput = "computer" | "piano" | "both";
 export interface Settings {
   language: Language; theme: "system" | "light" | "dark";
-  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
-  notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit";
+  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; /** How the theory is studied: next to the piano course, on its own, or before touching the piano. */ theory: "with" | "apart" | "only"; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
+  notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit"; /** Keys on the player's own piano; 0 until they say. */ piano: 0 | 49 | 61 | 73 | 76 | 88; /** Scores they want as they were written, even if some keys are missing. */ asWritten: string[];
   output: SoundOutput; echoKeys: boolean;
   volumes: { performance: number; accompaniment: number; metronome: number };
   countIn: boolean; latencyMs: number;
@@ -24,8 +24,8 @@ export interface Settings {
   ai: AiSettings;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  language: "es", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
-  notes: "names", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full",
+  language: "en", theme: "system", goalMinutes: 15, weekDays: 5, theory: "with", onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
+  notes: "letters", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full", piano: 0, asWritten: [],
   output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
   countIn: true, latencyMs: 0,
   mic: { on: false, device: "", sensitivity: 0.5, headphones: false },
@@ -42,6 +42,7 @@ export interface LevelDay { day: string; levels: Record<string, number> }
 /** A whole pass as it was played; `notes` goes start, key, force, length, one after another. */
 export interface Take { at: number; accuracy: number; speed: number; mode: "wait" | "tempo"; hands: ("R" | "L")[]; stars: number; notes: number[] }
 export interface Takes { first: Take | null; last: Take | null }
+/** `stars` is 0, and `at` too, when it was known from before. */
 export interface LessonState { id: string; at: number; stars: number }
 export interface ExerciseStat { type: string; level: number; right: number; total: number; best: number; rounds: number; last: number }
 export interface ImportedPiece { id: string; title: string; composer: string; added: number; analysis: Analysis; license: string; source: string; pack: string; format: "mxl" | "musicxml"; ai?: Generated }
@@ -53,7 +54,7 @@ export interface TutorSession { id: number; at: number; model: string; goal: str
 /** Collections the app fills by itself; they exist from the first piece on. */
 export const AI_COLLECTION = "ai", STUDY_COLLECTION = "studies";
 export interface Progress {
-  pieces: PieceState[]; lessons: LessonState[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
+  pieces: PieceState[]; lessons: LessonState[]; /** Topics of the theory already read. */ theory: { id: string; at: number }[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
   days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
 }
 export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }
@@ -74,6 +75,9 @@ export interface Commands {
   sessionsOf: { in: { piece: string }; out: Session[] };
   pieceSet: { in: { piece: string; favourite?: boolean; speed?: number; bar?: number }; out: Progress };
   lessonDone: { in: { id: string; stars: number }; out: Progress };
+  /** The lessons one knew already: those of the list and no others. The ones done in the app are left alone. */
+  theoryRead: { in: { id: string; done: boolean }; out: Progress };
+  lessonsKnown: { in: { ids: string[] }; out: Progress };
   exerciseDone: { in: { type: string; level: number; right: number; total: number }; out: Progress };
   activityAdd: { in: { seconds: number }; out: { day: string; seconds: number } };
   importAdd: { in: ImportInput; out: { id: string; duplicate: boolean; progress: Progress } };

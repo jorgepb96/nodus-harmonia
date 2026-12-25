@@ -51,7 +51,7 @@ const vol = z.number().min(0).max(1);
 /* AI: keys stay here, encrypted; the window only ever learns whether there is one. */
 const provider = z.enum(Object.keys(PROVIDERS) as [ApiProvider, ...ApiProvider[]]), modelId = z.string().min(1).max(200);
 const choice = z.object({ provider, model: modelId, reasoning: z.string().regex(/^[\w-]{1,24}$/).optional() });
-const aiSettings = z.object({ remoteEnabled: z.boolean(), profiles: z.partialRecord(provider, z.object({ baseUrl: z.string().max(400), models: z.array(modelId).max(200) })), composer: choice.nullable(), tutor: choice.nullable() });
+const aiSettings = z.object({ wanted: z.boolean().default(true), remoteEnabled: z.boolean(), profiles: z.partialRecord(provider, z.object({ baseUrl: z.string().max(400), models: z.array(modelId).max(200) })), composer: choice.nullable(), tutor: choice.nullable() });
 const compose = z.object({
   language: z.enum(LANGUAGE_CODES), kind: z.enum(["piece", "study"]), idea: z.string().max(2000), level: z.number().int().min(1).max(IMPOSSIBLE), hands: z.enum(["both", "R", "L"]), seconds: z.number().min(10).max(360),
   tempo: z.enum(SPEEDS), meter: z.enum(METERS), tonic: z.enum(["auto", ...TONICS]), mode: z.enum(["auto", "major", "minor"]), styles: z.array(z.enum(STYLES)).max(STYLES.length), mood: z.enum(MOODS), focus: z.enum(FOCUS),
@@ -72,8 +72,8 @@ async function askAi(id: string, model: z.infer<typeof choice>, text: { system: 
   try { return await ai.complete({ choice: model, profiles: s.profiles, remoteEnabled: s.remoteEnabled, ...text, schema }, stop.signal); } finally { if (asking.get(id) === stop) asking.delete(id); }
 }
 const settings = z.object({
-  language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
-  notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scroll: z.enum(["vertical", "horizontal"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]),
+  language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), theory: z.enum(["with", "apart", "only"]), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
+  notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scroll: z.enum(["vertical", "horizontal"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]), piano: z.union([z.literal(0), z.literal(49), z.literal(61), z.literal(73), z.literal(76), z.literal(88)]), asWritten: z.array(z.string().max(80)).max(5000),
   output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol }),
   countIn: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
@@ -96,6 +96,8 @@ const handlers: { [K in Command]: Handler<K> } = {
   sessionsOf: { schema: z.object({ piece: id }), run: (x) => store.sessionsOf(x.piece) },
   pieceSet: { schema: z.object({ piece: id, favourite: z.boolean().optional(), speed: z.number().min(0.1).max(3).optional(), bar: count.optional() }), run: (x) => store.setPiece(x) },
   lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(3) }), run: (x) => store.lessonDone(x.id, x.stars) },
+  theoryRead: { schema: z.object({ id, done: z.boolean() }), run: (x) => store.theoryRead(x.id, x.done) },
+  lessonsKnown: { schema: z.object({ ids: z.array(id).max(1000) }), run: (x) => store.lessonsKnown(x.ids) },
   exerciseDone: { schema: z.object({ type: id, level: z.number().int().min(1).max(3), right: count, total: count }).refine((x) => x.right <= x.total), run: (x) => store.exerciseDone(x.type, x.level, x.right, x.total) },
   activityAdd: { schema: z.object({ seconds: z.number().min(0).max(600) }), run: (x) => store.addActivity(x.seconds) },
   importAdd: {
@@ -224,7 +226,6 @@ else {
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (["midi", "clipboard-sanitized-write"].includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
     try { store = new Store(path.join(userData, "harmonia.db")); }
     catch (e) { dialog.showErrorBox("Nodus Harmonia", translate(firstLanguage(app.getLocale()), e instanceof Error ? e.message : String(e))); app.quit(); return; }
-    const own = firstLanguage(app.getLocale()); if (!store.settings().onboarded && own !== "es" && !TESTS) store.setSettings({ language: own, notes: own === "en" ? "letters" : "names" });
     nativeTheme.themeSource = store.settings().theme;
     const mod = await import("electron-updater"), autoUpdater = mod.default?.autoUpdater ?? mod.autoUpdater;
     updates = new Updates(autoUpdater as unknown as NativeUpdater, {

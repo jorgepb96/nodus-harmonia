@@ -2,7 +2,7 @@
 
 ## 0.1
 
-Curso en cinco etapas, prueba de nivel, ejercicios, biblioteca, práctica guiada y a tempo, recomendaciones, MIDI en los dos sentidos, importación, copias, micrófono, digitación, técnica y lectura, versiones fáciles, partituras en PDF y foto, compositor y tutor con IA, edición para navegador; español, inglés, francés y portugués.
+Curso en cinco etapas, prueba de nivel, teoría musical y del piano en 107 temas, ejercicios, biblioteca, práctica guiada y a tempo, recomendaciones, MIDI en los dos sentidos, importación, copias, micrófono, digitación, técnica y lectura, versiones fáciles, partituras adaptadas a teclados de 49 a 76 teclas, partituras en PDF y foto, compositor y tutor con IA, edición para navegador; español, inglés, francés y portugués.
 
 ### Probado
 
@@ -17,6 +17,7 @@ Curso en cinco etapas, prueba de nivel, ejercicios, biblioteca, práctica guiada
 | Repasos, rachas y resúmenes a lo largo de semanas | Sí, con seis semanas inventadas | Pendiente |
 | IA | Sí, con un proveedor simulado | Sí, con dos modelos a través de OpenRouter |
 | Etapas 4 y 5 del curso | Todas las lecciones, con un alumno simulado | Pendiente la revisión de un profesor de piano |
+| Teoría | Los 107 temas en los cuatro idiomas: misma estructura y ejemplos comprobados | Pendiente la revisión de un profesor |
 | Edición para navegador | Chrome en macOS | Pendiente en Safari, Firefox, iPad y Android |
 | Francés y portugués | Textos completos | Pendiente la revisión por hablantes nativos |
 | Windows y Linux | En CI, al publicarse | Pendiente |
@@ -32,6 +33,7 @@ Curso en cinco etapas, prueba de nivel, ejercicios, biblioteca, práctica guiada
 
 ## Después
 
+- Más idiomas: portugués de Portugal, alemán, chino tradicional y simplificado, japonés y coreano.
 - Paquetes de repertorio por tema.
 - Lectura más fiable de fotos y de partituras densas.
 - Publicar la edición para navegador.

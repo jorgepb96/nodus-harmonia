@@ -46,7 +46,7 @@ export const keysOf = (symbol: string, low = 58, turn = 0) => { const d = CHORD_
 /** The symbol with real accidentals, as it is printed. */
 export const symbolText = (s: string) => s.replace(/^([A-G])([b#]*)/, (_, l: string, a: string) => l + a.replace(/b/g, "♭").replace(/#/g, "♯")).replace(/b(?=\d)/g, "♭").replace(/#(?=\d)/g, "♯").replace(/\/([A-G])b/, "/$1♭").replace(/\/([A-G])#/, "/$1♯").replace("69", "6/9");
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1), pick = <T,>(a: readonly T[], dice: () => number) => a[Math.floor(dice() * a.length)];
+const pick = <T,>(a: readonly T[], dice: () => number) => a[Math.floor(dice() * a.length)];
 /**
  * A question on some kinds of chord, in any key.
  *   chord    build it: 1 from its name and distances, 2 from its symbol, 3 from its symbol and in any position
@@ -62,7 +62,7 @@ export function chordQuestion(type: "chord" | "quality" | "symbol", level: Level
   }
   if (type === "quality") {
     const n = CHORD_BANK[kind].degrees.split(" ").length, notes = level === 3 && !wide ? keysOf(sym, 54, Math.floor(dice() * n)) : set, row = level === 1 ? [...notes.map((m, i) => ({ midi: [m], at: i * 0.8, len: 0.8 })), { midi: notes, at: n * 0.8, len: 2.6 }] : [{ midi: notes, at: 0, len: 3 }];
-    return { ...base, sound: row, title: ["¿Qué clase de acorde es?", "What kind of chord is it?"], choices: kinds.slice(0, 8).map((x) => ({ ok: x === kind, text: CHORD_BANK[x].name.map(cap) as Pair })) };
+    return { ...base, sound: row, title: ["¿Qué clase de acorde es?", "What kind of chord is it?"], choices: kinds.slice(0, 8).map((x) => ({ ok: x === kind, text: [...CHORD_BANK[x].name] as Pair })) };
   }
   const others = shuffle([...kinds.filter((x) => x !== kind).map((x) => root + x), ...ROOTS.filter((r) => r !== root).map((r) => r + kind)], dice).slice(0, 3), all = shuffle([sym, ...others], dice);
   return { ...base, staff: { r: ch(sym, 4, wide ? 58 : 60, 0, false) }, title: ["¿Qué acorde está escrito?", "Which chord is written?"], choices: all.map((x) => ({ ok: x === sym, text: [symbolText(x), symbolText(x)] })) };

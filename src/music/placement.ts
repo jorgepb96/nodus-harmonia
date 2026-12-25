@@ -20,9 +20,9 @@ export const STARTS: { lesson: string; level: number }[] = [{ lesson: "first-son
 export const PASS = 75;
 export const firstRung = (experience: "none" | "some" | "good") => ({ none: 0, some: 1, good: 3 })[experience];
 /** What is known so far: whether each rung was passed. The next one to try, or null when the answer is there. */
-export function nextRung(log: Record<number, boolean>, first: number): number | null {
+export function nextRung(log: Record<number, boolean>, first: number, count = RUNGS.length): number | null {
   if (!(first in log)) return first; let i = first;
-  if (log[first]) { while (log[i]) i++; return i < RUNGS.length && !(i in log) ? i : null; }
+  if (log[first]) { while (log[i]) i++; return i < count && !(i in log) ? i : null; }
   while (log[i] === false) i--; return i >= 0 && !(i in log) ? i : null;
 }
 /** How many rungs in a row were cleared; the easier ones are taken for granted. */

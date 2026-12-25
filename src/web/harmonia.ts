@@ -1,5 +1,4 @@
 /** The browser edition: what Electron's main process does on the desktop, for a tablet or any computer with a browser. Everything stays in this browser. */
-import { firstLanguage } from "../../shared/i18n";
 import { Store } from "../../electron/store";
 import { dayOf } from "../../shared/streak";
 import type { Command, Commands, HarmoniaApi, ReaderState } from "../../shared/api";
@@ -19,7 +18,6 @@ export async function openInBrowser(): Promise<"ready" | "busy"> {
   if (!(await alone())) return "busy";
   await loadSqlite(); const db = await base(), before = await kept(db); if (before) disk.set(FILE, before);
   const store = new Store(FILE); let listeners: ((s: "updates" | "announcements" | "data" | "reader") => void)[] = [], timer: ReturnType<typeof setTimeout> | undefined, writing = Promise.resolve(), dirty = false;
-  const language = firstLanguage(navigator.language); if (!before && language !== "es") store.setSettings({ language, notes: language === "en" ? "letters" : "names" });
   void navigator.storage?.persist?.();
   const save = () => { clearTimeout(timer); timer = undefined; if (!dirty) return writing; dirty = false; store.backup("/copy"); const data = disk.get("/copy")!; writing = writing.then(() => keep(db, data)).catch((e) => { dirty = true; console.error("Harmonia could not save", e); }); return writing; };
   const changed = () => { dirty = true; timer ??= setTimeout(() => void save(), 400); };
@@ -27,7 +25,7 @@ export async function openInBrowser(): Promise<"ready" | "busy"> {
   const off = (): never => { throw new Error("Esta función solo está en la aplicación de ordenador."); }, reader = (): ReaderState => ({ ready: false, busy: false, done: 0, total: 0, error: "" }), notices = () => ({ enabled: false, announcements: [] }), updates = () => ({ preferences: { automaticChecks: false, beta: false, autoDownload: false }, status: "disabled" as const, currentVersion: version, version: null, progress: null, message: "", checkedAt: null });
   const run: { [K in Command]: (x: Commands[K]["in"]) => Commands[K]["out"] | Promise<Commands[K]["out"]> } = {
     appInfo: () => ({ version, platform: "web", arch: "", electron: "", chrome: "", userData: "", tests: false }), settingsGet: () => store.settings(), settingsSet: (s) => store.setSettings(s), progress: () => store.progress(),
-    sessionAdd: (x) => store.addSession(x.piece, x.result, x.notes), takesOf: (x) => store.takesOf(x.piece), levelsSet: (x) => store.levelsSet(x.levels), sessionsOf: (x) => store.sessionsOf(x.piece), pieceSet: (x) => store.setPiece(x), lessonDone: (x) => store.lessonDone(x.id, x.stars), exerciseDone: (x) => store.exerciseDone(x.type, x.level, x.right, x.total), activityAdd: (x) => store.addActivity(x.seconds),
+    sessionAdd: (x) => store.addSession(x.piece, x.result, x.notes), takesOf: (x) => store.takesOf(x.piece), levelsSet: (x) => store.levelsSet(x.levels), sessionsOf: (x) => store.sessionsOf(x.piece), pieceSet: (x) => store.setPiece(x), lessonDone: (x) => store.lessonDone(x.id, x.stars), theoryRead: (x) => store.theoryRead(x.id, x.done), lessonsKnown: (x) => store.lessonsKnown(x.ids), exerciseDone: (x) => store.exerciseDone(x.type, x.level, x.right, x.total), activityAdd: (x) => store.addActivity(x.seconds),
     importAdd: (x) => store.importAdd(x), importRead: (x) => store.importRead(x.id), importRemove: (x) => store.importRemove(x.id), collectionSave: (x) => store.collectionSave(x.name, x.id), collectionRemove: (x) => store.collectionRemove(x.id), collectionPut: (x) => store.collectionPut(x.id, x.piece, x.on),
     tutorAdd: (x) => store.tutorAdd(x), tutorSet: (x) => store.tutorSet(x), tutorRemove: (x) => store.tutorRemove(x.id), micAccess: () => true,
     aiStatus: () => ({ encryptionAvailable: false, providers: {} }), aiKey: off, aiKeyWorks: off, aiModels: off, aiModelInfo: off, aiCompose: off, aiTutor: off, aiCancel: () => {}, readerStatus: reader, readerGet: off, readerCancel: reader, readerRemove: reader, photoDecode: off,

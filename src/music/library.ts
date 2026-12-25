@@ -1,5 +1,6 @@
 /** The catalogue that ships with the app, plus the player's own scores. */
 import type { ImportedPiece, Language } from "../../shared/api";
+import { fitsIn, type PianoKeys } from "../engine/fit.ts";
 import type { PieceFacts } from "../engine/coach";
 import type { Technique } from "../engine/difficulty";
 
@@ -44,8 +45,8 @@ export function shelve(works: Work[], imports: ImportedPiece[]): Work[] {
 }
 export interface Found { work: Work; version: Version }
 export type Sort = "level" | "title" | "composer" | "popular" | "short" | "recent";
-export interface Query { text: string; genres: Genre[]; levels: [number, number]; hands: 0 | 1 | 2; technique: Technique | ""; length: "" | "short" | "medium" | "long"; only: "" | "favourites" | "started" | "mastered" | "new" | "mine"; composer: string; sort: Sort; /** One of the player's own collections. */ collection: string }
-export const ANY: Query = { text: "", genres: [], levels: [1, 10], hands: 0, technique: "", length: "", only: "", composer: "", sort: "popular", collection: "" };
+export interface Query { text: string; genres: Genre[]; levels: [number, number]; hands: 0 | 1 | 2; technique: Technique | ""; length: "" | "short" | "medium" | "long"; only: "" | "favourites" | "started" | "mastered" | "new" | "mine"; composer: string; sort: Sort; /** One of the player's own collections. */ collection: string; /** Only what fits, as it is, on a piano with these keys. */ keys: PianoKeys | 0 }
+export const ANY: Query = { text: "", genres: [], levels: [1, 10], hands: 0, technique: "", length: "", only: "", composer: "", sort: "popular", collection: "", keys: 0 };
 export interface Marks { favourite: Set<string>; stars: Map<string, number>; last: Map<string, number>; collections?: Map<string, Set<string>> }
 
 class Backed<V> extends Map<string, V> { constructor(private more: (id: string) => V | undefined) { super(); } override get(id: string) { return super.get(id) ?? this.more(id); } }
@@ -72,6 +73,7 @@ export class Shelf {
   /** The version of a work that answers to the filters, the easiest first when one is asked for. */
   private fits(v: Version, q: Query) {
     if (v.level < q.levels[0] || (v.level > q.levels[1] && q.levels[1] < 10)) return false;
+    if (q.keys && !fitsIn(v, q.keys)) return false;
     if (q.hands && v.hands !== q.hands) return false;
     if (q.technique && !v.techniques.includes(q.technique)) return false;
     if (q.length === "short" && v.seconds >= 90) return false;

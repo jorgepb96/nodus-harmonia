@@ -7,7 +7,7 @@ const ROOT = path.resolve(import.meta.dirname, ".."), walk = (d) => fs.readdirSy
 const text = (x) => { if (ts.isParenthesizedExpression(x)) return text(x.expression); if (ts.isStringLiteralLike(x)) return [x.text]; if (ts.isTemplateExpression(x)) return [x.head.text + x.templateSpans.map((s, i) => `{${i}}${s.literal.text}`).join(""), ...x.templateSpans.flatMap((s) => (ts.isConditionalExpression(s.expression) ? text(s.expression) : []))]; if (ts.isConditionalExpression(x)) return [...text(x.whenTrue), ...text(x.whenFalse)]; return []; };
 export function texts() {
   const out = new Set(), add = (l) => { for (const s of l) if (/\p{L}{2}/u.test(s.replace(/\{\d\}/g, "")) && !/^(#|rgb|var\()/.test(s) && !NOT.has(s)) out.add(s); };
-  const NOT = new Set(["NotFoundError", "broken", "weave", "slurStop", "beamStop", "fix"]);
+  const NOT = new Set(["richer-harmony", "stage3-pieces", "accompany-style", "big-works", "pentaMinor", "polyrhythm", "modes", "2m7 57 1maj7", "1 4 7dim 3m 6m 2m 5 1", "NotFoundError", "broken", "weave", "slurStop", "beamStop", "fix"]);
   for (const f of [...walk("src"), "electron/main.ts", ...walk("electron/ai"), "shared/releaseNotes.ts", "shared/releaseNotesPresentation.ts", "shared/ai/reasoning.ts"]) {
     if (/web\/main/.test(f)) continue; const s = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, f), "utf8"), 99, true, f.endsWith("x") ? 4 : 3), course = /music\/course\d/.test(f);
     const main = f.startsWith("electron"), visit = (x) => {
@@ -15,6 +15,7 @@ export function texts() {
         const n = x.expression.getText(s), a = x.arguments;
         if (n === "t" && a.length === 2) add(text(a[1])); if ((n === "translate" || n === "say") && a.length === 3) add(text(a[2])); if ((n === "speak" || n === "this.say") && a.length === 2) add(text(a[1])); if (n === "translate" && a.length === 3) add(text(a[2]));
         if (course && ["read", "press", "play", "ask", "drill", "free", "piece"].includes(n)) { for (const e of a[1].elements) add(text(e)); if (n === "ask") for (const o of a[2].elements) add(text(o.elements[1])); }
+        if (/music\/chords/.test(f) && n === "k" && a.length === 4) add(text(a[2]));
         if (course && n === "lesson") add(text(a[3]));
       }
       if (main && ts.isAsExpression(x) && ts.isArrayLiteralExpression(x.expression) && x.expression.elements.length === 2 && x.expression.elements.every(ts.isStringLiteralLike)) add(text(x.expression.elements[1]));
@@ -26,6 +27,8 @@ export function texts() {
       if (!course && ts.isArrayLiteralExpression(x) && x.elements.length === 4 && x.elements.every((e) => ts.isStringLiteralLike(e)) && /^https:/.test(x.elements[1].text)) add(text(x.elements[3]));
       // [value, Spanish, English]
       if (!course && ts.isArrayLiteralExpression(x) && x.elements.length === 3 && x.elements.every((e) => ts.isStringLiteralLike(e))) add(text(x.elements[2]));
+      // [Spanish, English, degrees or ratio…] in the figures of the theory
+      if (/TheoryFigure/.test(f) && ts.isArrayLiteralExpression(x) && x.elements.length >= 3 && x.elements.slice(0, 3).every((e) => ts.isStringLiteralLike(e)) && /^[\d#b:. ]+$/.test(x.elements[2].text)) add(text(x.elements[1]));
       ts.forEachChild(x, visit);
     };
     if (!/i18nPorted/.test(f)) visit(s); else ts.forEachChild(s, function v(x) { if (ts.isPropertyAssignment(x)) add(text(x.initializer)); ts.forEachChild(x, v); });

@@ -4,8 +4,9 @@ import { VerovioToolkit } from "verovio/esm";
 import { buildModel, type ScoreModel } from "./model.ts";
 import { fingerings, printedFingers } from "./fingering.ts";
 import { analyse } from "./difficulty.ts";
+import { fitScore } from "./fit.ts";
 
-type Req = { id: number; op: "load"; data: Uint8Array; options: Record<string, unknown>; fingers?: boolean } | { id: number; op: "fingers"; on: boolean } | { id: number; op: "layout"; options: Record<string, unknown> } | { id: number; op: "page"; page: number } | { id: number; op: "analyse" | "read"; data: Uint8Array };
+type Req = { id: number; op: "load"; data: Uint8Array; options: Record<string, unknown>; fingers?: boolean; range?: readonly [number, number] | null } | { id: number; op: "fingers"; on: boolean } | { id: number; op: "layout"; options: Record<string, unknown> } | { id: number; op: "page"; page: number } | { id: number; op: "analyse" | "read"; data: Uint8Array };
 const FIXED = { breaks: "auto", adjustPageHeight: true, header: "none", footer: "none", svgViewBox: true, svgRemoveXlink: true, xmlIdSeed: 1, pageMarginLeft: 40, pageMarginRight: 40, pageMarginTop: 30, pageMarginBottom: 60, spacingSystem: 14, mnumInterval: 1, font: "Leipzig" };
 let ready: Promise<VerovioToolkit> | null = null;
 const toolkit = () => (ready ??= createVerovioModule({ print() {}, printErr() {} } as never).then((m: unknown) => new VerovioToolkit(m as never)));
@@ -44,7 +45,7 @@ self.onmessage = (e: MessageEvent<Req>) => {
     try {
       const tk = await toolkit();
       let result: unknown;
-      if (r.op === "load") { tk.setOptions({ ...FIXED, ...r.options } as never); open(tk, r.data); const mei = tk.getMEI({}); current = modelOf(tk); finger(current, mei); draw(tk, Boolean(r.fingers)); result = { model: current, pages: pagesOf(tk) }; }
+      if (r.op === "load") { tk.setOptions({ ...FIXED, ...r.options } as never); open(tk, r.data); let mei = tk.getMEI({}); current = modelOf(tk); const fitted = r.range ? fitScore(mei, current, r.range) : null; if (fitted) { if (!tk.loadData(fitted)) throw new Error("unreadable"); mei = tk.getMEI({}); current = modelOf(tk); } finger(current, mei); draw(tk, Boolean(r.fingers)); result = { model: current, pages: pagesOf(tk) }; }
       else if (r.op === "layout") { tk.setOptions({ ...FIXED, ...r.options } as never); tk.redoLayout({}); result = { pages: pagesOf(tk) }; }
       else if (r.op === "fingers") { draw(tk, r.on); result = { pages: pagesOf(tk) }; }
       else if (r.op === "page") result = tk.renderToSVG(r.page);
