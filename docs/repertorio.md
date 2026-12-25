@@ -26,6 +26,10 @@ Del 1 al 10, calculados con notas por segundo, extensión, acordes, saltos, inde
 
 No forman parte de esta biblioteca. Las versiones fáciles las saca la app de una partitura que el usuario elige (`src/music/simplify.ts`), con su melodía y su bajo, y se indican como simplificación automática. Los estudios de Técnica los escribe la app (`src/music/studies.ts`).
 
+## Ejemplos del compositor
+
+`public/library/ai/` guarda piezas que escribieron modelos reales durante las pruebas de la app, con el encargo, el modelo y los ajustes de cada una. No se corrigen a mano y no cuentan en el catálogo: solo aparecen en el compositor, presentadas como hechas con IA. Se exportan con `node scripts/examples.mjs <base de datos>`.
+
 ## Rehacerlo
 
 ```bash
