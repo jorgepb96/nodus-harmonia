@@ -14,7 +14,7 @@
 
 Nodus Harmonia is a free, open-source desktop application developed by Jorge Pérez Burgueño for learning the piano. It takes you from your first note to whole pieces: you play, the app listens, marks what you got right on the score and tells you what to work on next.
 
-Everything is included: a course of 251 lessons, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
+Everything is included: a course of 251 lessons, a complete section on music theory, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
 
 The interface is available in Spanish, English, French and Portuguese. You choose it on the first screen and can change it in Settings.
 
@@ -81,7 +81,17 @@ The app hears which keys you play, but it cannot see your posture or your finger
 
 ![The piano course: five stages, with modules, lessons, stars and pieces to play afterwards](docs/screenshots/readme-course.png)
 
-### 2. Play, and see how you are doing
+### 2. Understand the music you play
+
+The **theory section** explains music and the piano in 107 topics, in thirteen parts: sound, notation, rhythm, scales, intervals, chords, harmony, melody and counterpoint, form, expression, piano technique, ear and creation, and styles and history.
+
+Every topic has examples you can listen to, see on the keyboard and play yourself, and a question to check what you have read. Playing is always optional: you can simply read, in order or by searching for a concept.
+
+At the start you choose how to study it: **together with the piano**, with links between each part of the course and its theory; **separately**; or **theory first**. You can change this in Settings.
+
+![A theory topic about the inversions of a chord, with an example on the staff and on the keyboard](docs/screenshots/readme-theory.png)
+
+### 3. Play, and see how you are doing
 
 Choose how you want to practise:
 
@@ -93,7 +103,7 @@ Follow the traditional score, falling notes or both. Notes turn green when you g
 
 ![Practising Für Elise: right notes in green, missed ones in red, falling notes and the 88 keys](docs/screenshots/readme-practice.png)
 
-### 3. Find something you like to play
+### 4. Find something you like to play
 
 The library brings 1,154 works in 1,679 versions, from nursery rhymes and Christmas carols to Bach, Chopin and Joplin. They are all inside the app, ready to play. Listen to a preview, filter by level, length, technique or hands, and keep your favourites in collections.
 
@@ -101,7 +111,7 @@ Many works come in several versions, so you can start with an easy one and move 
 
 ![The library, with a cover, a level and a length for every work](docs/screenshots/readme-library.png)
 
-### 4. Improve without losing what you learned
+### 5. Improve without losing what you learned
 
 After each attempt you see how every bar went and what will help you most now. Harmonia uses that to build each day's session and to adjust the tempo.
 
@@ -112,7 +122,7 @@ After each attempt you see how every bar went and what will help you most now. H
 
 ![Progress: this week, the next goal, the streak and the last four weeks](docs/screenshots/readme-progress.png)
 
-### 5. Train your fingers, your eyes and your ears
+### 6. Train your fingers, your eyes and your ears
 
 **Technique** offers scales, arpeggios, chords, five-finger patterns, accompaniments, coordination, rhythm and sight-reading, in all twelve keys and with fingering. There are 164 studies in order, and new music to read whenever you want.
 
@@ -120,7 +130,7 @@ After each attempt you see how every bar went and what will help you most now. H
 
 ![Technique: five-finger patterns in every key, with the score and its fingering](docs/screenshots/readme-technique.png)
 
-### 6. Use the piano you have
+### 7. Use the piano you have
 
 | Your piano | How it connects |
 | --- | --- |
@@ -130,13 +140,13 @@ After each attempt you see how every bar went and what will help you most now. H
 
 The sound can come from the computer, from your piano or from both.
 
-### 7. Bring your own scores
+### 8. Bring your own scores
 
 Import MusicXML, MXL and MIDI files and practise them like any other piece. Harmonia can also read **PDFs and photos of printed scores** on your computer, after a one-time download of 87 MB. Check the result before you play, above all with dense music or a crooked photo.
 
 The library contains only music in the public domain or released as CC0, so modern songs and film music are not included. If you have your own file, import it and everything works the same.
 
-### 8. Add AI, if you want it
+### 9. Add AI, if you want it
 
 Everything above works without AI. If you want more, a **composer** can write pieces and studies for your level, and a **tutor** can prepare extra exercises on what you find hardest. The composer takes your idea, one or several styles, a length of up to six minutes and a level from 1 to 10. There is also an **impossible** level, with thousands of notes that no pianist could play: it is for listening and laughing. Pieces written by real models come as examples, with the model and settings of each one.
 

@@ -13,7 +13,7 @@ export type Language = "es" | "en" | "fr" | "pt";
 export type SoundOutput = "computer" | "piano" | "both";
 export interface Settings {
   language: Language; theme: "system" | "light" | "dark";
-  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
+  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; /** How the theory is studied: next to the piano course, on its own, or before touching the piano. */ theory: "with" | "apart" | "only"; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
   notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit";
   output: SoundOutput; echoKeys: boolean;
   volumes: { performance: number; accompaniment: number; metronome: number };
@@ -24,7 +24,7 @@ export interface Settings {
   ai: AiSettings;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  language: "en", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
+  language: "en", theme: "system", goalMinutes: 15, weekDays: 5, theory: "with", onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
   notes: "letters", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full",
   output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
   countIn: true, latencyMs: 0,
@@ -54,7 +54,7 @@ export interface TutorSession { id: number; at: number; model: string; goal: str
 /** Collections the app fills by itself; they exist from the first piece on. */
 export const AI_COLLECTION = "ai", STUDY_COLLECTION = "studies";
 export interface Progress {
-  pieces: PieceState[]; lessons: LessonState[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
+  pieces: PieceState[]; lessons: LessonState[]; /** Topics of the theory already read. */ theory: { id: string; at: number }[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
   days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
 }
 export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }
@@ -76,6 +76,7 @@ export interface Commands {
   pieceSet: { in: { piece: string; favourite?: boolean; speed?: number; bar?: number }; out: Progress };
   lessonDone: { in: { id: string; stars: number }; out: Progress };
   /** The lessons one knew already: those of the list and no others. The ones done in the app are left alone. */
+  theoryRead: { in: { id: string; done: boolean }; out: Progress };
   lessonsKnown: { in: { ids: string[] }; out: Progress };
   exerciseDone: { in: { type: string; level: number; right: number; total: number }; out: Progress };
   activityAdd: { in: { seconds: number }; out: { day: string; seconds: number } };

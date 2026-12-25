@@ -13,7 +13,7 @@ import type { Stage } from "./music/lesson";
 import { LESSON_COUNT, lessonOf } from "./music/course";
 
 export type Route =
-  | { at: "home" } | { at: "course"; stage?: Stage } | { at: "lesson"; id: string; /** Where one was, on coming back from a piece. */ step?: number; done?: Record<number, boolean> } | { at: "placement" } | { at: "exercises"; type?: string; level?: 1 | 2 | 3 } | { at: "technique"; family?: Family } | { at: "progress" }
+  | { at: "home" } | { at: "course"; stage?: Stage; module?: string } | { at: "theory"; topic?: string } | { at: "lesson"; id: string; /** Where one was, on coming back from a piece. */ step?: number; done?: Record<number, boolean> } | { at: "placement" } | { at: "exercises"; type?: string; level?: 1 | 2 | 3 } | { at: "technique"; family?: Family } | { at: "progress" }
   | { at: "library"; genre?: string; text?: string; only?: string; collection?: string } | { at: "piece"; work: string; version?: string }
   | { at: "practice"; version: string; from?: number; to?: number; hands?: ("R" | "L")[]; mode?: "listen" | "wait" | "tempo"; speed?: number; loop?: boolean }
   | { at: "settings"; tab?: string } | { at: "composer"; preset?: Partial<ComposeRequest>; collection?: string } | { at: "tutor"; session?: number };
@@ -28,7 +28,7 @@ export interface AppState {
 }
 const Ctx = createContext<AppState | null>(null);
 export const useApp = () => useContext(Ctx)!;
-export const EMPTY: Progress = { pieces: [], lessons: [], exercises: [], days: [], imports: [], achievements: [], recent: [], collections: [], tutor: [], reviews: [], log: [], levels: [] };
+export const EMPTY: Progress = { pieces: [], lessons: [], theory: [], exercises: [], days: [], imports: [], achievements: [], recent: [], collections: [], tutor: [], reviews: [], log: [], levels: [] };
 
 export function AppProvider({ children, loading }: { children: ReactNode; loading: ReactNode }) {
   const [base, setBase] = useState<{ info: AppInfo; works: Work[]; art: Map<string, Art> } | null>(null);

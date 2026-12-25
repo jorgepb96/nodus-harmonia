@@ -72,7 +72,7 @@ async function askAi(id: string, model: z.infer<typeof choice>, text: { system: 
   try { return await ai.complete({ choice: model, profiles: s.profiles, remoteEnabled: s.remoteEnabled, ...text, schema }, stop.signal); } finally { if (asking.get(id) === stop) asking.delete(id); }
 }
 const settings = z.object({
-  language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
+  language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), theory: z.enum(["with", "apart", "only"]), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
   notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scroll: z.enum(["vertical", "horizontal"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]),
   output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol }),
   countIn: z.boolean(), latencyMs: z.number().min(-200).max(400),
@@ -96,6 +96,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   sessionsOf: { schema: z.object({ piece: id }), run: (x) => store.sessionsOf(x.piece) },
   pieceSet: { schema: z.object({ piece: id, favourite: z.boolean().optional(), speed: z.number().min(0.1).max(3).optional(), bar: count.optional() }), run: (x) => store.setPiece(x) },
   lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(3) }), run: (x) => store.lessonDone(x.id, x.stars) },
+  theoryRead: { schema: z.object({ id, done: z.boolean() }), run: (x) => store.theoryRead(x.id, x.done) },
   lessonsKnown: { schema: z.object({ ids: z.array(id).max(1000) }), run: (x) => store.lessonsKnown(x.ids) },
   exerciseDone: { schema: z.object({ type: id, level: z.number().int().min(1).max(3), right: count, total: count }).refine((x) => x.right <= x.total), run: (x) => store.exerciseDone(x.type, x.level, x.right, x.total) },
   activityAdd: { schema: z.object({ seconds: z.number().min(0).max(600) }), run: (x) => store.addActivity(x.seconds) },

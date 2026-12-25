@@ -6,7 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { AI_COLLECTION, DEFAULT_SETTINGS, STUDY_COLLECTION, type Collection, type ExerciseStat, type Generated, type ImportInput, type ImportedPiece, type Progress, type LevelDay, type LogEntry, type Session, type Settings, type Take, type Takes, type TutorSession } from "../shared/api";
 import type { PracticeResult } from "../src/engine/practice";
 
-const SCHEMA = 3;
+const SCHEMA = 4;
 /** Every lesson of the course; a test keeps it in step. */
 export const WHOLE_COURSE = 251;
 const DDL = `
@@ -24,6 +24,7 @@ CREATE TABLE imports(id TEXT PRIMARY KEY, title TEXT NOT NULL, composer TEXT NOT
 
 /** What each version of the data adds to the one before. */
 const STEPS: Record<number, string> = {
+  4: `CREATE TABLE theory(id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;`,
   3: `
 CREATE TABLE reviews(piece TEXT PRIMARY KEY, step INTEGER NOT NULL, due INTEGER NOT NULL, seen INTEGER NOT NULL, was INTEGER NOT NULL, since INTEGER NOT NULL) STRICT;
 INSERT INTO reviews SELECT piece, 0, last + 259200000, last, 0, last FROM pieces WHERE stars=3 AND piece NOT LIKE 'st.%';
@@ -76,6 +77,7 @@ export class Store {
     return {
       pieces: (this.q("SELECT * FROM pieces").all() as Record<string, unknown>[]).map((r) => ({ ...r, favourite: Boolean(r.favourite) })) as unknown as Progress["pieces"],
       lessons: this.q("SELECT * FROM lessons").all() as unknown as Progress["lessons"],
+      theory: this.q("SELECT * FROM theory ORDER BY at").all() as unknown as Progress["theory"],
       exercises: this.q("SELECT * FROM exercises").all() as unknown as ExerciseStat[],
       imports: (this.q("SELECT id,title,composer,added,analysis,license,source,pack,format,g.data ai FROM imports LEFT JOIN generated g ON g.piece=id ORDER BY added DESC, imports.rowid DESC").all() as Record<string, string>[]).map((r) => ({ ...r, analysis: JSON.parse(r.analysis), ai: r.ai ? (JSON.parse(r.ai) as Generated) : undefined })) as unknown as ImportedPiece[],
       days: this.q("SELECT * FROM days ORDER BY day").all() as unknown as Progress["days"],
@@ -171,6 +173,10 @@ export class Store {
     });
     return this.progress();
   }
+  theoryRead(id: string, done: boolean) {
+    if (done) this.q("INSERT OR IGNORE INTO theory VALUES(?,?)").run(id, this.now()); else this.q("DELETE FROM theory WHERE id=?").run(id);
+    return this.progress();
+  }
   lessonsKnown(ids: string[]) {
     this.tx(() => { this.q("DELETE FROM lessons WHERE stars=0").run(); for (const id of ids) this.q("INSERT OR IGNORE INTO lessons VALUES(?,0,0)").run(id); });
     return this.progress();
@@ -227,7 +233,7 @@ export class Store {
     return r.data;
   }
   importRemove(id: string) { this.tx(() => { for (const t of ["imports WHERE id", "pieces WHERE piece", "sessions WHERE piece", "reviews WHERE piece", "takes WHERE piece", "generated WHERE piece", "collection_items WHERE piece"]) this.q(`DELETE FROM ${t}=?`).run(id); }); return this.progress(); }
-  reset() { this.tx(() => { for (const t of ["pieces", "sessions", "lessons", "exercises", "days", "achievements", "tutor", "reviews", "takes", "levels"]) this.db.exec(`DELETE FROM ${t}`); }); return this.progress(); }
+  reset() { this.tx(() => { for (const t of ["pieces", "sessions", "lessons", "theory", "exercises", "days", "achievements", "tutor", "reviews", "takes", "levels"]) this.db.exec(`DELETE FROM ${t}`); }); return this.progress(); }
 
   /** A complete copy, checked by reading it back before it counts as one. */
   backup(target: string) {

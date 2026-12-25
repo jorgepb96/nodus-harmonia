@@ -22,7 +22,7 @@ export const pitch = (n: string) => { const m = /^([A-G])(##|#|bb|b|n)?(-?\d)$/.
 /** ".33" is a third of a beat. */
 const snap = (b: number) => (Math.abs(b * 24 - Math.round(b * 24)) < 0.17 ? Math.round(b * 24) / 24 : b);
 export function parse(s: string): Ev[] {
-  const out: Ev[] = []; let dyn: string | undefined, hair: Ev["hair"], pace: Pace | undefined, slur = false, held = false;
+  const out: Ev[] = []; let dyn: string | undefined, hair: Ev["hair"], pace: Pace | undefined, slur = false, held = false, wide = false;
   for (let w of s.split(/\s+/)) {
     if (!w || w === "|") continue;
     if (w === "!cresc" || w === "!dim") { hair = w.slice(1) as Ev["hair"]; continue; }
@@ -38,7 +38,8 @@ export function parse(s: string): Ev[] {
     const before = out[out.length - 1];
     if (held && before && names.join() === before.names!.join()) { before.beats += beats ? snap(Number(beats[1])) : 1; before.slurOff ||= slurOff; held = more; continue; }
     held = more;
-    out.push({ midi: names.map(pitch), names, beats: beats ? snap(Number(beats[1])) : 1, finger: finger ? Number(finger[1]) : undefined, staccato: m[2].includes("'"), accent: m[2].includes(">"), slurOn: slur, slurOff, dyn, ...(harmony ? { harmony } : {}), ...(m[2].includes("^") ? { fermata: true } : {}), ...(orn ? { orn } : {}), ...(grace?.length ? { grace } : {}), ...(hair ? { hair } : {}), ...(pace ? { pace } : {}) });
+    out.push({ midi: names.map(pitch), names, beats: beats ? snap(Number(beats[1])) : 1, finger: finger ? Number(finger[1]) : undefined, staccato: m[2].includes("'"), accent: m[2].includes(">"), slurOn: slur, slurOff, dyn, ...(harmony ? { harmony } : {}), ...(m[2].includes("^") ? { fermata: true } : {}), ...(orn ? { orn } : {}), ...(grace?.length ? { grace } : {}), ...(hair ? { hair } : {}), ...(wide && (dyn || hair) ? { hairEnd: true } : {}), ...(pace ? { pace } : {}) });
+    if (dyn || hair) wide = Boolean(hair);
     dyn = undefined; hair = undefined; pace = undefined; slur = false;
   }
   return out;
@@ -73,6 +74,9 @@ function notesXml(b: Ev[], staff: number, voice: number, unit: number) {
   let at = 0, xml = "";
   // Quavers are beamed inside their beat.
   const beam = b.map((x) => { const n = triplet(x.beats) ? x.beats * 1.5 : x.beats, pos = at; at += x.beats; return { short: n < 1 && x.midi.length > 0, beat: Math.floor((pos + 1e-6) / (unit === 8 ? 1.5 : 1)) }; });
+  // A group of triplets ends on the next beat, whatever the lengths inside it.
+  const groups: { start: boolean; stop: boolean }[] = []; let sum = 0;
+  b.forEach((x, i) => { if (!triplet(x.beats)) { sum = 0; return; } const start = sum === 0; sum += x.beats; const stop = Math.abs(sum - Math.round(sum)) < 0.02 || !b[i + 1] || !triplet(b[i + 1].beats); groups[i] = { start, stop }; if (stop) sum = 0; });
   b.forEach((x, i) => {
     const tr = triplet(x.beats), nominal = tr ? x.beats * 1.5 : x.beats, ty = TYPES.find((q) => Math.abs(q[0] - nominal) < 0.02);
     if (!ty) throw new Error(`Length ${x.beats}`);
@@ -85,7 +89,7 @@ function notesXml(b: Ev[], staff: number, voice: number, unit: number) {
     const same = (j: number) => beam[j]?.short && beam[i].short && beam[j].beat === beam[i].beat, prev = same(i - 1), next = same(i + 1);
     const common = (chord: boolean, j: number) => {
       const marks = [!chord && x.slurOn ? '<slur type="start" number="1"/>' : "", !chord && x.slurOff ? '<slur type="stop" number="1"/>' : "", x.tie === "start" || x.tie === "both" ? '<tied type="start"/>' : "", x.tie === "stop" || x.tie === "both" ? '<tied type="stop"/>' : "",
-        !chord && (x.staccato || x.accent) ? `<articulations>${x.staccato ? "<staccato/>" : ""}${x.accent ? "<accent/>" : ""}</articulations>` : "", !chord && x.orn && x.midi.length ? `<ornaments><${ORN_XML[x.orn]}/></ornaments>` : "", !chord && x.fermata ? '<fermata type="upright"/>' : "", j >= 0 && x.fingers?.[j] ? `<technical><fingering placement="${staff === 2 ? "below" : "above"}">${x.fingers[j]}</fingering></technical>` : j === 0 && x.finger ? `<technical><fingering placement="above">${x.finger}</fingering></technical>` : "", !chord && tr && Math.abs((beam[i].beat + 0) - 0) >= 0 && !prev ? '<tuplet type="start" bracket="yes"/>' : "", !chord && tr && prev && !next ? '<tuplet type="stop"/>' : ""].join("");
+        !chord && (x.staccato || x.accent) ? `<articulations>${x.staccato ? "<staccato/>" : ""}${x.accent ? "<accent/>" : ""}</articulations>` : "", !chord && x.orn && x.midi.length ? `<ornaments><${ORN_XML[x.orn]}/></ornaments>` : "", !chord && x.fermata ? '<fermata type="upright"/>' : "", j >= 0 && x.fingers?.[j] ? `<technical><fingering placement="${staff === 2 ? "below" : "above"}">${x.fingers[j]}</fingering></technical>` : j === 0 && x.finger ? `<technical><fingering placement="above">${x.finger}</fingering></technical>` : "", !chord && groups[i]?.start ? '<tuplet type="start" bracket="yes"/>' : "", !chord && groups[i]?.stop ? '<tuplet type="stop"/>' : ""].join("");
       return `<duration>${Math.round(x.beats * DIV)}</duration>${x.tie === "stop" || x.tie === "both" ? '<tie type="stop"/>' : ""}${x.tie === "start" || x.tie === "both" ? '<tie type="start"/>' : ""}<voice>${voice}</voice><type>${ty[1]}</type>${ty[2] ? "<dot/>" : ""}${tr ? "<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>" : ""}<staff>${staff}</staff>${!chord && (prev || next) ? `<beam number="1">${prev && next ? "continue" : prev ? "end" : "begin"}</beam>` : ""}${marks ? `<notations>${marks}</notations>` : ""}`;
     };
     if (!x.midi.length) xml += `<note><rest/>${common(false, 1)}</note>`;

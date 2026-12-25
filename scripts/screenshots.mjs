@@ -48,8 +48,10 @@ try {
   await go({ at: "course" }, "[data-lesson]"); const ids = await page.locator("[data-lesson]").evaluateAll((l) => l.map((x) => x.dataset.lesson));
   sixWeeks(h.data, ids.slice(0, 26)); await restart();
   if (want("home")) { await shot("home"); }
+  for (const id of ["vibration", "pitch", "duration-intensity", "timbre", "tuning", "note-names", "staff"]) await page.evaluate((id) => window.harmonia.call("theoryRead", { id, done: true }), id);
   if (want("course")) { await go({ at: "course" }, "[data-lesson]"); await shot("course"); }
   if (want("lesson")) { await go({ at: "lesson", id: "fingers" }, ".lesson"); await shot("lesson"); }
+  if (want("theory")) { await go({ at: "theory", topic: "inversions" }, "[data-reading=inversions]"); await page.locator(".staff-figure[data-ready=true]").first().waitFor(); await page.getByTestId("figure-keys").first().click(); await page.locator("[data-figure]").first().scrollIntoViewIfNeeded(); await shot("theory"); }
   if (want("exercises")) { await go({ at: "exercises" }, "[data-exercise]"); await shot("exercises"); }
   if (want("technique")) { await go({ at: "technique" }, ".page"); await shot("technique"); }
   if (want("library")) { await go({ at: "library" }, ".piece-card"); await page.getByLabel("Sort by").selectOption("popular"); await page.waitForTimeout(1500); await shot("library"); }

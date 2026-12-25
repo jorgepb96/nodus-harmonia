@@ -23,6 +23,7 @@ import { Onboarding } from "./screens/Onboarding";
 import { Piece } from "./screens/Piece";
 import { Practice } from "./screens/Practice";
 import { Technique } from "./screens/Technique";
+import { Theory } from "./screens/Theory";
 import { Tutor } from "./screens/Tutor";
 import { achievementName, Progress } from "./screens/Progress";
 import { Settings } from "./screens/Settings";
@@ -53,7 +54,7 @@ export function App() {
   if (!settings.onboarded) return <ErrorBoundary message={t("Algo ha fallado", "Something went wrong")} action={t("Reintentar", "Try again")}><Onboarding /></ErrorBoundary>;
   const screen = () => {
     switch (route.at) {
-      case "home": return <Home />; case "course": return <Course stage={route.stage} />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique family={route.family} key={at} />;
+      case "home": return <Home />; case "course": return <Course stage={route.stage} module={route.module} key={route.module} />; case "theory": return <Theory topic={route.topic} />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique family={route.family} key={at} />;
       case "library": return <Library genre={route.genre} text={route.text} only={route.only} collection={route.collection} key={at} />; case "piece": return <Piece work={route.work} version={route.version} key={at} />;
       case "composer": return <Composer preset={route.preset} collection={route.collection} key={at} />; case "tutor": return <Tutor session={route.session} />;
       case "settings": return <Settings tab={route.tab} onWhatsNew={() => setNews("all")} installation={installation} />; case "lesson": return <Lesson id={route.id} step={route.step} done={route.done} key={route.id} />; case "placement": return <Placement />; case "practice": return <Practice route={route} key={at} />;

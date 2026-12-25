@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, Check, CheckCheck, Ear, Gauge, Hand, Music, Timer } from "lucide-react";
+import { ArrowRight, BookOpen, BookOpenText, Check, CheckCheck, Ear, Gauge, Hand, Music, Timer } from "lucide-react";
 import { useLanguage, useT } from "../i18n";
 import { COURSE, LESSON_COUNT, nextLesson, STAGES, stageOf } from "../music/course";
 import { KnownLessons } from "../components/KnownLessons";
 import type { LessonKind, Stage } from "../music/lesson";
+import { useTheory } from "../theory/load";
+import { MODULES } from "../theory/theory";
 import { useApp } from "../state";
 import { Button, Stars } from "../components/ui";
 import { Cover, titleOf } from "../components/Cover";
@@ -11,10 +13,13 @@ import { Cover, titleOf } from "../components/Cover";
 const ICON: Record<LessonKind, typeof Ear> = { theory: BookOpen, ear: Ear, keys: Hand, reading: Music, rhythm: Timer };
 // Coming back from a lesson finds the stage one was looking at, unless the level test has said another since.
 let looking: { stage: Stage; placed: number } | null = null;
-export function Course({ stage }: { stage?: Stage }) {
+export function Course({ stage, module }: { stage?: Stage; module?: string }) {
   const { progress, setProgress, settings, go, shelf, notify } = useApp(), t = useT(), lang = useLanguage(), got = new Map(progress.lessons.map((l) => [l.id, l.stars])), next = nextLesson([...got.keys()], settings.placed.lesson), here = next ? stageOf(COURSE[next.module]) : 5;
-  const [open, setOpen] = useState<Stage>(stage ?? (looking?.placed === settings.placed.at ? looking.stage : here)), now = STAGES[open - 1]; useEffect(() => { looking = { stage: open, placed: settings.placed.at }; }, [open, settings.placed.at]);
+  const [open, setOpen] = useState<Stage>(stage ?? (module ? stageOf(COURSE.find((m) => m.id === module)!) : undefined) ?? (looking?.placed === settings.placed.at ? looking.stage : here)), now = STAGES[open - 1]; useEffect(() => { looking = { stage: open, placed: settings.placed.at }; }, [open, settings.placed.at]);
   const [ticks, setTicks] = useState<Set<string> | null>(null), save = () => void window.harmonia.call("lessonsKnown", { ids: [...ticks!] }).then((p) => { setProgress(p); setTicks(null); }).catch((e: Error) => notify(e.message, true));
+  const { parts } = useTheory(lang), read = new Set(progress.theory.map((x) => x.id));
+  useEffect(() => { if (module) document.getElementById(`module-${module}`)?.scrollIntoView({ block: "start" }); }, [module]);
+  const theoryOf = (id: string) => (settings.theory === "with" ? parts?.find((p) => MODULES[p.id]?.includes(id)) : undefined);
   const count = (n: Stage) => { const l = COURSE.filter((m) => stageOf(m) === n).flatMap((m) => m.lessons); return [l.filter((x) => got.has(x.id)).length, l.length]; };
   return (
     <main className="page course">
@@ -26,10 +31,11 @@ export function Course({ stage }: { stage?: Stage }) {
       {open === 5 && <p className="muted">{t("La app mide notas, ritmo e intensidad, pero no ve tu postura ni tu tensión. En esta etapa conviene que te escuche también alguien que enseñe piano.", "The app measures notes, rhythm and loudness, but it cannot see your posture or your tension. At this stage it is wise to have a piano teacher listen to you too.")}</p>}
       <ol className="modules">{COURSE.map((m, i) => {
         if (stageOf(m) !== open) return null;
-        const done = m.lessons.filter((l) => got.has(l.id)).length, pieces = m.pieces.flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; }), at = next?.module === i;
+        const done = m.lessons.filter((l) => got.has(l.id)).length, pieces = m.pieces.flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; }), at = next?.module === i, part = theoryOf(m.id);
         return <li key={m.id} className={done === m.lessons.length ? "done" : at ? "here" : ""} id={`module-${m.id}`}>
           <div className="module-head"><span className="module-n">{done === m.lessons.length ? <Check size={20} /> : i + 1}</span><div><h2>{t(m.es, m.en)}</h2><p>{t(m.goalEs, m.goalEn)}{m.extra ? ` ${t("Es opcional.", "It is optional.")}` : ""}</p></div><small>{done}/{m.lessons.length}</small></div>
           <ol className="lessons">{m.lessons.map((l) => { const Icon = ICON[l.kind], s = got.get(l.id); return <li key={l.id}><button type="button" className={next?.id === l.id ? "next" : ""} onClick={() => go({ at: "lesson", id: l.id })} data-lesson={l.id}><Icon size={17} aria-hidden="true" /><span>{t(l.es, l.en)}</span>{s ? <Stars n={s} size={13} /> : s === 0 ? <small className="knew"><Check size={13} />{t("Ya lo sabías", "You knew it")}</small> : next?.id === l.id ? <small>{t("Siguiente", "Next")}</small> : null}</button></li>; })}</ol>
+          {part && <button type="button" className="link module-theory" data-theory={part.id} onClick={() => go({ at: "theory", topic: (part.topics.find((x) => !read.has(x.id)) ?? part.topics[0]).id })}><BookOpenText size={16} />{t("Teoría", "Theory")}: {part.title}<ArrowRight size={15} /></button>}
           {pieces.length > 0 && <div className="module-pieces"><small>{t("Para tocar después", "To play afterwards")}</small>{pieces.map((w) => <button type="button" key={w.id} onClick={() => go({ at: "piece", work: w.id })}><Cover work={w} size="s" />{titleOf(w, lang)}</button>)}</div>}
         </li>;
       })}</ol></>}

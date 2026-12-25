@@ -60,6 +60,10 @@ test("data from a newer version are not touched", () => {
 test("reset clears progress and keeps settings and imported scores", () => {
   const s = open(); s.setSettings({ goalMinutes: 40 }); s.importAdd({ title: "T", composer: "", analysis: analysis("z"), data: Buffer.from("z") }); s.lessonDone("l", 1); const p = s.reset(); assert.equal(p.lessons.length, 0); assert.equal(p.imports.length, 1); assert.equal(s.settings().goalMinutes, 40); s.close();
 });
+test("topics of the theory are marked once, unmarked, copied and reset", () => {
+  const s = open(); s.theoryRead("vibration", true); s.theoryRead("vibration", true); s.theoryRead("staff", true); assert.deepEqual(s.progress().theory.map((x) => x.id).sort(), ["staff", "vibration"]);
+  assert.deepEqual(s.theoryRead("staff", false).theory.map((x) => x.id), ["vibration"]); assert.equal(s.reset().theory.length, 0); s.close();
+});
 const request = { language: "es", kind: "piece", idea: "mar", level: 2 } as never;
 test("a piece of the composer goes to its collection and remembers how it was asked for", () => {
   const s = open(), a = s.importAdd({ title: "Marea", composer: "", analysis: analysis("ai1"), data: Buffer.from("ai1"), ai: { model: "OpenRouter · x", note: "n", request, piece: "{}" }, collection: "ai" });
@@ -74,7 +78,7 @@ test("tutor sessions keep the best of each drill", () => {
 });
 test("data of the first version are brought up to date without losing anything", () => {
   const s = open(); s.lessonDone("l", 2); s.importAdd({ title: "T", composer: "", analysis: analysis("old"), data: Buffer.from("old") }); s.close();
-  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; PRAGMA user_version=1"); db.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; PRAGMA user_version=1"); db.close();
   const again = new Store(s.file), p = again.progress(); assert.equal(p.lessons.length, 1); assert.equal(p.imports[0].title, "T"); assert.equal(p.imports[0].ai, undefined); assert.deepEqual(p.collections, []); again.close();
 });
 test("what one knew before is kept apart from what is done in the app", () => {

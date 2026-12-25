@@ -15,16 +15,18 @@ import { useLanguage, useT } from "../i18n";
 import { LESSON_COUNT, LESSONS, lessonOf, nextLesson } from "../music/course";
 import { shuffle } from "../music/exercises";
 import { experienceOf, knownLessons, knownLevel, nextQuestion, PLAYING, SUBJECTS, type Answers } from "../music/known";
+import { TheoryChoice } from "../components/TheoryChoice";
+import { THEORY_COUNT } from "../theory/theory";
 import { useApp } from "../state";
 import { GOALS } from "./goals";
 import { PianoTab } from "./Settings";
 
-type Page = "language" | "playing" | "quiz" | "known" | "goal" | "piano" | "ai" | "model" | "end";
+type Page = "language" | "playing" | "quiz" | "known" | "theory" | "goal" | "piano" | "ai" | "model" | "end";
 export function Onboarding() {
   const { settings, setSettings, setProgress, progress, go, info, notify } = useApp(), t = useT(), lang = useLanguage();
   const [page, setPage] = useState<Page>("language"), [playing, setPlaying] = useState<string | null>(null), [answers, setAnswers] = useState<Answers>([]), [edited, setEdited] = useState<Set<string> | null>(null), [ai, setAi] = useState<boolean | null>(null), top = useRef<HTMLDivElement>(null);
   const plays = PLAYING.find((p) => p.id === playing)?.plays ?? 0, asks = playing !== null && playing !== "never", question = asks ? nextQuestion(answers, plays) : null, found = useMemo(() => knownLessons(playing ?? "never", answers), [playing, answers]), known = edited ?? new Set(found);
-  const pages: Page[] = ["language", "playing", ...(asks ? ["quiz", "known"] as Page[] : []), "goal", "piano", ...(info.platform !== "web" ? ["ai"] as Page[] : []), ...(ai && info.platform !== "web" ? ["model"] as Page[] : []), "end"], i = pages.indexOf(page);
+  const pages: Page[] = ["language", "playing", ...(asks ? ["quiz", "known"] as Page[] : []), "theory", "goal", "piano", ...(info.platform !== "web" ? ["ai"] as Page[] : []), ...(ai && info.platform !== "web" ? ["model"] as Page[] : []), "end"], i = pages.indexOf(page);
   const next = () => setPage(pages[i + 1]), done = useMemo(() => new Set(progress.lessons.filter((l) => l.stars > 0).map((l) => l.id)), [progress.lessons]);
   const back = () => { out.silence(); if (page === "quiz" && answers.length) setAnswers(answers.slice(0, -1)); else if (page === "known") { setEdited(null); setAnswers(answers.slice(0, -1)); setPage("quiz"); } else setPage(pages[i - 1]); };
   const level = knownLevel(playing ?? "never", [...known]), first = nextLesson([...known, ...done]) ?? LESSONS[0];
@@ -35,11 +37,11 @@ export function Onboarding() {
   const finish = async () => {
     out.silence(); const ids = asks ? [...known] : [];
     try { setProgress(await window.harmonia.call("lessonsKnown", { ids })); } catch (e) { notify(e instanceof Error ? e.message : String(e), true); return; }
-    setSettings({ onboarded: true, experience: experienceOf(playing ?? "never"), placed: asks && ids.length ? { level, lesson: first.id, at: Date.now() } : { level: 0, lesson: "", at: 0 } }); go({ at: "home" }); go({ at: "lesson", id: first.id });
+    setSettings({ onboarded: true, experience: experienceOf(playing ?? "never"), placed: asks && ids.length ? { level, lesson: first.id, at: Date.now() } : { level: 0, lesson: "", at: 0 } }); go({ at: "home" }); if (settings.theory === "only") go({ at: "theory" }); else go({ at: "lesson", id: first.id });
   };
-  if (page === "end") return <Overture title={t("Tu aventura empieza aquí", "Your adventure begins here")} text={t("88 teclas por delante. La primera ya te está esperando.", "88 keys ahead of you. The first one is already waiting.")} lesson={t(first.es, first.en)} onStart={() => void finish()} onBack={() => setPage(pages[pages.length - 2])} />;
+  if (page === "end") return <Overture title={t("Tu aventura empieza aquí", "Your adventure begins here")} text={t("88 teclas por delante. La primera ya te está esperando.", "88 keys ahead of you. The first one is already waiting.")} lesson={settings.theory === "only" ? t("Teoría musical y del piano", "Music and piano theory") : `${t("Primera lección", "First lesson")}: ${t(first.es, first.en)}`} onStart={() => void finish()} onBack={() => setPage(pages[pages.length - 2])} />;
   const nav = (o: { go?: () => void; label?: string; off?: boolean; none?: boolean; skip?: [string, () => void] } = {}) => <div className="row spread">{i > 0 ? <Button data-testid="back" onClick={back}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button> : <span />}<div className="row">{o.skip && <Button data-testid="skip" onClick={o.skip[1]}>{o.skip[0]}</Button>}{!o.none && <Button primary data-testid="next" disabled={o.off} onClick={o.go ?? next}>{o.label ?? t("Continuar", "Continue")}<ArrowRight size={17} /></Button>}</div></div>;
-  const foot: Record<Exclude<Page, "end">, () => React.ReactNode> = { language: () => nav(), playing: () => nav({ off: !playing }), quiz: () => nav({ none: true, skip: [t("Terminar las preguntas", "Finish the questions"), () => { out.silence(); setPage("known"); }] }), known: () => nav(), goal: () => nav(), piano: () => nav(), ai: () => nav({ off: ai === null }), model: () => nav({ off: !settings.ai.composer, ...(settings.ai.composer ? {} : { skip: [t("Ahora no", "Not now"), next] as [string, () => void] }) }) };
+  const foot: Record<Exclude<Page, "end">, () => React.ReactNode> = { language: () => nav(), playing: () => nav({ off: !playing }), quiz: () => nav({ none: true, skip: [t("Terminar las preguntas", "Finish the questions"), () => { out.silence(); setPage("known"); }] }), known: () => nav(), theory: () => nav(), goal: () => nav(), piano: () => nav(), ai: () => nav({ off: ai === null }), model: () => nav({ off: !settings.ai.composer, ...(settings.ai.composer ? {} : { skip: [t("Ahora no", "Not now"), next] as [string, () => void] }) }) };
   return (
     <main className="onboarding" data-page={page}><div className="card">
       <header><HarmoniaMark size={64} /><ol className="steps" aria-label={`${i + 1} / ${pages.length}`}>{pages.map((k, n) => <li key={k} className={n < i ? "ok" : n === i ? "now" : ""} />)}</ol></header>
@@ -51,6 +53,8 @@ export function Onboarding() {
       {page === "quiz" && question && <Ask key={`${question.subject}.${question.rung}`} at={question} n={answers.length} onAnswer={answer} />}
       {page === "known" && <><h1>{known.size ? t("Esto ya te lo sabes", "You already know this") : t("Empiezas por el principio", "You begin at the beginning")}</h1><p className="lead">{t(`Nivel aproximado: ${level.toLocaleString(lang)} de 10. Hemos marcado ${known.size} de ${LESSON_COUNT} lecciones.`, `Approximate level: ${level.toLocaleString(lang)} of 10. ${known.size} of ${LESSON_COUNT} lessons are ticked.`)}</p><p className="muted">{t("Desmarca lo que quieras repasar. Con Mayús pulsada, cambias varias a la vez: haz clic en la primera y después en la última.", "Untick whatever you want to go over. Hold Shift to change several at once: click the first one, then the last.")}</p>
         <KnownLessons known={known} done={done} onChange={setEdited} /><p className="muted">{t("Empezarás por", "You will begin with")}: <b>{t(first.es, first.en)}</b></p></>}
+      {page === "theory" && <><h1>{t("¿Cómo quieres estudiar la teoría?", "How do you want to study theory?")}</h1><p className="lead">{t(`Hay una sección completa de teoría musical y del piano, con ${THEORY_COUNT} temas y ejemplos que se escuchan y se tocan.`, `There is a complete section on music and piano theory, with ${THEORY_COUNT} topics and examples to hear and play.`)}</p>
+        <TheoryChoice value={settings.theory} onChange={(theory) => setSettings({ theory })} /><p className="muted">{t("Todo está siempre disponible, y puedes cambiarlo en Ajustes.", "Everything is always available, and you can change this in Settings.")}</p></>}
       {page === "goal" && <><h1>{t("¿Cuánto al día?", "How much a day?")}</h1><p className="lead">{t("Poco y a menudo funciona mejor que mucho de golpe.", "Little and often beats a lot at once.")}</p><Segmented label={t("Objetivo diario", "Daily goal")} value={settings.goalMinutes} onChange={(goalMinutes) => setSettings({ goalMinutes })} options={GOALS.slice(0, 6).map((n) => ({ value: n, label: `${n} min` }))} /></>}
       {page === "piano" && <><h1>{t("Conecta tu piano", "Connect your piano")}</h1><p className="lead">{t("Si aún no tienes, sigue adelante: puedes tocar en la pantalla o con el teclado del ordenador.", "If you do not have one yet, carry on: you can play on screen or with the computer keyboard.")}</p><PianoTab brief /></>}
       {page === "ai" && <><h1>{t("¿Quieres usar inteligencia artificial?", "Do you want to use artificial intelligence?")}</h1><p className="lead">{t("El curso, la biblioteca y la práctica son iguales con y sin ella.", "The course, the library and practice are the same with and without it.")}</p>
@@ -86,7 +90,7 @@ function Overture({ title, text, lesson, onStart, onBack }: { title: string; tex
   return (
     <main className="onboarding" data-page="end"><div className={`card overture ${lit ? "lit" : ""}`}>
       <LivingMark size={190} handle={mark} /><h1>{title}</h1><p className="lead">{text}</p>
-      <div className="row center"><Button data-testid="back" onClick={onBack}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button><Button primary className="big" data-testid="begin" onClick={onStart}>{t("Empezar", "Begin")}<ArrowRight size={18} /></Button></div><p className="muted small">{t("Primera lección", "First lesson")}: {lesson}</p>
+      <div className="row center"><Button data-testid="back" onClick={onBack}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button><Button primary className="big" data-testid="begin" onClick={onStart}>{t("Empezar", "Begin")}<ArrowRight size={18} /></Button></div><p className="muted small">{lesson}</p>
       <div className="overture-keys" aria-hidden="true">{RUN.map((m, k) => <i key={m} style={{ animationDelay: `${LAG + k * STEP * 1000}ms` }}>{![4, 11].includes(m % 12) && k < RUN.length - 1 && <b />}</i>)}</div>
     </div></main>
   );

@@ -1,5 +1,5 @@
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Bell, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, ClipboardCopy, Clock3, Dumbbell, ExternalLink, Folder, FolderHeart, Github, GraduationCap, Heart, House, LibraryBig, Moon, Music2, Piano, Plus, Search, Settings, Sparkles, Sun, UserRound, WandSparkles, Hand } from "lucide-react";
+import { Bell, BookOpenText, ChartColumn, ChevronDown, ChevronLeft, ChevronRight, ClipboardCopy, Clock3, Dumbbell, ExternalLink, Folder, FolderHeart, Github, GraduationCap, Heart, House, LibraryBig, Moon, Music2, Piano, Plus, Search, Settings, Sparkles, Sun, UserRound, WandSparkles, Hand } from "lucide-react";
 import { author } from "../../package.json";
 import { hub } from "../audio";
 import { useLanguage, useT } from "../i18n";
@@ -8,6 +8,7 @@ import type { Genre } from "../music/library";
 import { LESSON_COUNT } from "../music/course";
 import { GENRES } from "../screens/Library";
 import { lastDays } from "../../shared/streak";
+import { THEORY_COUNT } from "../theory/theory";
 import { useApp, type Route } from "../state";
 import { collectionName } from "./Collections";
 import { useMic } from "../mic";
@@ -63,6 +64,7 @@ export function Sidebar({ onImport }: { onImport: () => void }) {
       <nav aria-label={t("Principal", "Main")}>
         {item({ at: "home" }, <House size={18} />, t("Inicio", "Home"), route.at === "home")}
         {item({ at: "course" }, <GraduationCap size={18} />, t("Curso", "Course"), route.at === "course" || route.at === "lesson", `${progress.lessons.length}/${LESSON_COUNT}`)}
+        {item({ at: "theory" }, <BookOpenText size={18} />, t("Teoría", "Theory"), route.at === "theory", `${progress.theory.length}/${THEORY_COUNT}`)}
         {item({ at: "exercises" }, <Dumbbell size={18} />, t("Ejercicios", "Exercises"), route.at === "exercises")}
         {item({ at: "technique" }, <Hand size={18} />, t("Técnica", "Technique"), route.at === "technique")}
         {ai && item({ at: "tutor" }, <Sparkles size={18} />, t("Tutor IA", "AI Tutor"), route.at === "tutor", undefined, false, true)}

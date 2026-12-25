@@ -19,7 +19,7 @@ const cache = new Map<string, Promise<{ model: ScoreModel; pages: string[] }>>()
 /** Lessons and exercises share one engraver and what it has already drawn. */
 export function engrave(x: Example | { study: string }, width = 760): Promise<{ model: ScoreModel; pages: string[] }> {
   const k = `${width}:${JSON.stringify(x)}`; let p = cache.get(k);
-  if (!p) { engraver ??= new Engraver(); p = engraver.load(new TextEncoder().encode("study" in x ? studyXml(x.study) : toMusicXml(x)), { ...layoutOptions(width, 62), breaks: "auto" }); cache.set(k, p); p.catch(() => cache.delete(k)); if (cache.size > 80) cache.delete(cache.keys().next().value!); }
+  if (!p) { engraver ??= new Engraver(); p = engraver.load(new TextEncoder().encode("study" in x ? studyXml(x.study) : toMusicXml(x)), { ...layoutOptions(width, 62), breaks: "auto", adjustPageWidth: true }); cache.set(k, p); p.catch(() => cache.delete(k)); if (cache.size > 80) cache.delete(cache.keys().next().value!); }
   return p;
 }
 export function useExample(x: Example | { study: string }, width: number) {
@@ -29,10 +29,18 @@ export function useExample(x: Example | { study: string }, width: number) {
 }
 export const beatOf = (x?: Example) => 60 / (x?.bpm ?? 84);
 export const hear = (x: Example) => { out.silence(); return playSequence(toSound(x), beatOf(x)); };
-export function StaffFigure({ example, label, small }: { example: Example; label: string; small?: boolean }) {
-  const t = useT(), beats = parse(example.r ?? example.l ?? "").reduce((s, e) => s + e.beats, 0), width = small ? 300 : beats <= 4 ? 380 : 760, { got, failed } = useExample(example, width), ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (got) ref.current?.replaceChildren(...got.pages.map(drawing)); }, [got]);
-  return <div className="staff-figure" style={{ maxWidth: width }} role="img" aria-label={label} data-ready={got !== null}>{failed ? <p>{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : <div ref={ref} className="sheet" />}</div>;
+export function StaffFigure({ example, label, small, tight }: { example: Example; label: string; small?: boolean; /** On its own page, without the frame of a card. */ tight?: boolean }) {
+  const t = useT(), beats = parse(example.r ?? example.l ?? "").reduce((s, e) => s + e.beats, 0), zoom = tight ? 1 : small ? 1.3 : 1.12, width = tight ? 960 : small ? 300 : beats <= 4 ? 380 : 760, { got, failed } = useExample(example, 960), ref = useRef<HTMLDivElement>(null);
+  // Cut to what is drawn, at its natural size and centred, however short the passage is.
+  useLayoutEffect(() => { if (got) ref.current?.replaceChildren(...got.pages.map(drawing));
+    if (got) for (const svg of ref.current?.querySelectorAll<SVGSVGElement>(":scope > svg") ?? []) {
+      const all = svg.getBoundingClientRect(), k = Number(svg.getAttribute("width")) / all.width, r = [...svg.querySelectorAll("path,use,polygon,rect,polyline,ellipse,text")].map((e) => e.getBoundingClientRect()).filter((b) => b.width + b.height > 0); if (!r.length || !all.width) continue;
+      const x = (Math.min(...r.map((b) => b.left)) - all.left) * k - 6, y = (Math.min(...r.map((b) => b.top)) - all.top) * k - 6, w = (Math.max(...r.map((b) => b.right)) - all.left) * k + 6 - x, h = (Math.max(...r.map((b) => b.bottom)) - all.top) * k + 6 - y;
+      // The drawing inside keeps its own size when the window onto it shrinks.
+      for (const inner of svg.querySelectorAll("svg")) for (const side of ["width", "height"]) inner.setAttribute(side, svg.getAttribute(side)!);
+      svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); svg.setAttribute("width", String(w)); svg.setAttribute("height", String(h)); svg.style.width = `min(100%, ${w * zoom}px)`;
+    } }, [got, zoom]);
+  return <div className={`staff-figure ${tight ? "tight" : ""}`} style={tight ? undefined : { maxWidth: width }} role="img" aria-label={label} data-ready={got !== null}>{failed ? <p>{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : <div ref={ref} className="sheet" />}</div>;
 }
 /** A short passage to play, judged exactly like a piece. */
 export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; hands?: ("R" | "L")[]; goal?: number; onDone: (r: PracticeResult, ok: boolean) => void }) {
