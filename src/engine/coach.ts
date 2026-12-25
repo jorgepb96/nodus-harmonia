@@ -155,7 +155,7 @@ export type PlanItem =
   | { kind: "study"; piece: string; minutes: number }
   | { kind: "exercise"; type: string; level: 1 | 2 | 3; skill: Skill; minutes: number };
 /** After how many lessons each kind of exercise makes sense: nobody is asked for what the course has not taught. */
-const TAUGHT: Record<string, number> = { high: 0, find: 7, name: 7, value: 15, rhythm: 15, treble: 24, bass: 24, scale: 43, interval: 51, dict: 51, quality: 57, chord: 57 };
+const TAUGHT: Record<string, number> = { high: 0, find: 7, name: 7, value: 15, rhythm: 15, treble: 24, bass: 24, scale: 54, interval: 62, dict: 62, quality: 68, chord: 68 };
 /** The course has shown the five fingers by then. */
 export const WARM_UP = 15;
 /** Today's session: something new, the weakest skill, the piece in hand. Fills the daily goal. */

@@ -5,8 +5,12 @@ import { PART4 } from "./course4.ts";
 import { PART5 } from "./course5.ts";
 import { PART6 } from "./course6.ts";
 import { PART7 } from "./course7.ts";
+import { FINGERING, LONGER, MOVING } from "./course8.ts";
 import type { Lesson, Module, Stage } from "./lesson.ts";
-export const COURSE: Module[] = [...PART1, ...PART2, ...PART3, ...PART4, ...PART5, ...PART6, ...PART7];
+/** How to move each hand is taught in three places: as soon as both play, with black keys and chords, and over two octaves. */
+export const COURSE: Module[] = [...PART1, ...PART2, ...PART3, ...PART4, ...PART5, ...PART6, ...PART7].flatMap((m) =>
+  m.id === "both-hands" ? [m, MOVING] : m.id === "all-triads" ? [m, FINGERING]
+  : m.id === "wider-technique" ? [{ ...m, lessons: m.lessons.flatMap((l) => (l.id === "two-octave-arpeggios" ? [l, ...LONGER] : [l])) }] : [m]);
 export const stageOf = (m: Module): Stage => m.stage ?? 1;
 /** The five stages, with the levels of the library that each one reaches. */
 export const STAGES: { n: Stage; es: string; en: string; levels: [number, number]; aboutEs: string; aboutEn: string }[] = [
