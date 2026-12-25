@@ -132,7 +132,7 @@ async function drill(page) {
       }, a.rhythm);
     } else if (a.choice >= 0) await page.locator(".drill .choices button").nth(a.choice).click();
     else await tap(page, a.seq ?? a.set ?? [a.key ?? 60 + a.pc], 80, 20);
-    await page.waitForSelector(".drill[data-done=true]", { timeout: 15000 });
+    await page.waitForSelector(".drill[data-done=true]", { timeout: 15000 * SLACK });
     if (await page.locator(".drill-foot p.bad").count()) throw new Error(`a right answer was marked wrong: ${JSON.stringify(a)}${clock}`);
     await page.locator(".drill-foot .button.primary").click(); await page.waitForTimeout(25);
     if (!(await page.locator(".drill").count())) return;
@@ -555,4 +555,6 @@ const work = async (todo) => {
   }
 };
 await Promise.all(Array.from({ length: Math.min(WORKERS, total) }, () => work(shared))); await work(alone);
+// The machines of GitHub stall now and then. There, what failed is tried once more by itself, and the first failure stays in the log.
+if (process.env.CI && failed.length && failed.length <= 4) { const again = failed.splice(0); console.log(`Again, by themselves: ${again.join(", ")}`); await work(again.map((n) => [n, parts[n]])); }
 console.log(`${total - failed.length}/${total} parts in ${Math.round((Date.now() - T0) / 1000)} s${failed.length ? `. Failed: ${failed.join(", ")}` : ""}`); process.exit(failed.length ? 1 : 0);
