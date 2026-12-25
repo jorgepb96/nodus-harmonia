@@ -1,0 +1,45 @@
+name: Install dependencies
+description: >
+  System packages, then node_modules from the cache when the dependencies have
+  not changed; otherwise a full npm ci whose result is cached for the next run.
+  Pull request caches stay on their branch; main fills its own through
+  deps-cache.yml, so a release only ever reads what main built.
+inputs:
+  os:
+    description: The runner image (matrix.os), part of the cache key
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        if [ "${{ inputs.os }}" = "ubuntu-24.04-arm" ]; then
+          sudo apt-get install -y rpm cpio xvfb libnspr4 libnss3 libgtk-3-0t64 libgbm1 libasound2t64 libxss1 libxtst6 libatspi2.0-0t64 libx11-xcb1 libxdamage1 libxrandr2
+        else
+          sudo apt-get install -y rpm cpio xvfb libnspr4 libnss3 libgtk-3-0 libgbm1 libasound2 libxss1 libxtst6 libatspi2.0-0 libx11-xcb1 libxdamage1 libxrandr2
+        fi
+    # The lockfile also carries the project's own version. Hashing it whole
+    # would discard the cache on every version bump, exactly when a release
+    # needs it, so the key leaves that version out.
+    - id: key
+      shell: bash
+      run: |
+        node --input-type=module <<'EOF'
+        import fs from "node:fs";
+        import { createHash } from "node:crypto";
+        const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+        delete lock.version;
+        delete lock.packages[""].version;
+        const hash = createHash("sha256").update(JSON.stringify(lock)).digest("hex");
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `hash=${hash}\n`);
+        EOF
+    - uses: actions/cache@v6
+      id: modules
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ inputs.os }}-node24-${{ steps.key.outputs.hash }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci

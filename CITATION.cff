@@ -1,0 +1,11 @@
+cff-version: "1.2.0"
+message: "If you use Nodus Harmonia in your work, please cite the software using these metadata."
+title: "Nodus Harmonia"
+authors:
+  - family-names: "Pérez Burgueño"
+    given-names: "Jorge"
+    orcid: "https://orcid.org/0000-0002-1150-1930"
+type: software
+version: "0.1.0"
+license: "AGPL-3.0-only"
+repository-code: "https://github.com/jorgepb96/nodus-harmonia"

@@ -1,0 +1,126 @@
+/** Everything the window can ask of the main process. */
+import type { UpdatePreferences, UpdateStatus } from "./updates";
+import type { AnnouncementRefreshResult, AnnouncementsState } from "./announcements";
+import type { PracticeResult } from "../src/engine/practice";
+import type { Analysis } from "../src/engine/difficulty";
+import { DEFAULT_AI, type AiSettings, type AiStatus, type ApiProvider, type ModelChoice, type ProviderModel } from "./ai/config";
+import type { ComposeRequest, Retry, Step, TutorRequest } from "./ai/music";
+import type { ModelInfo } from "./ai/reasoning";
+import type { CustomSession } from "../src/music/custom";
+import type { Review } from "./review";
+
+export type Language = "es" | "en" | "fr" | "pt";
+export type SoundOutput = "computer" | "piano" | "both";
+export interface Settings {
+  language: Language; theme: "system" | "light" | "dark";
+  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
+  notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit";
+  output: SoundOutput; echoKeys: boolean;
+  volumes: { performance: number; accompaniment: number; metronome: number };
+  countIn: boolean; latencyMs: number;
+  mic: { on: boolean; device: string; sensitivity: number; headphones: boolean };
+  midi: { input: string; inputName: string; output: string; outputName: string; inChannel: number; outChannel: number };
+  seenVersion: string; /** Monday of the last weekly summary put away. */ seenWeek: string;
+  ai: AiSettings;
+}
+export const DEFAULT_SETTINGS: Settings = {
+  language: "es", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
+  notes: "names", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full",
+  output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
+  countIn: true, latencyMs: 0,
+  mic: { on: false, device: "", sensitivity: 0.5, headphones: false },
+  midi: { input: "", inputName: "", output: "", outputName: "", inChannel: 0, outChannel: 1 },
+  seenVersion: "", seenWeek: "",
+  ai: DEFAULT_AI,
+};
+export interface PieceState { piece: string; favourite: boolean; best: number; stars: number; plays: number; seconds: number; last: number; speed: number; bar: number }
+export interface Session { id: number; piece: string; at: number; result: PracticeResult }
+/** One pass, without its bars: enough to look back over five weeks. */
+export interface LogEntry { piece: string; at: number; accuracy: number; stars: number; speed: number; mode: "wait" | "tempo"; hands: string; whole: boolean }
+/** The level of each skill at the end of a day. */
+export interface LevelDay { day: string; levels: Record<string, number> }
+/** A whole pass as it was played; `notes` goes start, key, force, length, one after another. */
+export interface Take { at: number; accuracy: number; speed: number; mode: "wait" | "tempo"; hands: ("R" | "L")[]; stars: number; notes: number[] }
+export interface Takes { first: Take | null; last: Take | null }
+export interface LessonState { id: string; at: number; stars: number }
+export interface ExerciseStat { type: string; level: number; right: number; total: number; best: number; rounds: number; last: number }
+export interface ImportedPiece { id: string; title: string; composer: string; added: number; analysis: Analysis; license: string; source: string; pack: string; format: "mxl" | "musicxml"; ai?: Generated }
+/** How a piece of the AI composer came to be. `piece` is the model's own answer, to ask for changes. */
+export interface Generated { model: string; note: string; request: ComposeRequest; piece: string }
+/** `pieces` are works of the library or scores of the player, the newest first. */
+export interface Collection { id: string; name: string; at: number; pieces: string[] }
+export interface TutorSession { id: number; at: number; model: string; goal: string; session: CustomSession; done: (number | null)[]; study: string }
+/** Collections the app fills by itself; they exist from the first piece on. */
+export const AI_COLLECTION = "ai", STUDY_COLLECTION = "studies";
+export interface Progress {
+  pieces: PieceState[]; lessons: LessonState[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
+  days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
+}
+export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }
+export interface ImportInput { title: string; composer: string; analysis: Analysis; data: Uint8Array; license?: string; source?: string; pack?: string; ai?: Generated; collection?: string }
+
+/** The recogniser of printed scores: fetched once, if the player wants it. */
+export interface ReaderState { ready: boolean; busy: boolean; done: number; total: number; error: string }
+
+export interface Commands {
+  appInfo: { in: void; out: AppInfo };
+  settingsGet: { in: void; out: Settings };
+  settingsSet: { in: Partial<Settings>; out: Settings };
+  progress: { in: void; out: Progress };
+  sessionAdd: { in: { piece: string; result: PracticeResult; notes?: number[] }; out: Progress };
+  /** The first whole pass of a piece and the latest one. */
+  takesOf: { in: { piece: string }; out: Takes };
+  levelsSet: { in: { levels: Record<string, number> }; out: Progress };
+  sessionsOf: { in: { piece: string }; out: Session[] };
+  pieceSet: { in: { piece: string; favourite?: boolean; speed?: number; bar?: number }; out: Progress };
+  lessonDone: { in: { id: string; stars: number }; out: Progress };
+  exerciseDone: { in: { type: string; level: number; right: number; total: number }; out: Progress };
+  activityAdd: { in: { seconds: number }; out: { day: string; seconds: number } };
+  importAdd: { in: ImportInput; out: { id: string; duplicate: boolean; progress: Progress } };
+  importRead: { in: { id: string }; out: Uint8Array };
+  importRemove: { in: { id: string }; out: Progress };
+  collectionSave: { in: { id?: string; name: string }; out: { id: string; progress: Progress } };
+  collectionRemove: { in: { id: string }; out: Progress };
+  collectionPut: { in: { id: string; piece: string; on: boolean }; out: Progress };
+  tutorAdd: { in: { model: string; goal: string; session: CustomSession }; out: { id: number; progress: Progress } };
+  tutorSet: { in: { id: number; drill?: number; right?: number; study?: string }; out: Progress };
+  tutorRemove: { in: { id: number }; out: Progress };
+  /** Asks the system for the microphone, the first time. */
+  micAccess: { in: void; out: boolean };
+  aiStatus: { in: void; out: AiStatus };
+  aiKey: { in: { provider: ApiProvider; key: string }; out: AiStatus };
+  /** Asks the provider whether it accepts the saved key; null when there is no telling. */
+  aiKeyWorks: { in: { provider: ApiProvider }; out: boolean | null };
+  aiModels: { in: { provider: ApiProvider }; out: ProviderModel[] };
+  aiModelInfo: { in: ModelChoice; out: ModelInfo };
+  aiCompose: { in: { id: string; choice: ModelChoice; request: ComposeRequest; retry?: Retry; step?: Step }; out: string };
+  aiTutor: { in: { id: string; choice: ModelChoice; request: TutorRequest; retry?: Retry }; out: string };
+  aiCancel: { in: { id: string }; out: void };
+  readerStatus: { in: void; out: ReaderState };
+  readerGet: { in: void; out: ReaderState };
+  readerCancel: { in: void; out: ReaderState };
+  readerRemove: { in: void; out: ReaderState };
+  /** Kinds of photograph that only the system can open, turned into PNG. */
+  photoDecode: { in: { name: string; data: Uint8Array }; out: Uint8Array };
+  chooseFiles: { in: { kind: "scores" | "pack" }; out: { name: string; data: Uint8Array }[] };
+  backupExport: { in: void; out: string | null };
+  backupRestore: { in: void; out: boolean };
+  progressReset: { in: void; out: Progress };
+  openExternalLink: { in: { url: string }; out: void };
+  updateStatus: { in: void; out: UpdateStatus };
+  updateConfigure: { in: UpdatePreferences; out: UpdateStatus };
+  updateCheck: { in: void; out: UpdateStatus };
+  updateDownload: { in: void; out: UpdateStatus };
+  updateInstall: { in: void; out: UpdateStatus };
+  announcementsList: { in: void; out: AnnouncementsState };
+  announcementsMarkRead: { in: { id: string }; out: AnnouncementsState };
+  announcementsClear: { in: void; out: AnnouncementsState };
+  announcementsConfigure: { in: { enabled: boolean }; out: AnnouncementsState };
+  announcementsRefresh: { in: void; out: AnnouncementsState & { refresh: AnnouncementRefreshResult } };
+}
+export type Command = keyof Commands;
+export interface HarmoniaApi {
+  call<K extends Command>(command: K, ...args: Commands[K]["in"] extends void ? [] : [Commands[K]["in"]]): Promise<Commands[K]["out"]>;
+  onChange(listener: (scope: "updates" | "announcements" | "data" | "reader") => void): () => void;
+}
+declare global { interface Window { harmonia: HarmoniaApi } }

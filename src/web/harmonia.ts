@@ -1,0 +1,47 @@
+/** The browser edition: what Electron's main process does on the desktop, for a tablet or any computer with a browser. Everything stays in this browser. */
+import { firstLanguage } from "../../shared/i18n";
+import { Store } from "../../electron/store";
+import { dayOf } from "../../shared/streak";
+import type { Command, Commands, HarmoniaApi, ReaderState } from "../../shared/api";
+import { version } from "../../package.json";
+import { disk, loadSqlite } from "./sqlite";
+
+const FILE = "/harmonia.db", READS = new Set<Command>(["appInfo", "settingsGet", "progress", "sessionsOf", "takesOf", "importRead", "aiStatus", "readerStatus", "updateStatus", "announcementsList", "micAccess", "openExternalLink", "chooseFiles", "backupExport"]);
+const base = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open("nodus-harmonia", 1); r.onupgradeneeded = () => r.result.createObjectStore("files"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const kept = async (db: IDBDatabase) => new Promise<Uint8Array | undefined>((ok, no) => { const r = db.transaction("files").objectStore("files").get(FILE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const keep = (db: IDBDatabase, data: Uint8Array) => new Promise<void>((ok, no) => { const x = db.transaction("files", "readwrite", { durability: "strict" }); x.objectStore("files").put(data, FILE); x.oncomplete = () => ok(); x.onabort = x.onerror = () => no(x.error); });
+/** Two tabs writing the same file would undo each other's work: only one is let in. */
+const alone = () => new Promise<boolean>((ok) => { if (!navigator.locks) return ok(true); void navigator.locks.request("nodus-harmonia", { ifAvailable: true }, (l) => { ok(l !== null); return l ? new Promise<void>(() => {}) : undefined; }); });
+const pickFiles = (accept: string, multiple: boolean) => new Promise<File[]>((ok) => { const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.multiple = multiple; i.onchange = () => ok([...(i.files ?? [])]); i.addEventListener("cancel", () => ok([])); i.click(); });
+const bytes = async (f: File) => new Uint8Array(await f.arrayBuffer());
+
+export async function openInBrowser(): Promise<"ready" | "busy"> {
+  if (!(await alone())) return "busy";
+  await loadSqlite(); const db = await base(), before = await kept(db); if (before) disk.set(FILE, before);
+  const store = new Store(FILE); let listeners: ((s: "updates" | "announcements" | "data" | "reader") => void)[] = [], timer: ReturnType<typeof setTimeout> | undefined, writing = Promise.resolve(), dirty = false;
+  const language = firstLanguage(navigator.language); if (!before && language !== "es") store.setSettings({ language, notes: language === "en" ? "letters" : "names" });
+  void navigator.storage?.persist?.();
+  const save = () => { clearTimeout(timer); timer = undefined; if (!dirty) return writing; dirty = false; store.backup("/copy"); const data = disk.get("/copy")!; writing = writing.then(() => keep(db, data)).catch((e) => { dirty = true; console.error("Harmonia could not save", e); }); return writing; };
+  const changed = () => { dirty = true; timer ??= setTimeout(() => void save(), 400); };
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void save(); }); window.addEventListener("pagehide", () => void save());
+  const off = (): never => { throw new Error("Esta función solo está en la aplicación de ordenador."); }, reader = (): ReaderState => ({ ready: false, busy: false, done: 0, total: 0, error: "" }), notices = () => ({ enabled: false, announcements: [] }), updates = () => ({ preferences: { automaticChecks: false, beta: false, autoDownload: false }, status: "disabled" as const, currentVersion: version, version: null, progress: null, message: "", checkedAt: null });
+  const run: { [K in Command]: (x: Commands[K]["in"]) => Commands[K]["out"] | Promise<Commands[K]["out"]> } = {
+    appInfo: () => ({ version, platform: "web", arch: "", electron: "", chrome: "", userData: "", tests: false }), settingsGet: () => store.settings(), settingsSet: (s) => store.setSettings(s), progress: () => store.progress(),
+    sessionAdd: (x) => store.addSession(x.piece, x.result, x.notes), takesOf: (x) => store.takesOf(x.piece), levelsSet: (x) => store.levelsSet(x.levels), sessionsOf: (x) => store.sessionsOf(x.piece), pieceSet: (x) => store.setPiece(x), lessonDone: (x) => store.lessonDone(x.id, x.stars), exerciseDone: (x) => store.exerciseDone(x.type, x.level, x.right, x.total), activityAdd: (x) => store.addActivity(x.seconds),
+    importAdd: (x) => store.importAdd(x), importRead: (x) => store.importRead(x.id), importRemove: (x) => store.importRemove(x.id), collectionSave: (x) => store.collectionSave(x.name, x.id), collectionRemove: (x) => store.collectionRemove(x.id), collectionPut: (x) => store.collectionPut(x.id, x.piece, x.on),
+    tutorAdd: (x) => store.tutorAdd(x), tutorSet: (x) => store.tutorSet(x), tutorRemove: (x) => store.tutorRemove(x.id), micAccess: () => true,
+    aiStatus: () => ({ encryptionAvailable: false, providers: {} }), aiKey: off, aiKeyWorks: off, aiModels: off, aiModelInfo: off, aiCompose: off, aiTutor: off, aiCancel: () => {}, readerStatus: reader, readerGet: off, readerCancel: reader, readerRemove: reader, photoDecode: off,
+    chooseFiles: async ({ kind }) => Promise.all((await pickFiles(kind === "pack" ? ".harmonia-pack,.zip" : ".mxl,.musicxml,.xml,.mid,.midi", true)).slice(0, 200).map(async (f) => { if (f.size > (kind === "pack" ? 200e6 : 25e6)) throw new Error("El archivo es demasiado grande."); return { name: f.name, data: await bytes(f) }; })),
+    backupExport: () => { store.backup("/copy"); const name = `nodus-harmonia-${dayOf(Date.now())}.harmonia-backup`, a = document.createElement("a"), url = URL.createObjectURL(new Blob([disk.get("/copy")! as BlobPart], { type: "application/octet-stream" })); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60_000); return name; },
+    backupRestore: async () => { const [f] = await pickFiles(".harmonia-backup", false); if (!f) return false; disk.set("/restore", await bytes(f)); try { store.restore("/restore"); } finally { disk.delete("/restore"); disk.delete(`${FILE}.before-restore`); } for (const l of listeners) l("data"); return true; },
+    progressReset: () => store.reset(), openExternalLink: ({ url }) => { if (new URL(url).protocol !== "https:") throw new Error("Enlace no permitido."); window.open(url, "_blank", "noopener,noreferrer"); },
+    updateStatus: updates, updateConfigure: updates, updateCheck: updates, updateDownload: updates, updateInstall: updates, announcementsList: notices, announcementsMarkRead: notices, announcementsClear: notices, announcementsConfigure: notices, announcementsRefresh: off,
+  };
+  const api: HarmoniaApi = {
+    call: async (command, ...args) => { const out = await run[command](args[0] as never); if (!READS.has(command)) changed(); return out as never; },
+    onChange: (l) => { listeners.push(l); return () => { listeners = listeners.filter((x) => x !== l); }; },
+  };
+  window.harmonia = api;
+  if ("serviceWorker" in navigator) void navigator.serviceWorker.register("./sw.js").catch(() => {});
+  return "ready";
+}

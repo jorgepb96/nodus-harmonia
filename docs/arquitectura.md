@@ -1,0 +1,58 @@
+# Arquitectura
+
+Electron, React y TypeScript. Sin servidor.
+
+```
+electron/        proceso principal: ventana, SQLite, archivos, actualizaciones, avisos
+shared/          tipos, reglas e idiomas comunes a los dos procesos
+src/engine/      motor, sin React: modelo, juez, sesión, transporte, MIDI, sonido, grabado
+src/music/       curso, ejercicios, estudios, biblioteca, importación, compositor
+src/omr/         lectura de partituras impresas
+src/web/         lo que cambia en el navegador: SQLite (sql.js) guardado en IndexedDB
+src/components/  piezas de interfaz        src/screens/   pantallas
+scripts/library/ construcción de la biblioteca (no viaja con la app)
+```
+
+## Decisiones
+
+| Tema | Elección | Motivo |
+| --- | --- | --- |
+| Notación | Verovio, no OpenSheetMusicDisplay | Da el dibujo, el mapa temporal con repeticiones y el identificador de cada nota: con eso se colorea justo la nota tocada. Trabaja en un hilo aparte |
+| MIDI | Web MIDI | Chromium lo trae en macOS, Windows y Linux, con marca de tiempo por mensaje. `MidiHub` recibe el acceso desde fuera, así que se puede cambiar por uno nativo |
+| Sonido | Web Audio con muestras propias | Un solo reloj para sonido, metrónomo y evaluación |
+| Datos | `node:sqlite` | Va dentro de Electron: nada que compilar por plataforma |
+
+## Una nota, de la tecla a la pantalla
+
+1. `midi.ts` lee el mensaje con su marca de tiempo, filtra el canal y descarta el eco de lo que la app acaba de enviar.
+2. `audio.ts` decide dónde suena. El piano ya suena por sí mismo: el ordenador solo se suma si se le pide.
+3. `session.ts` resta la edad del mensaje y la latencia medida, y pregunta al juez.
+4. `practice.ts` decide a qué nota corresponde. En modo guiado admite el acorde en cualquier orden; a tempo, busca la nota pendiente más adecuada dentro del margen.
+5. `sheet.ts` colorea la nota. React no interviene en ese camino.
+
+`coach.ts` estima las capacidades, elige la sesión del día, recupera los compases que fallaron otro día y ajusta el tempo. `shared/review.ts` decide cuándo vuelve una pieza dominada (3, 7, 16, 35, 75 y 150 días). `take.ts` guarda y reproduce lo tocado, `recap.ts` resume la semana y calcula la próxima meta, y `shared/streak.ts` cuenta la racha con sus descansos. `difficulty.ts` calcula nivel, dificultad por mano y técnicas.
+
+## MIDI
+
+- Note On con velocidad 0 cuenta como Note Off.
+- Al desconectar se sueltan las teclas pisadas y el pedal; al volver, el piano se reconoce por identificador o por nombre.
+- Lo que se envía al piano sale en su momento, no antes: así una pausa no deja notas en el cable. Al parar se apaga cada nota, el pedal y se envía CC 123.
+
+## Seguridad
+
+Ventana sin Node, con aislamiento, sandbox y política de contenido. Los canales tienen una lista cerrada y validan sus datos. Solo se abren enlaces HTTPS, en el navegador. Los archivos importados se tratan como datos ajenos: tamaño limitado, suma de comprobación en los ZIP y nada se ejecuta.
+
+## Pruebas
+
+| | Qué comprueba |
+| --- | --- |
+| `npm test` | Motor, curso, ejercicios, biblioteca, importación, datos, actualizaciones e idiomas |
+| `npm run test:scores` | Cada partitura, tocada entera por alumnos simulados: guiado, a tempo y con fallos |
+| `npm run test:e2e` | La app real: bienvenida, las 251 lecciones, la prueba de nivel, los 12 ejercicios, práctica, MIDI, importación, copias, novedades, y todas las pantallas en español e inglés, dos temas y cuatro anchos |
+| `npm run test:scores:e2e` | Cada partitura, abierta y empezada en la app real |
+| `npm run test:web:e2e` | La edición para navegador en Chrome: uso, copias, sin conexión y todas las pantallas en francés y portugués |
+| `npm run test:updates:e2e` | El protocolo de actualización contra un servidor local |
+
+Más detalle en [pruebas](pruebas.md).
+
+**El piano de todas estas pruebas es simulado.** No dicen nada de un cable, un controlador o un teclado reales; eso se anota aparte en la [hoja de ruta](hoja-de-ruta.md).

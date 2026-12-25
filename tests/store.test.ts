@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+import { Store, streakOf, dayOf } from "../electron/store";
+import type { PracticeResult } from "../src/engine/practice";
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-store-")); let n = 0;
+const DAY = 86400000;
+const open = (now = () => Date.now()) => new Store(path.join(dir, `${++n}`, "db.sqlite"), now);
+const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R"], speed: 1, from: 0, to: 3, total: 10, hit: 10, missed: 0, wrong: 0, accuracy: 100, rhythm: 90, dynamics: null, pedal: null, score: 97, stars: 3, biasMs: 1, bars: [], seconds: 31.4, ...o });
+test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+test("settings merge deeply and survive closing", () => {
+  const s = open(); s.setSettings({ language: "en", volumes: { metronome: 0.1 } as never }); s.setSettings({ midi: { inputName: "Piano" } as never });
+  s.close(); const again = new Store(s.file), x = again.settings();
+  assert.equal(x.language, "en"); assert.equal(x.volumes.metronome, 0.1); assert.equal(x.volumes.performance, 0.85); assert.equal(x.midi.inputName, "Piano"); assert.equal(x.midi.outChannel, 1); again.close();
+});
+test("the best result is kept whatever comes after", () => {
+  const s = open(); s.addSession("a", res()); const p = s.addSession("a", res({ score: 40, stars: 0, speed: 0.6 })).pieces[0];
+  assert.equal(p.best, 97); assert.equal(p.stars, 3); assert.equal(p.plays, 2); assert.equal(p.speed, 0.6); assert.equal(p.seconds, 62); assert.equal(s.sessionsOf("a").length, 2); assert.equal(s.sessionsOf("a")[0].result.score, 40); s.close();
+});
+test("favourites and the place do not invent results", () => {
+  const s = open(), p = s.setPiece({ piece: "b", favourite: true }).pieces[0]; assert.equal(p.favourite, true); assert.equal(p.plays, 0); assert.equal(p.stars, 0); assert.equal(s.setPiece({ piece: "b", favourite: false }).pieces[0].favourite, false); s.close();
+});
+test("streak: consecutive days, today still open, broken by a gap", () => {
+  const t = new Date(2026, 2, 30, 23, 50).getTime(), days = (...k: number[]) => new Set(k.map((i) => dayOf(t - i * DAY)));
+  assert.equal(streakOf(days(0, 1, 2), t), 3); assert.equal(streakOf(days(1, 2), t), 2); assert.equal(streakOf(days(2, 3), t), 0); assert.equal(streakOf(new Set(), t), 0);
+  // Across the change of hour at the end of March and October.
+  assert.equal(streakOf(new Set(Array.from({ length: 10 }, (_, i) => { const d = new Date(2026, 9, 28 - i, 12); return dayOf(d.getTime()); })), new Date(2026, 9, 28, 0, 5).getTime()), 10);
+});
+test("achievements follow from what was done, once each", () => {
+  let now = new Date(2026, 0, 1, 10).getTime(); const s = open(() => now);
+  for (let i = 0; i < 7; i++) { s.addActivity(900); now += DAY; }
+  s.lessonDone("l1", 3); s.addSession("a", res()); s.exerciseDone("find", 1, 10, 10); s.addSession("a", res());
+  const got = s.progress().achievements.map((a) => a.id); for (const id of ["first-lesson", "first-piece", "three-stars", "streak-3", "streak-7", "hours-1"]) assert.ok(got.includes(id), id);
+  assert.equal(new Set(got).size, got.length); assert.ok(!got.includes("streak-30")); s.close();
+});
+test("exercises add up by type and level", () => {
+  const s = open(); s.exerciseDone("find", 1, 8, 10); s.exerciseDone("find", 1, 10, 10); const e = s.exerciseDone("find", 2, 5, 10).exercises;
+  assert.deepEqual(e.map((x) => [x.level, x.right, x.total, x.best, x.rounds]), [[1, 18, 20, 100, 2], [2, 5, 10, 50, 1]]); s.close();
+});
+const analysis = (print: string) => ({ print, notes: 10, level: 2 }) as never;
+test("imported scores: stored whole, never twice, removed with their results", () => {
+  const s = open(), data = Buffer.from("<score-partwise/>"), a = s.importAdd({ title: "T", composer: "C", analysis: analysis("x"), data });
+  assert.equal(a.duplicate, false); assert.equal(Buffer.from(s.importRead(a.id)).toString(), "<score-partwise/>");
+  assert.deepEqual([s.importAdd({ title: "T2", composer: "", analysis: analysis("y"), data }).duplicate, s.importAdd({ title: "T3", composer: "", analysis: analysis("x"), data: Buffer.from("other bytes, same music") }).duplicate], [true, true]);
+  s.addSession(a.id, res()); const p = s.importRemove(a.id); assert.equal(p.imports.length, 0); assert.equal(p.pieces.length, 0); assert.throws(() => s.importRead(a.id)); s.close();
+});
+test("a backup is complete and restoring it brings everything back", () => {
+  const s = open(); s.addSession("a", res()); s.lessonDone("l", 2); const b = path.join(dir, "copy.harmonia"); s.backup(b);
+  s.reset(); assert.equal(s.progress().lessons.length, 0); s.restore(b); assert.equal(s.progress().lessons.length, 1); assert.equal(s.progress().pieces[0].stars, 3); s.close();
+});
+test("a broken or foreign file is refused and the data stay as they were", () => {
+  const s = open(); s.lessonDone("l", 2); const bad = path.join(dir, "bad"); fs.writeFileSync(bad, "nothing"); assert.throws(() => s.restore(bad), /no es una copia válida/);
+  const cut = path.join(dir, "cut"); s.backup(cut); fs.truncateSync(cut, 6000); assert.throws(() => s.restore(cut)); assert.equal(s.progress().lessons.length, 1); s.close();
+});
+test("data from a newer version are not touched", () => {
+  const s = open(); s.close(); const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"); const db = new DatabaseSync(s.file); db.exec("PRAGMA user_version=99"); db.close(); assert.throws(() => new Store(s.file), /versión más reciente/);
+});
+test("reset clears progress and keeps settings and imported scores", () => {
+  const s = open(); s.setSettings({ goalMinutes: 40 }); s.importAdd({ title: "T", composer: "", analysis: analysis("z"), data: Buffer.from("z") }); s.lessonDone("l", 1); const p = s.reset(); assert.equal(p.lessons.length, 0); assert.equal(p.imports.length, 1); assert.equal(s.settings().goalMinutes, 40); s.close();
+});
+const request = { language: "es", kind: "piece", idea: "mar", level: 2 } as never;
+test("a piece of the composer goes to its collection and remembers how it was asked for", () => {
+  const s = open(), a = s.importAdd({ title: "Marea", composer: "", analysis: analysis("ai1"), data: Buffer.from("ai1"), ai: { model: "OpenRouter · x", note: "n", request, piece: "{}" }, collection: "ai" });
+  assert.deepEqual(a.progress.collections.map((c) => [c.id, c.name, c.pieces]), [["ai", "", [a.id]]]); assert.equal(a.progress.imports[0].ai!.model, "OpenRouter · x");
+  const c = s.collectionSave("Para el recital"); s.collectionPut(c.id, "elise", true); s.collectionPut(c.id, a.id, true); s.collectionPut(c.id, a.id, true);
+  assert.deepEqual(s.progress().collections[1].pieces, [a.id, "elise"]); assert.equal(s.collectionSave("Recital", c.id).progress.collections[1].name, "Recital"); assert.throws(() => s.collectionPut("nope", "x", true), /ya no existe/);
+  const lost = s.importAdd({ title: "Z", composer: "", analysis: analysis("ai2"), data: Buffer.from("ai2"), collection: "gone" }); assert.ok(lost.progress.collections[0].pieces.includes(lost.id)); s.importRemove(lost.id); const gone = s.importRemove(a.id); assert.deepEqual(gone.collections.map((x) => x.pieces), [[], ["elise"]]); assert.equal(s.collectionRemove(c.id).collections.length, 1); s.close();
+});
+test("tutor sessions keep the best of each drill", () => {
+  const s = open(), x = s.tutorAdd({ model: "m", goal: "g", session: { title: "S", drills: [{}, {}] } as never }); s.tutorSet({ id: x.id, drill: 1, right: 6 }); const p = s.tutorSet({ id: x.id, drill: 1, right: 4 }); s.tutorSet({ id: x.id, drill: 9, right: 4 });
+  assert.deepEqual(p.tutor[0].done, [null, 6]); assert.equal(s.tutorSet({ id: x.id, study: "my-1" }).tutor[0].study, "my-1"); assert.equal(s.tutorRemove(x.id).tutor.length, 0); s.close();
+});
+test("data of the first version are brought up to date without losing anything", () => {
+  const s = open(); s.lessonDone("l", 2); s.importAdd({ title: "T", composer: "", analysis: analysis("old"), data: Buffer.from("old") }); s.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; PRAGMA user_version=1"); db.close();
+  const again = new Store(s.file), p = again.progress(); assert.equal(p.lessons.length, 1); assert.equal(p.imports[0].title, "T"); assert.equal(p.imports[0].ai, undefined); assert.deepEqual(p.collections, []); again.close();
+});
