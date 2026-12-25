@@ -11,7 +11,7 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: "0.1.0",
-    date: "2026-12-24",
+    date: "2026-12-25",
     highlights: [
       { category: "new", scope: "general", es: "Primera versión de Nodus Harmonia: aprende piano y música desde cero, en español, inglés, francés o portugués, gratis y sin conexión.", en: "First version of Nodus Harmonia: learn piano and music from scratch, in Spanish, English, French or Portuguese, free and offline." },
       { category: "new", scope: "practice", es: "Práctica con la partitura delante: la app espera a que toques la nota correcta o te acompaña al tempo que elijas, y marca aciertos y errores en cada nota.", en: "Practice with the score in front of you: the app waits for the right note or keeps the tempo you choose, and marks every note right or wrong." },
