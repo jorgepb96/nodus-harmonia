@@ -7,6 +7,8 @@ import { AI_COLLECTION, DEFAULT_SETTINGS, STUDY_COLLECTION, type Collection, typ
 import type { PracticeResult } from "../src/engine/practice";
 
 const SCHEMA = 3;
+/** Every lesson of the course; a test keeps it in step. */
+export const WHOLE_COURSE = 251;
 const DDL = `
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 CREATE TABLE pieces(piece TEXT PRIMARY KEY, favourite INTEGER NOT NULL DEFAULT 0, best REAL NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0,
@@ -164,9 +166,13 @@ export class Store {
   }
   lessonDone(id: string, stars: number) {
     this.tx(() => {
-      this.q("INSERT INTO lessons VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET stars=max(stars,excluded.stars)").run(id, this.now(), stars);
+      this.q("INSERT INTO lessons VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET at=iif(stars=0,excluded.at,at), stars=max(stars,excluded.stars)").run(id, this.now(), stars);
       this.award();
     });
+    return this.progress();
+  }
+  lessonsKnown(ids: string[]) {
+    this.tx(() => { this.q("DELETE FROM lessons WHERE stars=0").run(); for (const id of ids) this.q("INSERT OR IGNORE INTO lessons VALUES(?,0,0)").run(id); });
     return this.progress();
   }
   exerciseDone(type: string, level: number, right: number, total: number) {
@@ -191,11 +197,11 @@ export class Store {
   /** Achievements follow from the data, so they can never disagree with it. */
   private award() {
     const n = (sql: string) => Number((this.q(sql).get() as { n: number }).n ?? 0);
-    const lessons = n("SELECT count(*) n FROM lessons"), stars = n("SELECT count(*) n FROM pieces WHERE stars>0"), three = n("SELECT count(*) n FROM pieces WHERE stars=3");
+    const lessons = n("SELECT count(*) n FROM lessons WHERE stars>0"), course = n("SELECT count(*) n FROM lessons"), stars = n("SELECT count(*) n FROM pieces WHERE stars>0"), three = n("SELECT count(*) n FROM pieces WHERE stars=3");
     const hours = n("SELECT coalesce(sum(seconds),0) n FROM days") / 3600, right = n("SELECT coalesce(sum(right),0) n FROM exercises"), streak = this.streak();
     const types = n("SELECT count(DISTINCT type) n FROM exercises"), perfect = n("SELECT count(*) n FROM exercises WHERE best=100 AND level=3");
     const got: [string, boolean][] = [
-      ["first-lesson", lessons >= 1], ["lessons-10", lessons >= 10], ["lessons-40", lessons >= 40], ["course", lessons >= 85],
+      ["first-lesson", lessons >= 1], ["lessons-10", lessons >= 10], ["lessons-40", lessons >= 40], ["course", lessons >= 1 && course >= WHOLE_COURSE],
       ["first-piece", stars >= 1], ["pieces-10", stars >= 10], ["pieces-50", stars >= 50], ["three-stars", three >= 1], ["three-stars-10", three >= 10],
       ["streak-3", streak >= 3], ["streak-7", streak >= 7], ["streak-30", streak >= 30], ["streak-100", streak >= 100],
       ["hours-1", hours >= 1], ["hours-10", hours >= 10], ["hours-100", hours >= 100],

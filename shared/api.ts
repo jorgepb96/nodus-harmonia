@@ -24,8 +24,8 @@ export interface Settings {
   ai: AiSettings;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  language: "es", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
-  notes: "names", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full",
+  language: "en", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
+  notes: "letters", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full",
   output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
   countIn: true, latencyMs: 0,
   mic: { on: false, device: "", sensitivity: 0.5, headphones: false },
@@ -42,6 +42,7 @@ export interface LevelDay { day: string; levels: Record<string, number> }
 /** A whole pass as it was played; `notes` goes start, key, force, length, one after another. */
 export interface Take { at: number; accuracy: number; speed: number; mode: "wait" | "tempo"; hands: ("R" | "L")[]; stars: number; notes: number[] }
 export interface Takes { first: Take | null; last: Take | null }
+/** `stars` is 0, and `at` too, when it was known from before. */
 export interface LessonState { id: string; at: number; stars: number }
 export interface ExerciseStat { type: string; level: number; right: number; total: number; best: number; rounds: number; last: number }
 export interface ImportedPiece { id: string; title: string; composer: string; added: number; analysis: Analysis; license: string; source: string; pack: string; format: "mxl" | "musicxml"; ai?: Generated }
@@ -74,6 +75,8 @@ export interface Commands {
   sessionsOf: { in: { piece: string }; out: Session[] };
   pieceSet: { in: { piece: string; favourite?: boolean; speed?: number; bar?: number }; out: Progress };
   lessonDone: { in: { id: string; stars: number }; out: Progress };
+  /** The lessons one knew already: those of the list and no others. The ones done in the app are left alone. */
+  lessonsKnown: { in: { ids: string[] }; out: Progress };
   exerciseDone: { in: { type: string; level: number; right: number; total: number }; out: Progress };
   activityAdd: { in: { seconds: number }; out: { day: string; seconds: number } };
   importAdd: { in: ImportInput; out: { id: string; duplicate: boolean; progress: Progress } };

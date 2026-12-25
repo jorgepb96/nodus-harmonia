@@ -77,3 +77,9 @@ test("data of the first version are brought up to date without losing anything",
   const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; PRAGMA user_version=1"); db.close();
   const again = new Store(s.file), p = again.progress(); assert.equal(p.lessons.length, 1); assert.equal(p.imports[0].title, "T"); assert.equal(p.imports[0].ai, undefined); assert.deepEqual(p.collections, []); again.close();
 });
+test("what one knew before is kept apart from what is done in the app", () => {
+  const s = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-known-")), "a.db"));
+  s.lessonDone("beat", 3); let p = s.lessonsKnown(["beat", "staff", "lines"]); assert.deepEqual(p.lessons.map((l) => [l.id, l.stars]).sort(), [["beat", 3], ["lines", 0], ["staff", 0]]); assert.ok(!p.achievements.some((a) => a.id === "lessons-10"));
+  p = s.lessonsKnown(["lines"]); assert.deepEqual(p.lessons.map((l) => l.id).sort(), ["beat", "lines"]);
+  p = s.lessonDone("lines", 2); const l = p.lessons.find((x) => x.id === "lines")!; assert.equal(l.stars, 2); assert.ok(l.at > 0); s.close();
+});

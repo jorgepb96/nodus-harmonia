@@ -74,6 +74,6 @@ export function modelChoiceLabel(choice: ModelChoice) {
   return PROVIDERS[choice.provider].label + " · " + choice.model;
 }
 /** What the user has set up: providers, favourites and the model of each feature. Keys live apart, encrypted. */
-export interface AiSettings { remoteEnabled: boolean; profiles: Partial<Record<ApiProvider, ApiProfile>>; composer: ModelChoice | null; tutor: ModelChoice | null }
-export const DEFAULT_AI: AiSettings = { remoteEnabled: false, profiles: {}, composer: null, tutor: null };
+export interface AiSettings { /** False for whoever prefers the app without AI: its sections are not shown. */ wanted: boolean; remoteEnabled: boolean; profiles: Partial<Record<ApiProvider, ApiProfile>>; composer: ModelChoice | null; tutor: ModelChoice | null }
+export const DEFAULT_AI: AiSettings = { wanted: true, remoteEnabled: false, profiles: {}, composer: null, tutor: null };
 export interface AiStatus { encryptionAvailable: boolean; providers: Record<string, boolean> }

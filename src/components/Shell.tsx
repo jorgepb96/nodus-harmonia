@@ -55,7 +55,7 @@ export function Header({ unread, onBell, collapsed, onCollapse }: { unread: numb
 }
 const COLLECTIONS: Genre[] = ["classic", "folk", "xmas", "kids", "world", "anthem", "spiritual", "ragtime"];
 export function Sidebar({ onImport }: { onImport: () => void }) {
-  const t = useT(), lang = useLanguage(), { route, go, shelf, progress, marks, info } = useApp(), [open, setOpen] = useState(() => localStorage.getItem("harmonia.collections") !== "0"), here = route.at === "library" ? route : null, num = (n: number) => grouped(n, lang);
+  const t = useT(), lang = useLanguage(), { route, go, shelf, progress, marks, info, settings } = useApp(), ai = info.platform !== "web" && settings.ai.wanted, [open, setOpen] = useState(() => localStorage.getItem("harmonia.collections") !== "0"), here = route.at === "library" ? route : null, num = (n: number) => grouped(n, lang);
   const item = (r: Route, icon: ReactNode, label: string, on: boolean, right?: string, sub = false, wide = false) => <button type="button" data-nav={r.at} className={`nav-item ${sub ? "sub" : ""} ${wide ? "wide-only" : ""}`} title={label} aria-current={on ? "page" : undefined} onClick={() => go(r)}>{icon}<span>{label}</span>{right !== undefined && <small>{right}</small>}</button>;
   const count = (g: Genre) => shelf.works.filter((w) => w.genre === g).length, mine = count("mine"), loved = shelf.works.filter((w) => w.versions.some((v) => marks.favourite.has(v.id))).length;
   return (
@@ -65,8 +65,8 @@ export function Sidebar({ onImport }: { onImport: () => void }) {
         {item({ at: "course" }, <GraduationCap size={18} />, t("Curso", "Course"), route.at === "course" || route.at === "lesson", `${progress.lessons.length}/${LESSON_COUNT}`)}
         {item({ at: "exercises" }, <Dumbbell size={18} />, t("Ejercicios", "Exercises"), route.at === "exercises")}
         {item({ at: "technique" }, <Hand size={18} />, t("Técnica", "Technique"), route.at === "technique")}
-        {info.platform !== "web" && item({ at: "tutor" }, <Sparkles size={18} />, t("Tutor IA", "AI Tutor"), route.at === "tutor", undefined, false, true)}
-        {info.platform !== "web" && item({ at: "composer" }, <WandSparkles size={18} />, t("Compositor IA", "AI Composer"), route.at === "composer", undefined, false, true)}
+        {ai && item({ at: "tutor" }, <Sparkles size={18} />, t("Tutor IA", "AI Tutor"), route.at === "tutor", undefined, false, true)}
+        {ai && item({ at: "composer" }, <WandSparkles size={18} />, t("Compositor IA", "AI Composer"), route.at === "composer", undefined, false, true)}
         {item({ at: "progress" }, <ChartColumn size={18} />, t("Progreso", "Progress"), route.at === "progress")}
         {item({ at: "library" }, <LibraryBig size={18} />, t("Biblioteca", "Library"), route.at === "piece" || (here !== null && !here.genre && !here.only && !here.collection), num(shelf.works.length))}
         <div className="nav-group"><button type="button" aria-expanded={open} onClick={() => { setOpen(!open); localStorage.setItem("harmonia.collections", open ? "0" : "1"); }}><ChevronRight size={12} />{t("Colecciones", "Collections")}</button><Button icon title={t("Importar partituras", "Import scores")} aria-label={t("Importar partituras", "Import scores")} onClick={onImport}><Plus size={16} /></Button></div>

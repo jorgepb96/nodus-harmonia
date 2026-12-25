@@ -51,7 +51,7 @@ const vol = z.number().min(0).max(1);
 /* AI: keys stay here, encrypted; the window only ever learns whether there is one. */
 const provider = z.enum(Object.keys(PROVIDERS) as [ApiProvider, ...ApiProvider[]]), modelId = z.string().min(1).max(200);
 const choice = z.object({ provider, model: modelId, reasoning: z.string().regex(/^[\w-]{1,24}$/).optional() });
-const aiSettings = z.object({ remoteEnabled: z.boolean(), profiles: z.partialRecord(provider, z.object({ baseUrl: z.string().max(400), models: z.array(modelId).max(200) })), composer: choice.nullable(), tutor: choice.nullable() });
+const aiSettings = z.object({ wanted: z.boolean().default(true), remoteEnabled: z.boolean(), profiles: z.partialRecord(provider, z.object({ baseUrl: z.string().max(400), models: z.array(modelId).max(200) })), composer: choice.nullable(), tutor: choice.nullable() });
 const compose = z.object({
   language: z.enum(LANGUAGE_CODES), kind: z.enum(["piece", "study"]), idea: z.string().max(2000), level: z.number().int().min(1).max(IMPOSSIBLE), hands: z.enum(["both", "R", "L"]), seconds: z.number().min(10).max(360),
   tempo: z.enum(SPEEDS), meter: z.enum(METERS), tonic: z.enum(["auto", ...TONICS]), mode: z.enum(["auto", "major", "minor"]), styles: z.array(z.enum(STYLES)).max(STYLES.length), mood: z.enum(MOODS), focus: z.enum(FOCUS),
@@ -96,6 +96,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   sessionsOf: { schema: z.object({ piece: id }), run: (x) => store.sessionsOf(x.piece) },
   pieceSet: { schema: z.object({ piece: id, favourite: z.boolean().optional(), speed: z.number().min(0.1).max(3).optional(), bar: count.optional() }), run: (x) => store.setPiece(x) },
   lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(3) }), run: (x) => store.lessonDone(x.id, x.stars) },
+  lessonsKnown: { schema: z.object({ ids: z.array(id).max(1000) }), run: (x) => store.lessonsKnown(x.ids) },
   exerciseDone: { schema: z.object({ type: id, level: z.number().int().min(1).max(3), right: count, total: count }).refine((x) => x.right <= x.total), run: (x) => store.exerciseDone(x.type, x.level, x.right, x.total) },
   activityAdd: { schema: z.object({ seconds: z.number().min(0).max(600) }), run: (x) => store.addActivity(x.seconds) },
   importAdd: {
@@ -224,7 +225,6 @@ else {
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (["midi", "clipboard-sanitized-write"].includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
     try { store = new Store(path.join(userData, "harmonia.db")); }
     catch (e) { dialog.showErrorBox("Nodus Harmonia", translate(firstLanguage(app.getLocale()), e instanceof Error ? e.message : String(e))); app.quit(); return; }
-    const own = firstLanguage(app.getLocale()); if (!store.settings().onboarded && own !== "es" && !TESTS) store.setSettings({ language: own, notes: own === "en" ? "letters" : "names" });
     nativeTheme.themeSource = store.settings().theme;
     const mod = await import("electron-updater"), autoUpdater = mod.default?.autoUpdater ?? mod.autoUpdater;
     updates = new Updates(autoUpdater as unknown as NativeUpdater, {

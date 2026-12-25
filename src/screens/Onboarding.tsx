@@ -1,25 +1,93 @@
-import { LANGUAGES, LANGUAGE_CODES } from "../../shared/i18n";
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+/** The first minutes: language, what one already knows, a goal, the piano and whether to use AI. Everything can be changed later. */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Ear, Leaf, Sparkles } from "lucide-react";
+import { LANGUAGES, LANGUAGE_CODES, say } from "../../shared/i18n";
+import type { Language } from "../../shared/api";
+import { out, playSequence, synth } from "../audio";
+import { AiQuickSetup } from "../components/AiQuickSetup";
+import { Flag } from "../components/Flag";
 import { HarmoniaMark } from "../components/HarmoniaMark";
+import { LivingMark, type LivingMarkHandle } from "../components/LivingMark";
+import { KnownLessons } from "../components/KnownLessons";
+import { hear, StaffFigure } from "../components/Staff";
 import { Button, Segmented } from "../components/ui";
-import { useT } from "../i18n";
-import { LESSONS } from "../music/course";
+import { useLanguage, useT } from "../i18n";
+import { LESSON_COUNT, LESSONS, lessonOf, nextLesson } from "../music/course";
+import { shuffle } from "../music/exercises";
+import { experienceOf, knownLessons, knownLevel, nextQuestion, PLAYING, SUBJECTS, type Answers } from "../music/known";
 import { useApp } from "../state";
-import { AFFIRM, GOALS } from "./goals";
+import { GOALS } from "./goals";
 import { PianoTab } from "./Settings";
 
-/** Four short questions; every one can be changed later in Settings. */
+type Page = "language" | "playing" | "quiz" | "known" | "goal" | "piano" | "ai" | "model" | "end";
 export function Onboarding() {
-  const { settings, setSettings, go } = useApp(), t = useT(), [i, setI] = useState(0), end = (first: boolean) => { setSettings({ onboarded: true }); go(first && settings.experience === "none" ? { at: "lesson", id: LESSONS[0].id } : { at: "home" }); };
+  const { settings, setSettings, setProgress, progress, go, info, notify } = useApp(), t = useT(), lang = useLanguage();
+  const [page, setPage] = useState<Page>("language"), [playing, setPlaying] = useState<string | null>(null), [answers, setAnswers] = useState<Answers>([]), [edited, setEdited] = useState<Set<string> | null>(null), [ai, setAi] = useState<boolean | null>(null), top = useRef<HTMLDivElement>(null);
+  const plays = PLAYING.find((p) => p.id === playing)?.plays ?? 0, asks = playing !== null && playing !== "never", question = asks ? nextQuestion(answers, plays) : null, found = useMemo(() => knownLessons(playing ?? "never", answers), [playing, answers]), known = edited ?? new Set(found);
+  const pages: Page[] = ["language", "playing", ...(asks ? ["quiz", "known"] as Page[] : []), "goal", "piano", ...(info.platform !== "web" ? ["ai"] as Page[] : []), ...(ai && info.platform !== "web" ? ["model"] as Page[] : []), "end"], i = pages.indexOf(page);
+  const next = () => setPage(pages[i + 1]), done = useMemo(() => new Set(progress.lessons.filter((l) => l.stars > 0).map((l) => l.id)), [progress.lessons]);
+  const back = () => { out.silence(); if (page === "quiz" && answers.length) setAnswers(answers.slice(0, -1)); else if (page === "known") { setEdited(null); setAnswers(answers.slice(0, -1)); setPage("quiz"); } else setPage(pages[i - 1]); };
+  const level = knownLevel(playing ?? "never", [...known]), first = nextLesson([...known, ...done]) ?? LESSONS[0];
+  // The last answer opens the list by itself.
+  useEffect(() => { if (page === "quiz" && asks && !question) setPage("known"); }, [page, asks, question]);
+  useEffect(() => { top.current?.scrollTo({ top: 0 }); }, [page, answers.length]);
+  const answer = (ok: boolean) => { out.silence(); if (question) setAnswers([...answers, { ...question, ok }]); };
+  const finish = async () => {
+    out.silence(); const ids = asks ? [...known] : [];
+    try { setProgress(await window.harmonia.call("lessonsKnown", { ids })); } catch (e) { notify(e instanceof Error ? e.message : String(e), true); return; }
+    setSettings({ onboarded: true, experience: experienceOf(playing ?? "never"), placed: asks && ids.length ? { level, lesson: first.id, at: Date.now() } : { level: 0, lesson: "", at: 0 } }); go({ at: "home" }); go({ at: "lesson", id: first.id });
+  };
+  if (page === "end") return <Overture title={t("Tu aventura empieza aquí", "Your adventure begins here")} text={t("88 teclas por delante. La primera ya te está esperando.", "88 keys ahead of you. The first one is already waiting.")} lesson={t(first.es, first.en)} onStart={() => void finish()} onBack={() => setPage(pages[pages.length - 2])} />;
+  const nav = (o: { go?: () => void; label?: string; off?: boolean; none?: boolean; skip?: [string, () => void] } = {}) => <div className="row spread">{i > 0 ? <Button data-testid="back" onClick={back}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button> : <span />}<div className="row">{o.skip && <Button data-testid="skip" onClick={o.skip[1]}>{o.skip[0]}</Button>}{!o.none && <Button primary data-testid="next" disabled={o.off} onClick={o.go ?? next}>{o.label ?? t("Continuar", "Continue")}<ArrowRight size={17} /></Button>}</div></div>;
+  const foot: Record<Exclude<Page, "end">, () => React.ReactNode> = { language: () => nav(), playing: () => nav({ off: !playing }), quiz: () => nav({ none: true, skip: [t("Terminar las preguntas", "Finish the questions"), () => { out.silence(); setPage("known"); }] }), known: () => nav(), goal: () => nav(), piano: () => nav(), ai: () => nav({ off: ai === null }), model: () => nav({ off: !settings.ai.composer, ...(settings.ai.composer ? {} : { skip: [t("Ahora no", "Not now"), next] as [string, () => void] }) }) };
   return (
-    <main className="onboarding" data-step={i}><div className="card">
-      <ol className="steps" aria-label={`${i + 1} / 4`}>{[0, 1, 2, 3].map((k) => <li key={k} className={k < i ? "ok" : k === i ? "now" : ""} />)}</ol>
-      {i === 0 && <><HarmoniaMark size={84} /><h1>{t("Aprende piano, a tu ritmo", "Learn piano, at your own pace")}</h1><p className="lead">{t("Un curso desde cero, ejercicios y más de mil obras. Gratis, sin cuenta y sin conexión.", "A course from scratch, exercises and over a thousand works. Free, no account, no connection needed.")}</p><Segmented label={t("Idioma", "Language")} value={settings.language} onChange={(language) => setSettings({ language, notes: language === "en" ? "letters" : "names" })} options={LANGUAGE_CODES.map((value) => ({ value, label: LANGUAGES[value] }))} /></>}
-      {i === 1 && <><h1>{t("¿Has tocado antes?", "Have you played before?")}</h1><p className="lead">{t("Es solo para empezar. La app se irá ajustando a lo que tocas.", "It is just to begin with. The app will adjust to what you play.")}</p><div className="choices column">{AFFIRM.map(([v, es, en]) => <button type="button" key={v} aria-pressed={settings.experience === v} onClick={() => setSettings({ experience: v })}>{t(es, en)}{settings.experience === v && <Check size={18} />}</button>)}</div></>}
-      {i === 2 && <><h1>{t("¿Cuánto al día?", "How much a day?")}</h1><p className="lead">{t("Poco y a menudo funciona mejor que mucho de golpe.", "Little and often beats a lot at once.")}</p><Segmented label={t("Objetivo diario", "Daily goal")} value={settings.goalMinutes} onChange={(goalMinutes) => setSettings({ goalMinutes })} options={GOALS.slice(0, 6).map((n) => ({ value: n, label: `${n} min` }))} /></>}
-      {i === 3 && <><h1>{t("Conecta tu piano", "Connect your piano")}</h1><p className="lead">{t("Si aún no tienes, sigue adelante: puedes tocar en la pantalla o con el teclado del ordenador.", "If you do not have one yet, carry on: you can play on screen or with the computer keyboard.")}</p><PianoTab /></>}
-      <div className="row spread">{i > 0 ? <Button onClick={() => setI(i - 1)}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button> : <span />}{i === 3 && settings.experience !== "none" && <Button data-testid="skip-test" onClick={() => end(true)}>{t("Empezar sin prueba", "Start without the test")}</Button>}{i < 3 ? <Button primary onClick={() => setI(i + 1)}>{t("Continuar", "Continue")}<ArrowRight size={17} /></Button> : <Button primary onClick={() => { if (settings.experience === "none") end(true); else { setSettings({ onboarded: true }); go({ at: "placement" }); } }}>{settings.experience === "none" ? t("Empezar", "Start") : t("Hacer la prueba de nivel", "Take the level test")}<ArrowRight size={17} /></Button>}</div>
+    <main className="onboarding" data-page={page}><div className="card">
+      <header><HarmoniaMark size={64} /><ol className="steps" aria-label={`${i + 1} / ${pages.length}`}>{pages.map((k, n) => <li key={k} className={n < i ? "ok" : n === i ? "now" : ""} />)}</ol></header>
+      <div className="onboarding-body" ref={top}><div>
+      {page === "language" && <><h1>{t("Aprende piano, a tu ritmo", "Learn piano, at your own pace")}</h1><p className="lead">{t("Elige tu idioma", "Choose your language")}</p>
+        <div className="languages" role="radiogroup" aria-label={t("Idioma", "Language")}>{(["en", ...LANGUAGE_CODES.filter((l) => l !== "en")] as Language[]).map((l) => <button type="button" role="radio" key={l} lang={l} data-language={l} aria-checked={settings.language === l} onClick={() => setSettings({ language: l, notes: l === "en" ? "letters" : "names" })}><Flag of={l} /><b>{LANGUAGES[l]}</b><small>{say(l, "Aprende piano", "Learn piano")}</small>{settings.language === l && <Check size={18} />}</button>)}</div></>}
+      {page === "playing" && <><h1>{t("¿Qué tocas hoy?", "What can you play today?")}</h1><p className="lead">{t("Elige lo más difícil que te sale con comodidad. Después, unas preguntas rápidas afinarán el resto.", "Choose the hardest thing you play comfortably. A few quick questions will then fine-tune the rest.")}</p>
+        <div className="choices levels">{PLAYING.map((p) => <button type="button" key={p.id} data-playing={p.id} aria-pressed={playing === p.id} onClick={() => { if (p.id !== playing) { setPlaying(p.id); setAnswers([]); setEdited(null); } }}><span><b>{t(p.es, p.en)}</b>{p.hintEs && <small>{t(p.hintEs, p.hintEn)}</small>}</span>{playing === p.id && <Check size={18} />}</button>)}</div></>}
+      {page === "quiz" && question && <Ask key={`${question.subject}.${question.rung}`} at={question} n={answers.length} onAnswer={answer} />}
+      {page === "known" && <><h1>{known.size ? t("Esto ya te lo sabes", "You already know this") : t("Empiezas por el principio", "You begin at the beginning")}</h1><p className="lead">{t(`Nivel aproximado: ${level.toLocaleString(lang)} de 10. Hemos marcado ${known.size} de ${LESSON_COUNT} lecciones.`, `Approximate level: ${level.toLocaleString(lang)} of 10. ${known.size} of ${LESSON_COUNT} lessons are ticked.`)}</p><p className="muted">{t("Desmarca lo que quieras repasar. Con Mayús pulsada, cambias varias a la vez: haz clic en la primera y después en la última.", "Untick whatever you want to go over. Hold Shift to change several at once: click the first one, then the last.")}</p>
+        <KnownLessons known={known} done={done} onChange={setEdited} /><p className="muted">{t("Empezarás por", "You will begin with")}: <b>{t(first.es, first.en)}</b></p></>}
+      {page === "goal" && <><h1>{t("¿Cuánto al día?", "How much a day?")}</h1><p className="lead">{t("Poco y a menudo funciona mejor que mucho de golpe.", "Little and often beats a lot at once.")}</p><Segmented label={t("Objetivo diario", "Daily goal")} value={settings.goalMinutes} onChange={(goalMinutes) => setSettings({ goalMinutes })} options={GOALS.slice(0, 6).map((n) => ({ value: n, label: `${n} min` }))} /></>}
+      {page === "piano" && <><h1>{t("Conecta tu piano", "Connect your piano")}</h1><p className="lead">{t("Si aún no tienes, sigue adelante: puedes tocar en la pantalla o con el teclado del ordenador.", "If you do not have one yet, carry on: you can play on screen or with the computer keyboard.")}</p><PianoTab brief /></>}
+      {page === "ai" && <><h1>{t("¿Quieres usar inteligencia artificial?", "Do you want to use artificial intelligence?")}</h1><p className="lead">{t("El curso, la biblioteca y la práctica son iguales con y sin ella.", "The course, the library and practice are the same with and without it.")}</p>
+        <div className="ai-choice" role="radiogroup" aria-label={t("Inteligencia artificial", "Artificial intelligence")}>
+          <button type="button" role="radio" data-ai="yes" aria-checked={ai === true} onClick={() => { setAi(true); setSettings({ ai: { ...settings.ai, wanted: true } }); }}><Sparkles size={26} /><b>{t("Con IA", "With AI")}</b><span><strong>{t("Compositor", "Composer")}</strong> {t("Escribe piezas nuevas a partir de tu idea, tu nivel y los estilos que elijas.", "Writes new pieces from your idea, your level and the styles you choose.")}</span><span><strong>{t("Tutor", "Tutor")}</strong> {t("Prepara sesiones de ejercicios para lo que más te cuesta.", "Prepares exercise sessions for what you find hardest.")}</span><small>{t("Necesita una clave de un proveedor, que cobra por uso, o un modelo gratuito en tu ordenador.", "It needs a key from a provider, which charges for use, or a free model on your computer.")}</small></button>
+          <button type="button" role="radio" data-ai="no" aria-checked={ai === false} onClick={() => { setAi(false); setSettings({ ai: { ...settings.ai, wanted: false } }); }}><Leaf size={26} /><b>{t("Sin IA", "Without AI")}</b><span>{t(`Todo lo demás: ${LESSON_COUNT} lecciones, más de mil obras, técnica, ejercicios y tu progreso. Sin claves, sin costes y sin necesitar internet.`, `Everything else: ${LESSON_COUNT} lessons, over a thousand works, technique, exercises and your progress. No keys, no costs, no internet needed.`)}</span><small>{t("El Compositor y el Tutor no aparecerán en el menú.", "The Composer and the Tutor will not appear in the menu.")}</small></button></div>
+        <p className="muted" aria-live="polite">{ai === false ? t("Hecho. Si cambias de idea, actívala en Ajustes › IA.", "Done. If you change your mind, turn it on in Settings › AI.") : ""}</p></>}
+      {page === "model" && <><h1>{t("Conecta un modelo", "Connect a model")}</h1><p className="lead">{t("Pega la clave de tu proveedor y elige un modelo. También puedes hacerlo después, en Ajustes.", "Paste your provider’s key and choose a model. You can also do it later, in Settings.")}</p><AiQuickSetup /></>}
+      </div></div>
+      <footer>{foot[page]()}</footer>
+    </div></main>
+  );
+}
+function Ask({ at, n, onAnswer }: { at: { subject: number; rung: number }; n: number; onAnswer: (ok: boolean) => void}) {
+  const t = useT(), s = SUBJECTS[at.subject], q = s.rungs[at.rung], order = useMemo(() => { const all = q.options.map((_, k) => k); return s.own ? all : shuffle(all); }, [q, s]);
+  return <><p className="label">{t(...s.name)}<small>{t(`Pregunta ${n + 1}`, `Question ${n + 1}`)}</small></p><ol className="subjects" aria-hidden="true">{SUBJECTS.map((x, k) => <li key={x.id} className={k < at.subject ? "ok" : k === at.subject ? "now" : ""} />)}</ol><h1>{t(q.es, q.en)}</h1>
+    {q.staff && <StaffFigure example={q.staff} small label={t("Una nota en el pentagrama", "A note on the staff")} />}{q.hear && <Button className="hear" data-testid="hear" onClick={() => hear(q.hear!)}><Ear size={19} />{t("Escuchar", "Listen")}</Button>}
+    <div className="choices quiz">{order.map((k) => <button type="button" key={k} data-right={k === 0} onClick={() => onAnswer(k === 0)}>{t(...q.options[k])}</button>)}{!s.own && <button type="button" className="unsure" data-testid="unsure" onClick={() => onAnswer(false)}>{t("No lo sé", "I do not know")}</button>}</div></>;
+}
+const RUN = [48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84], STEP = 0.062, /** What the sound takes to come out, in milliseconds. */ LAG = 80;
+/** A quick scale up the keyboard: every note pulls its own tile of the circle, and the last chord sets all of it turning. */
+function Overture({ title, text, lesson, onStart, onBack }: { title: string; text: string; lesson: string; onStart: () => void; onBack: () => void }) {
+  const t = useT(), mark = useRef<LivingMarkHandle>(null), [lit, setLit] = useState(false);
+  useEffect(() => {
+    let on = true; const timers: ReturnType<typeof setTimeout>[] = [], end = RUN.length * STEP + 0.06;
+    const begin = () => {
+      if (!on) return; setLit(true); playSequence([...RUN.map((midi, k) => ({ midi, at: k * STEP, len: 0.16, vel: 58 + k * 2 })), { midi: [36, 48, 55, 64, 72, 79, 84], at: end, len: 2.8, vel: 88 }], 1);
+      RUN.forEach((m, k) => timers.push(setTimeout(() => mark.current?.strike(m, 0.7 + (0.6 * k) / RUN.length), LAG + k * STEP * 1000))); timers.push(setTimeout(() => mark.current?.burst(), LAG + end * 1000));
+    };
+    // The sound may still be loading; the picture does not wait for it for long.
+    void Promise.race([synth.load().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]).then(begin); return () => { on = false; timers.forEach(clearTimeout); out.silence(); };
+  }, []);
+  return (
+    <main className="onboarding" data-page="end"><div className={`card overture ${lit ? "lit" : ""}`}>
+      <LivingMark size={190} handle={mark} /><h1>{title}</h1><p className="lead">{text}</p>
+      <div className="row center"><Button data-testid="back" onClick={onBack}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button><Button primary className="big" data-testid="begin" onClick={onStart}>{t("Empezar", "Begin")}<ArrowRight size={18} /></Button></div><p className="muted small">{t("Primera lección", "First lesson")}: {lesson}</p>
+      <div className="overture-keys" aria-hidden="true">{RUN.map((m, k) => <i key={m} style={{ animationDelay: `${LAG + k * STEP * 1000}ms` }}>{![4, 11].includes(m % 12) && k < RUN.length - 1 && <b />}</i>)}</div>
     </div></main>
   );
 }
