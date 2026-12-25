@@ -16,7 +16,7 @@ import { LESSON_COUNT, lessonOf } from "./music/course";
 export type Route =
   | { at: "home" } | { at: "course"; stage?: Stage; module?: string } | { at: "theory"; topic?: string } | { at: "lesson"; id: string; /** Where one was, on coming back from a piece. */ step?: number; done?: Record<number, boolean> } | { at: "placement" } | { at: "exercises"; type?: string; level?: 1 | 2 | 3 } | { at: "technique"; family?: Family } | { at: "progress" }
   | { at: "library"; genre?: string; text?: string; only?: string; collection?: string } | { at: "piece"; work: string; version?: string }
-  | { at: "practice"; version: string; from?: number; to?: number; hands?: ("R" | "L")[]; mode?: "listen" | "wait" | "tempo"; speed?: number; loop?: boolean }
+  | { at: "practice"; version: string; from?: number; to?: number; hands?: ("R" | "L")[]; mode?: "listen" | "wait" | "tempo"; speed?: number; loop?: boolean; /** Opened from a lesson, to which it goes back. */ lesson?: boolean }
   | { at: "settings"; tab?: string } | { at: "composer"; preset?: Partial<ComposeRequest>; collection?: string } | { at: "tutor"; session?: number };
 export interface AppState {
   info: AppInfo; settings: Settings; setSettings: (p: Partial<Settings>) => void;

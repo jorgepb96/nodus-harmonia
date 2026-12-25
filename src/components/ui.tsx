@@ -39,8 +39,8 @@ export function Switch({ checked, onChange, label, hint, id }: { checked: boolea
 export function Stars({ n, size = 16 }: { n: number; size?: number }) {
   const t = useT();
   return (
-    <span className="stars" role="img" aria-label={`${n} ${t("de 3 estrellas", "of 3 stars")}`}>
-      {[0, 1, 2].map((i) => <svg key={i} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true"><path className={i < n ? "on" : ""} d="M10 1.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 15l-5.2 2.8 1-5.9L1.5 7.8l5.9-.8z" /></svg>)}
+    <span className="stars" role="img" aria-label={`${n} ${t("de 5 estrellas", "of 5 stars")}`}>
+      {[0, 1, 2, 3, 4].map((i) => <svg key={i} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true"><path className={i < n ? "on" : ""} d="M10 1.6l2.6 5.4 5.9.8-4.3 4.1 1 5.9L10 15l-5.2 2.8 1-5.9L1.5 7.8l5.9-.8z" /></svg>)}
     </span>
   );
 }

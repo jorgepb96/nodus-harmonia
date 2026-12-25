@@ -36,6 +36,6 @@ export function Goal() {
   const ear = g.skill === "reading" || g.skill === "rhythm";
   return <section className="panel next-goal" data-level={g.level}><h2>{t("Tu próxima meta", "Your next goal")}</h2><p><b>{t(`Nivel ${g.level}`, `Level ${g.level}`)}</b> · {t(`vas por ${profile.overall.toLocaleString(lang)}`, `you are at ${profile.overall.toLocaleString(lang)}`)}</p><div className="bar"><i style={{ width: `${Math.round(g.share * 100)}%` }} /></div>
     <p className="muted">{t("Lo que más te acerca:", "What brings you closest:")}</p>
-    <ul className="facts-list">{g.pieces < PIECES_FOR_LEVEL && <li><Music size={18} /><button type="button" className="link" onClick={() => go({ at: "library" })}>{t(`Piezas de nivel ${g.level} con dos estrellas: ${g.pieces} de ${PIECES_FOR_LEVEL}`, `Level ${g.level} pieces with two stars: ${g.pieces} of ${PIECES_FOR_LEVEL}`)}</button></li>}
+    <ul className="facts-list">{g.pieces < PIECES_FOR_LEVEL && <li><Music size={18} /><button type="button" className="link" onClick={() => go({ at: "library" })}>{t(`Piezas de nivel ${g.level} con cuatro estrellas: ${g.pieces} de ${PIECES_FOR_LEVEL}`, `Level ${g.level} pieces with four stars: ${g.pieces} of ${PIECES_FOR_LEVEL}`)}</button></li>}
       <li><TrendingUp size={18} /><button type="button" className="link" onClick={() => go({ at: ear ? "exercises" : "technique" })}>{t("Tu parte más floja:", "Your weakest part:")} {t(...SKILL_NAMES[g.skill]).toLowerCase()}</button></li></ul></section>;
 }

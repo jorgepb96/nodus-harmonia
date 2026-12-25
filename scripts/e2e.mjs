@@ -115,7 +115,7 @@ for (let k = 0; k < SHARDS; k++) part(`lessons ${k + 1}/${SHARDS}`, async (h) =>
       await until("saved", async () => (await call(page, "progress")).lessons.some((l) => l.id === id)); await page.keyboard.press("Escape"); await page.waitForSelector("[data-lesson]");
     } catch (e) { bad.push(`${id}: ${e.message.replace(/\s+/g, " ").slice(0, 300)}`); await page.screenshot({ path: `test-results/e2e/lesson-${id}.png` }); await page.evaluate(() => window.__go({ at: "course" })); await page.waitForSelector("[data-lesson]"); }
   }
-  assert.deepEqual(bad, []); const stars = (await call(page, "progress")).lessons.filter((l) => !skipped.has(l.id)).map((l) => l.stars); assert.ok(stars.every((s) => s === 3), `stars ${stars}`);
+  assert.deepEqual(bad, []); const stars = (await call(page, "progress")).lessons.filter((l) => !skipped.has(l.id)).map((l) => l.stars); assert.ok(stars.every((s) => s === 5), `stars ${stars}`);
 }, { seconds: 600 });
 const tap = (page, keys, vel = 80, gap = 45) => page.evaluate(async ([keys, vel, gap]) => { for (const m of keys) { window.__piano.on(m, typeof vel === "number" ? vel : m >= 60 ? vel[0] : vel[1]); await new Promise((r) => setTimeout(r, gap)); window.__piano.off(m); } }, [keys, vel, gap]);
 async function drill(page) {
@@ -207,7 +207,7 @@ part("practice guided", async (h) => {
   const { page } = h; await practise(page, "estrellita"); await group(page, "Modo", "Guiado");
   for (const [hand, label] of [["R", "Derecha"], ["L", "Izquierda"], ["RL", "Ambas"]]) {
     await group(page, "Manos", label); await page.getByTestId("play").click(); await until("running", async () => (await data(page, ".practice", "running")) === "true"); await playGuided(page, { wrongEvery: hand === "RL" ? 10 : 0 }); await page.waitForSelector(".result");
-    const s = (await call(page, "progress")).recent[0].result; assert.deepEqual([...s.hands].sort(), hand.split("").sort()); assert.equal(s.hit, s.total); assert.equal(s.stars, 3, JSON.stringify(s)); if (hand !== "RL") assert.equal(s.accuracy, 100); else assert.ok(s.wrong > 0 && s.accuracy < 100);
+    const s = (await call(page, "progress")).recent[0].result; assert.deepEqual([...s.hands].sort(), hand.split("").sort()); assert.equal(s.hit, s.total); assert.equal(s.stars, 5, JSON.stringify(s)); if (hand !== "RL") assert.equal(s.accuracy, 100); else assert.ok(s.wrong > 0 && s.accuracy < 100);
     await page.getByRole("button", { name: "Ver la partitura" }).click();
   }
   // It waits: a wrong key does not move it, half a chord neither.
@@ -223,8 +223,8 @@ async function inTime(h, o) {
   if (!o.whole) { await page.getByLabel("Más opciones").click(); await page.getByLabel("Desde el compás").fill("1"); await page.getByLabel("Hasta el compás").fill("4"); await page.getByLabel("Más opciones").click(); const loop = page.getByLabel("Repetir", { exact: true }); if ((await loop.getAttribute("aria-pressed")) === "true") await loop.click(); }
   await page.getByTestId("play").click(); await until("counting in", async () => (await data(page, ".practice", "active")) === "true"); await playInTime(page, o); await page.waitForSelector(".result", { timeout: 15000 }); return (await call(page, "progress")).recent[0].result;
 }
-part("in time well", async (h) => { const r = await inTime(h, {}); assert.ok(r.accuracy >= 97 && r.rhythm >= 90 && r.stars === 3 && Math.abs(r.biasMs) < 30, JSON.stringify({ ...r, bars: 0 })); });
-part("in time with holes", async (h) => { const r = await inTime(h, { skip: 3 }); assert.ok(r.missed > 5 && r.stars < 3 && r.accuracy < 80, JSON.stringify({ ...r, bars: 0 })); });
+part("in time well", async (h) => { const r = await inTime(h, {}); assert.ok(r.accuracy >= 97 && r.rhythm >= 90 && r.stars === 5 && Math.abs(r.biasMs) < 30, JSON.stringify({ ...r, bars: 0 })); });
+part("in time with holes", async (h) => { const r = await inTime(h, { skip: 3 }); assert.ok(r.missed > 5 && r.stars < 5 && r.accuracy < 80, JSON.stringify({ ...r, bars: 0 })); });
 part("in time but late", async (h) => { const r = await inTime(h, { off: 110 }); assert.ok(r.biasMs > 70 && r.rhythm < 80, JSON.stringify({ ...r, bars: 0 })); });
 part("practice options", async (h) => {
   const { page } = h; await practise(page, "estrellita"); const speed = async () => Number(await data(page, ".practice", "speed"));
@@ -290,6 +290,23 @@ part("technique", async (h) => {
   // It also shows in the history.
   await page.evaluate(() => window.__go({ at: "progress" })); await page.waitForSelector(".page"); await page.screenshot({ path: "test-results/e2e/technique-progress.png", fullPage: true }); assert.match(await page.locator(".page").innerText(), /la menor armónica/);
 }, { seconds: 240 });
+/** Off, everything stays as it is; on, only what went without a slip moves on. */
+part("auto advance", async (h) => {
+  const { page } = h, at = () => page.locator(".step").getAttribute("data-step"), lesson = async (id, step) => { await page.evaluate(([id, step]) => window.__go({ at: "lesson", id, step }), [id, step]); await until(`step ${step}`, async () => (await at()) === String(step)); await page.waitForTimeout(400); };
+  const done = async () => (await page.locator(".step").getAttribute("data-done")) === "true", toggle = () => page.locator("label.switch", { has: page.locator("#auto-next") });
+  await lesson("do-re-mi", 1); await tap(page, [60]); await until("done", done); await page.waitForTimeout(3800); assert.equal(await at(), "1", "off, it stays"); assert.equal(await page.locator(".auto-next").count(), 0);
+  await toggle().click(); await until("kept", async () => (await call(page, "settingsGet")).autoNext === true); await page.screenshot({ path: "test-results/e2e/auto-off.png" });
+  await page.getByTestId("lesson-next").click(); await until("step 2", async () => (await at()) === "2"); await page.waitForTimeout(300); await tap(page, [62]); await page.waitForSelector(".auto-next"); await page.screenshot({ path: "test-results/e2e/auto-lesson.png" }); await until("goes on by itself", async () => (await at()) === "3", 5000);
+  // With a slip it stays, and playing again while it counts means staying too.
+  await page.waitForTimeout(300); await tap(page, [60]); await tap(page, [64]); await until("done with a slip", done); await page.waitForTimeout(3600); assert.equal(await at(), "3");
+  await lesson("first-song", 2); await page.waitForSelector(".play-staff[data-running=true]"); await page.waitForTimeout(300); await tap(page, [64, 64, 65, 67], 80, 160); await page.waitForSelector(".auto-next"); await page.waitForTimeout(700); await tap(page, [64]); await until("it stops counting", async () => !(await page.locator(".auto-next").count())); await page.waitForTimeout(3300); assert.equal(await at(), "2");
+  // Questions: the next one comes after a right answer and waits after a wrong one.
+  await page.evaluate(() => window.__go({ at: "exercises", type: "name", level: 1 })); await page.waitForSelector(".drill"); const dots = () => page.locator(".dots .ok, .dots .bad").count(), answer = async (ok) => { const k = JSON.parse(await page.locator(".drill").getAttribute("data-answer")).choice; await page.locator(".choices button").nth(ok ? k : k ? 0 : 1).click(); };
+  await answer(true); await until("a new question", async () => (await dots()) === 1 && (await page.locator(".drill").getAttribute("data-done")) === "false", 4000); await answer(false); await page.waitForTimeout(2200); assert.equal(await page.locator(".drill").getAttribute("data-done"), "true"); await page.screenshot({ path: "test-results/e2e/auto-exercises.png" });
+  // A study played without slips opens the one after it.
+  await page.evaluate(() => window.__go({ at: "practice", version: "st.five.step.0.M.p.1", mode: "wait", hands: ["R"] })); await page.waitForSelector(".practice[data-ready=true]"); await page.getByTestId("play").click(); await until("on", async () => (await data(page, ".practice", "running")) === "true"); await playGuided(page); await page.waitForSelector(".result .auto-next"); await page.screenshot({ path: "test-results/e2e/auto-result.png" });
+  await until("the next study", async () => (await data(page, ".practice", "version")) === "st.five.third.0.M.p.1", 8000);
+}, { seconds: 240 });
 part("suggestions", async (h) => {
   const { page } = h; await inTime(h, { skip: 2, whole: true }); const kinds = await page.locator("[data-suggestion]").evaluateAll((l) => l.map((x) => x.dataset.suggestion)); assert.ok(kinds.includes("passage") && (kinds.includes("hand") || kinds.includes("slower")), String(kinds));
   await page.locator("[data-suggestion=passage]").click(); await until("the passage starts", async () => (await data(page, ".practice", "active")) === "true"); assert.equal(await page.locator(".range-chip").count(), 1); assert.equal(await page.getByLabel("Repetir", { exact: true }).getAttribute("aria-pressed"), "true");
@@ -306,6 +323,12 @@ part("piano", async (h) => {
   // Unplugged half way: nothing breaks, and it goes on when it returns.
   await page.getByRole("button", { name: "Ver la partitura" }).click(); await page.getByTestId("play").click(); await playGuided(page, { max: 5 }); await page.evaluate(() => window.__piano.unplug()); await page.waitForTimeout(150); await page.evaluate(() => window.__piano.plug()); await page.waitForTimeout(150); const hit = Number(await data(page, ".practice", "hit")); await playGuided(page, { max: 5 }); assert.ok(Number(await data(page, ".practice", "hit")) > hit);
 });
+/** The other parts replace what the browser offers with a simulated piano: this one asks the real one, which may have no ports but must never be refused by the app. */
+part("piano allowed", async (h) => {
+  const answer = await h.page.evaluate(() => Navigator.prototype.requestMIDIAccess.call(navigator, { sysex: false }).then(() => "ok", (e) => `${e.name}: ${e.message}`));
+  assert.ok(!/NotAllowed|Security|permission/i.test(answer), answer);
+  for (const name of ["midi", "microphone"]) assert.equal(await h.page.evaluate((n) => navigator.permissions.query({ name: n }).then((r) => r.state), name), "granted", name);
+}, { piano: false });
 part("without a piano", async (h) => {
   const { page } = h; await practise(page, "estrellita"); await group(page, "Modo", "Guiado"); await group(page, "Manos", "Derecha"); assert.equal(await page.locator(".no-piano").count(), 1); await page.getByTestId("play").click(); await until("waits", async () => (await data(page, ".practice", "next")) !== "");
   const LETTERS = "KeyA KeyW KeyS KeyE KeyD KeyF KeyT KeyG KeyY KeyH KeyU KeyJ KeyK".split(" "); let base = 60;
@@ -409,8 +432,8 @@ async function sixWeeks(h) {
   const level = (id) => catalog.works.flatMap((w) => w.versions).find((v) => v.id === id).bars, add = db.prepare("INSERT INTO sessions(piece,at,result) VALUES(?,?,?)");
   const pass = (piece, ago, accuracy, stars, bad = [], o = {}) => { const n = level(piece), bars = Array.from({ length: n }, (_, i) => ({ written: i, hit: bad.includes(i) ? 3 : 8, total: 8, wrong: 0, offMs: 0 })); add.run(piece, noon(ago), JSON.stringify({ mode: "tempo", hands: ["R"], speed: 0.8, from: 0, to: n - 1, total: n * 8, hit: Math.round(n * 8 * accuracy / 100), missed: 0, wrong: 0, accuracy, rhythm: 85, dynamics: null, pedal: null, score: accuracy, stars, biasMs: 5, bars, seconds: 60, whole: true, ...o })); };
   const [mine, sore] = [catalog.works.find((w) => w.id === "greensleeves"), catalog.works.find((w) => w.id === "beethoven-fur-elise")].map((w) => w.versions[0].id);
-  pass(mine, 30, 62, 1); pass(mine, 12, 97, 3); pass(sore, 9, 58, 0); pass(sore, 1, 84, 2, [4, 5]);
-  const piece = db.prepare("INSERT INTO pieces(piece,best,stars,plays,seconds,last,speed) VALUES(?,?,?,2,120,?,0.8)"); piece.run(mine, 97, 3, noon(12)); piece.run(sore, 84, 2, noon(1));
+  pass(mine, 30, 62, 2); pass(mine, 12, 97, 5); pass(sore, 9, 58, 1); pass(sore, 1, 84, 4, [4, 5]);
+  const piece = db.prepare("INSERT INTO pieces(piece,best,stars,plays,seconds,last,speed) VALUES(?,?,?,2,120,?,0.8)"); piece.run(mine, 97, 5, noon(12)); piece.run(sore, 84, 4, noon(1));
   db.prepare("INSERT INTO reviews VALUES(?,0,?,?,0,?)").run(mine, day0 - 9 * DAY, noon(12), noon(12));
   const d = db.prepare("INSERT INTO days VALUES(?,?)"), l = db.prepare("INSERT INTO levels VALUES(?,?)"); for (let k = 41; k >= 1; k--) { if (new Date(noon(k)).getDay() % 6 !== 0) d.run(key(noon(k)), 600 + ((k * 137) % 700)); if (k % 3 === 0) l.run(key(noon(k)), JSON.stringify({ overall: 2.9 - k * 0.03, right: 3 - k * 0.03, left: 2.4 - k * 0.02, reading: 2.6 - k * 0.025, rhythm: 2.8 - k * 0.03 })); }
   db.close(); await h.page.reload(); await h.page.waitForSelector(".app"); await h.page.evaluate(() => window.__piano.plug()); return { mine, sore };

@@ -56,3 +56,11 @@ test("examples: whole bars, voices of the same length, sound for every note", ()
   }
 }));
 test("the pieces offered after each module are in the library", () => { const have = new Set(catalog.works.map((w) => w.work)); for (const m of COURSE) for (const p of m.pieces) assert.ok(have.has(p), `${m.id}: ${p}`); });
+test("somebody who has never played begins with the right hand, and the left one is shown before it is asked for", () => {
+  let shown = false;
+  for (const l of LESSONS.slice(0, 32)) for (const s of l.steps) {
+    if (s.fingers === "L" || s.fingers === "both") shown = true;
+    if (s.staff?.l && s.do !== "read") assert.ok(shown, `${l.id} asks for the left hand before showing it`);
+    if (l.index < 13) assert.ok(!s.staff?.l, `${l.id} has a left hand on the page`);
+  }
+});

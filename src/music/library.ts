@@ -1,4 +1,5 @@
 /** The catalogue that ships with the app, plus the player's own scores. */
+import { MAX_STARS } from "../../shared/stars.ts";
 import type { ImportedPiece, Language } from "../../shared/api";
 import { fitsIn, type PianoKeys } from "../engine/fit.ts";
 import type { PieceFacts } from "../engine/coach";
@@ -90,8 +91,8 @@ export class Shelf {
       if (!s) continue;
       const vs = w.versions, stars = Math.max(-1, ...vs.map((v) => m.stars.get(v.id) ?? -1));
       if (q.only === "favourites" && !vs.some((v) => m.favourite.has(v.id))) continue;
-      if (q.only === "started" && !(stars >= 0 && stars < 3)) continue;
-      if (q.only === "mastered" && stars !== 3) continue;
+      if (q.only === "started" && !(stars >= 0 && stars < MAX_STARS)) continue;
+      if (q.only === "mastered" && stars !== MAX_STARS) continue;
       if (q.only === "new" && stars >= 0) continue;
       if (q.only === "mine" && !w.mine) continue;
       const version = vs.find((v) => this.fits(v, q));

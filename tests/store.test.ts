@@ -7,7 +7,7 @@ import type { PracticeResult } from "../src/engine/practice";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-store-")); let n = 0;
 const DAY = 86400000;
 const open = (now = () => Date.now()) => new Store(path.join(dir, `${++n}`, "db.sqlite"), now);
-const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R"], speed: 1, from: 0, to: 3, total: 10, hit: 10, missed: 0, wrong: 0, accuracy: 100, rhythm: 90, dynamics: null, pedal: null, score: 97, stars: 3, biasMs: 1, bars: [], seconds: 31.4, ...o });
+const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R"], speed: 1, from: 0, to: 3, total: 10, hit: 10, missed: 0, wrong: 0, accuracy: 100, rhythm: 90, dynamics: null, pedal: null, score: 97, stars: 5, biasMs: 1, bars: [], seconds: 31.4, ...o });
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test("settings merge deeply and survive closing", () => {
@@ -17,7 +17,7 @@ test("settings merge deeply and survive closing", () => {
 });
 test("the best result is kept whatever comes after", () => {
   const s = open(); s.addSession("a", res()); const p = s.addSession("a", res({ score: 40, stars: 0, speed: 0.6 })).pieces[0];
-  assert.equal(p.best, 97); assert.equal(p.stars, 3); assert.equal(p.plays, 2); assert.equal(p.speed, 0.6); assert.equal(p.seconds, 62); assert.equal(s.sessionsOf("a").length, 2); assert.equal(s.sessionsOf("a")[0].result.score, 40); s.close();
+  assert.equal(p.best, 97); assert.equal(p.stars, 5); assert.equal(p.plays, 2); assert.equal(p.speed, 0.6); assert.equal(p.seconds, 62); assert.equal(s.sessionsOf("a").length, 2); assert.equal(s.sessionsOf("a")[0].result.score, 40); s.close();
 });
 test("favourites and the place do not invent results", () => {
   const s = open(), p = s.setPiece({ piece: "b", favourite: true }).pieces[0]; assert.equal(p.favourite, true); assert.equal(p.plays, 0); assert.equal(p.stars, 0); assert.equal(s.setPiece({ piece: "b", favourite: false }).pieces[0].favourite, false); s.close();
@@ -48,7 +48,7 @@ test("imported scores: stored whole, never twice, removed with their results", (
 });
 test("a backup is complete and restoring it brings everything back", () => {
   const s = open(); s.addSession("a", res()); s.lessonDone("l", 2); const b = path.join(dir, "copy.harmonia"); s.backup(b);
-  s.reset(); assert.equal(s.progress().lessons.length, 0); s.restore(b); assert.equal(s.progress().lessons.length, 1); assert.equal(s.progress().pieces[0].stars, 3); s.close();
+  s.reset(); assert.equal(s.progress().lessons.length, 0); s.restore(b); assert.equal(s.progress().lessons.length, 1); assert.equal(s.progress().pieces[0].stars, 5); s.close();
 });
 test("a broken or foreign file is refused and the data stay as they were", () => {
   const s = open(); s.lessonDone("l", 2); const bad = path.join(dir, "bad"); fs.writeFileSync(bad, "nothing"); assert.throws(() => s.restore(bad), /no es una copia válida/);
@@ -86,4 +86,11 @@ test("what one knew before is kept apart from what is done in the app", () => {
   s.lessonDone("beat", 3); let p = s.lessonsKnown(["beat", "staff", "lines"]); assert.deepEqual(p.lessons.map((l) => [l.id, l.stars]).sort(), [["beat", 3], ["lines", 0], ["staff", 0]]); assert.ok(!p.achievements.some((a) => a.id === "lessons-10"));
   p = s.lessonsKnown(["lines"]); assert.deepEqual(p.lessons.map((l) => l.id).sort(), ["beat", "lines"]);
   p = s.lessonDone("lines", 2); const l = p.lessons.find((x) => x.id === "lines")!; assert.equal(l.stars, 2); assert.ok(l.at > 0); s.close();
+});
+test("three stars become five, by the best mark of each piece", () => {
+  const s = open(); for (const [id, score, stars] of [["a", 97, 3], ["b", 84, 2], ["c", 74, 1], ["d", 61, 1], ["e", 30, 0]] as const) s.addSession(id, res({ score, stars, whole: true }), [1, 2]); s.lessonDone("beat", 3); s.lessonDone("rests", 2); s.lessonDone("lines", 1); s.lessonsKnown(["staff"]); s.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("PRAGMA user_version=4"); db.close();
+  const t = new Store(s.file), p = t.progress(), of = (l: { stars: number }[], k: string) => Object.fromEntries(l.map((x) => [(x as unknown as Record<string, string>)[k], x.stars]));
+  assert.deepEqual(of(p.pieces, "piece"), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.deepEqual(of(p.lessons, "id"), { beat: 5, rests: 3, lines: 2, staff: 0 });
+  assert.deepEqual(Object.fromEntries(p.recent.map((x) => [x.piece, x.result.stars])), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.equal(t.takesOf("a").first!.stars, 5); t.close();
 });

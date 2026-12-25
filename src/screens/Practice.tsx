@@ -16,7 +16,9 @@ import type { Mode } from "../engine/session";
 import { countBeats } from "../engine/player";
 import { playedRange, type Sheet } from "../engine/sheet";
 import { useLanguage, useT } from "../i18n";
-import { isStudy } from "../music/studies";
+import { isStudy, nextInOrder, studyFound } from "../music/studies";
+import { startFor } from "../engine/coach";
+import { AutoSwitch } from "../components/AutoSwitch";
 import { listen, readScore } from "../listen";
 import { noteName, points } from "../music/theory";
 import { usePractice } from "../practice";
@@ -25,7 +27,7 @@ import { Result } from "./Result";
 
 type Range = { from: number; to: number } | null;
 export function Practice({ route }: { route: Extract<Route, { at: "practice" }> }) {
-  const { shelf, settings, setSettings, setProgress, go, back, notify, progress, info } = useApp(), t = useT(), lang = useLanguage(), midi = useMidi(), ear = useMic().on, found = shelf.byVersion.get(route.version);
+  const { shelf, settings, setSettings, setProgress, go, back, stay, notify, progress, profile, info } = useApp(), t = useT(), lang = useLanguage(), midi = useMidi(), ear = useMic().on, found = shelf.byVersion.get(route.version);
   const [model, setModel] = useState<ScoreModel | null>(null), [pages, setPages] = useState<string[]>([]), [failed, setFailed] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(route.mode ?? "wait"), [hands, setHands] = useState<HandName[]>(route.hands ?? ["R", "L"]), [speed, setSpeed] = useState(route.speed ?? 1), [range, setRange] = useState<Range>(route.from !== undefined ? { from: route.from, to: route.to ?? route.from } : null);
   const [loop, setLoop] = useState(route.loop ?? false), [metronome, setMetronome] = useState(false), [accompany, setAccompany] = useState(true), [adaptive, setAdaptive] = useState(true), [panel, setPanel] = useState(false), [result, setResult] = useState<PracticeResult | null>(null), [turn, setTurn] = useState<PracticeResult | null>(null);
@@ -87,7 +89,7 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
     setTimeout(() => void p.start(), 250);
   }, [go, model, mode, p, id]);
   if (!found) return <main className="page"><div className="empty"><h2>{t("Esta partitura ya no está", "This score is no longer here")}</h2><Button primary onClick={() => go({ at: "library" })}>{t("Ir a la biblioteca", "Go to the library")}</Button></div></main>;
-  const title = titleOf(found.work, lang), nm = (m: number) => noteName(m, lang, settings.notes), next = p.session.current?.next ?? [], bpm = Math.round((model?.tempo[0]?.bpm ?? found.version.bpm) * live.speed), last = live.last, total = p.session.current?.judge?.expected.length ?? 0;
+  const title = titleOf(found.work, lang), follows = nextInOrder(found.version.id), after = route.lesson ? leave : follows ? () => { const s = startFor(profile, studyFound(follows)!.version, progress.recent.find((x) => x.piece === follows)?.result); stay({ at: "practice", version: follows, mode: s.mode, hands: s.hands, speed: s.speed }); } : undefined, nm = (m: number) => noteName(m, lang, settings.notes), next = p.session.current?.next ?? [], bpm = Math.round((model?.tempo[0]?.bpm ?? found.version.bpm) * live.speed), last = live.last, total = p.session.current?.judge?.expected.length ?? 0;
   const hint = live.count > 0 ? "" : mode === "listen" ? (live.running ? t("Escucha y sigue la partitura con la vista.", "Listen and follow the score with your eyes.") : t("Pulsa para escuchar. Toca un compás para empezar desde ahí.", "Press play to listen. Click a bar to start from there."))
     : !live.active ? (mode === "wait" ? t("Pulsa empezar y toca la primera nota: la app te espera.", "Press start and play the first note: the app waits for you.") : t("Pulsa empezar: sonará un compás de entrada.", "Press start: you will hear one bar of count-in."))
     : last?.state === "wrong" ? `${t("Tocaste", "You played")} ${nm(last.midi)}${next.length ? `. ${t("Busca", "Look for")} ${next.map((n) => nm(n.midi)).join(" + ")}` : ""}`
@@ -117,6 +119,7 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
         {panel && <div className="pr-panel card">
           <h2>{t("Fragmento", "Passage")}</h2><div className="row">{(["from", "to"] as const).map((k) => <label className="field" key={k}><span>{k === "from" ? t("Desde el compás", "From bar") : t("Hasta el compás", "To bar")}</span><input type="number" min={1} max={model?.writtenMeasures ?? 1} value={(range?.[k] ?? (k === "from" ? 0 : (model?.writtenMeasures ?? 1) - 1)) + 1} onChange={(e) => { const v = Math.max(0, Math.min((model?.writtenMeasures ?? 1) - 1, Number(e.target.value) - 1)), r = range ?? { from: 0, to: (model?.writtenMeasures ?? 1) - 1 }; if (Number.isFinite(v) && e.target.value) setRange(k === "from" ? { from: v, to: Math.max(v, r.to) } : { from: Math.min(v, r.from), to: v }); }} /></label>)}</div>
           <Switch label={t("La app toca la otra mano", "The app plays the other hand")} checked={accompany} onChange={setAccompany} /><Switch label={t("Tempo que se adapta", "Tempo that adapts")} hint={t("Baja si te atascas y sube cuando vas seguro.", "It eases off when you struggle and picks up when you are sure.")} checked={adaptive} onChange={setAdaptive} />
+          {(isStudy(found.version.id) || route.lesson) && <AutoSwitch hint />}
           <Switch label={t("Compás de entrada", "Count-in")} checked={settings.countIn} onChange={(countIn) => setSettings({ countIn })} /><Switch label={t("Nombres en las teclas", "Names on the keys")} checked={settings.showNames} onChange={(showNames) => setSettings({ showNames })} />
           <Switch label={settings.piano && settings.piano !== 88 ? t(`Las ${settings.piano} teclas`, `All ${settings.piano} keys`) : t("Las 88 teclas", "All 88 keys")} hint={t("Si no, solo la zona que usa la pieza.", "Otherwise, only the part the piece uses.")} checked={settings.keyboardRange === "full"} onChange={(v) => setSettings({ keyboardRange: v ? "full" : "fit" })} />
           {small && settings.piano !== 88 && <Switch id="fit" label={t("Adaptar a mi teclado", "Fit to my keyboard")} hint={t("Las notas que no tienes pasan a otra octava.", "The notes you do not have move to another octave.")} checked={fit !== null} onChange={(on) => setSettings({ asWritten: on ? settings.asWritten.filter((x) => x !== id) : [...settings.asWritten, id!] })} />}
@@ -128,7 +131,7 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
       </div>
       <div className="pr-keys">{showFall && model && <FallingNotes ref={falling} model={model} low={low} high={high} />}<Keyboard ref={board} low={low} high={high} height={showFall && !showScore ? 132 : 146} names={settings.showNames ? "all" : "c"} style={settings.notes} />
         {!midi.input && !ear && !live.active && mode !== "listen" && <p className="no-piano">{t("Sin piano conectado. Puedes tocar con el ratón o con las letras A a Ñ del ordenador; Z y X cambian de octava.", "No piano connected. You can play with the mouse or the computer keys A to L; Z and X change octave.")} <button type="button" className="link" onClick={() => go({ at: "settings", tab: "piano" })}>{t("Conectar piano o micrófono", "Connect a piano or microphone")}</button></p>}</div>
-      {result && model && <Result result={result} piece={id!} model={model} title={title} before={progress.recent.filter((s) => s.piece === id).map((s) => s.result)} best={progress.pieces.find((x) => x.piece === id)?.best ?? 0} onPick={apply} onStudy={info.platform === "web" || !settings.ai.wanted ? undefined : (bars) => { setResult(null); go({ at: "composer", preset: { kind: "study", idea: `${t("Los pasajes difíciles de", "The hard passages of")} «${title}»`, level: Math.max(1, Math.min(10, found.version.level)), hands: hands.length > 1 ? "both" : hands[0], seconds: 30, passage: passageOf(model, bars) } }); }} onClose={() => { setResult(null); p.wipe(); }} onLeave={() => { setResult(null); leave(); }} />}
+      {result && model && <Result onNext={settings.autoNext && (route.lesson || result.whole) && result.hit === result.total && result.wrong === 0 ? after : undefined} result={result} piece={id!} model={model} title={title} before={progress.recent.filter((s) => s.piece === id).map((s) => s.result)} best={progress.pieces.find((x) => x.piece === id)?.best ?? 0} onPick={apply} onStudy={info.platform === "web" || !settings.ai.wanted ? undefined : (bars) => { setResult(null); go({ at: "composer", preset: { kind: "study", idea: `${t("Los pasajes difíciles de", "The hard passages of")} «${title}»`, level: Math.max(1, Math.min(10, found.version.level)), hands: hands.length > 1 ? "both" : hands[0], seconds: 30, passage: passageOf(model, bars) } }); }} onClose={() => { setResult(null); p.wipe(); }} onLeave={() => { setResult(null); leave(); }} />}
     </div>
   );
 }

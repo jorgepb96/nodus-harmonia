@@ -10,6 +10,16 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.1",
+    date: "2026-12-25",
+    highlights: [
+      { category: "fix", scope: "midi", es: "Los pianos y teclados conectados por USB, MIDI o Bluetooth ya se reconocen: la 0.1.0 se negaba a sí misma el permiso.", en: "Pianos and keyboards connected by USB, MIDI or Bluetooth are recognised now: 0.1.0 was refusing itself permission." },
+      { category: "enhancement", scope: "course", es: "La primera lección se toca solo con la mano derecha, y la izquierda se presenta después, paso a paso.", en: "The first lesson is played with the right hand only, and the left hand comes later, step by step." },
+      { category: "new", scope: "exercises", es: "Avance automático, si lo activas: al completar un ejercicio sin fallos pasa solo al siguiente.", en: "Auto-advance, if you turn it on: after an exercise without slips, the next one comes on its own." },
+      { category: "enhancement", scope: "progress", es: "La puntuación va ahora de una a cinco estrellas. Las que ya tenías se han adaptado.", en: "Scores now go from one to five stars. The ones you already had have been carried over." },
+    ],
+  },
+  {
     version: "0.1.0",
     date: "2026-12-25",
     highlights: [

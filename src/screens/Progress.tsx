@@ -17,7 +17,7 @@ import { SKILL_NAMES } from "../skills";
 export const ACHIEVEMENTS: { id: string; es: string; en: string; whyEs: string; whyEn: string; icon: typeof Star }[] = [
   { id: "first-lesson", es: "Primera lección", en: "First lesson", whyEs: "Completa una lección", whyEn: "Complete a lesson", icon: GraduationCap },
   { id: "first-piece", es: "Primera pieza", en: "First piece", whyEs: "Toca una pieza entera", whyEn: "Play a whole piece", icon: Music },
-  { id: "three-stars", es: "Tres estrellas", en: "Three stars", whyEs: "Consigue las tres en una pieza", whyEn: "Get all three on a piece", icon: Star },
+  { id: "three-stars", es: "Cinco estrellas", en: "Five stars", whyEs: "Consigue las cinco en una pieza", whyEn: "Get all five on a piece", icon: Star },
   { id: "streak-3", es: "Tres días", en: "Three days", whyEs: "Llega a una racha de tres días", whyEn: "Reach a three-day streak", icon: Flame },
   { id: "streak-7", es: "Una semana", en: "One week", whyEs: "Llega a una racha de siete días", whyEn: "Reach a seven-day streak", icon: Flame },
   { id: "streak-30", es: "Un mes", en: "One month", whyEs: "Llega a una racha de treinta días", whyEn: "Reach a thirty-day streak", icon: Flame },
@@ -27,7 +27,7 @@ export const ACHIEVEMENTS: { id: string; es: string; en: string; whyEs: string; 
   { id: "hours-100", es: "Cien horas", en: "A hundred hours", whyEs: "Cien horas al piano", whyEn: "A hundred hours at the piano", icon: Clock },
   { id: "pieces-10", es: "Repertorio", en: "Repertoire", whyEs: "Toca diez piezas distintas", whyEn: "Play ten different pieces", icon: Music },
   { id: "pieces-50", es: "Gran repertorio", en: "Grand repertoire", whyEs: "Toca cincuenta piezas distintas", whyEn: "Play fifty different pieces", icon: Music },
-  { id: "three-stars-10", es: "Constelación", en: "Constellation", whyEs: "Tres estrellas en diez piezas", whyEn: "Three stars on ten pieces", icon: Star },
+  { id: "three-stars-10", es: "Constelación", en: "Constellation", whyEs: "Cinco estrellas en diez piezas", whyEn: "Five stars on ten pieces", icon: Star },
   { id: "lessons-10", es: "Buen alumno", en: "Good student", whyEs: "Completa diez lecciones", whyEn: "Complete ten lessons", icon: GraduationCap },
   { id: "lessons-40", es: "Medio camino", en: "Halfway", whyEs: "Completa cuarenta lecciones", whyEn: "Complete forty lessons", icon: GraduationCap },
   { id: "course", es: "Curso completo", en: "Whole course", whyEs: "Termina todas las lecciones", whyEn: "Finish every lesson", icon: Award },
