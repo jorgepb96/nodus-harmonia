@@ -12,6 +12,8 @@ export interface Analysis {
   print: string;
   /** Opening notes: [quarter, length, midi, hand], for covers. */
   incipit: [number, number, number, 0 | 1][];
+  /** Keys pressed in its busiest second. The library was measured before this existed. */
+  peak?: number;
   /** What the level is computed from. */
   f: number[];
 }
@@ -93,13 +95,14 @@ export function analyse(model: ScoreModel): Analysis {
   let h1 = 0x811c9dc5, h2 = 0x1234567;
   const lowest = Math.min(...notes.map((n) => n.midi));
   for (const n of notes) for (const x of [Math.round((n.q - notes[0].q) * 12), n.midi - lowest]) { h1 = Math.imul(h1 ^ x, 16777619) >>> 0; h2 = (Math.imul(h2, 31) + x) >>> 0; }
+  const times = notes.map((n) => n.ms).sort((a, b) => a - b); let peak = 0; for (let i = 0, j = 0; i < times.length; i++) { while (times[i] - times[j] >= 1000) j++; peak = Math.max(peak, i - j + 1); }
   const q0 = notes[0].q, r3 = (x: number) => Math.round(x * 1000) / 1000;
   return {
     notes: notes.length, bars: model.writtenMeasures, seconds: Math.round(model.totalMs / 1000), hands: model.hands.length, key: model.key,
     bpm: Math.round(model.tempo[0].bpm), beats: model.measures[0]?.beats ?? 4, unit: model.measures[0]?.unit ?? 4,
     level: levelOf(R, L, long, model.key), levelR: R.load ? levelOf(R, REST, long, model.key) : 0, levelL: L.load ? levelOf(REST, L, long, model.key) : 0, techniques: tech.slice(0, 4),
     low: Math.min(...notes.map((n) => n.midi)), high: Math.max(...notes.map((n) => n.midi)),
-    f: [R.speed, L.speed, R.top, L.top, R.chord, L.chord, R.span, L.span, R.leap, L.leap, R.range, L.range, Math.max(R.black, L.black), indep, long, Math.abs(model.key), R.octaves, L.octaves].map((x) => Math.round(x * 100) / 100),
+    peak, f: [R.speed, L.speed, R.top, L.top, R.chord, L.chord, R.span, L.span, R.leap, L.leap, R.range, L.range, Math.max(R.black, L.black), indep, long, Math.abs(model.key), R.octaves, L.octaves].map((x) => Math.round(x * 100) / 100),
     tune: tune.join(""), print: h1.toString(36) + h2.toString(36),
     incipit: notes.filter((n) => n.q - q0 < 16).slice(0, 48).map((n) => [r3(n.q - q0), r3(n.dq), n.midi, n.hand === "R" ? 0 : 1]),
   };

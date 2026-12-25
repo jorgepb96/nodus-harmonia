@@ -71,7 +71,7 @@ export class Shelf {
   }
   /** The version of a work that answers to the filters, the easiest first when one is asked for. */
   private fits(v: Version, q: Query) {
-    if (v.level < q.levels[0] || v.level > q.levels[1]) return false;
+    if (v.level < q.levels[0] || (v.level > q.levels[1] && q.levels[1] < 10)) return false;
     if (q.hands && v.hands !== q.hands) return false;
     if (q.technique && !v.techniques.includes(q.technique)) return false;
     if (q.length === "short" && v.seconds >= 90) return false;

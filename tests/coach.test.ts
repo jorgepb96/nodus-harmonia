@@ -76,9 +76,9 @@ test("a simulated learner who improves reaches harder pieces month by month, and
   assert.ok(slow.last < slow.skill + 1.8, JSON.stringify(slow));
 });
 test("the first days of someone who never played: lesson and ear or keys, no reading; a piece only after the first notes", () => {
-  for (let n = 0; n < 14; n++) for (let day = 0; day < 6; day++) { const x = input({ lessonsDone: n }), plan = planToday(x, profileOf(x), 15, ["p0"], day); assert.equal(plan[0].kind, "lesson"); assert.ok(plan.every((i) => i.kind !== "exercise" || ["high", "find", "name"].includes(i.type))); assert.equal(plan.some((i) => i.kind === "piece"), n >= 8); }
+  for (let n = 0; n < 15; n++) for (let day = 0; day < 6; day++) { const x = input({ lessonsDone: n }), plan = planToday(x, profileOf(x), 15, ["p0"], day); assert.equal(plan[0].kind, "lesson"); assert.ok(plan.every((i) => i.kind !== "exercise" || ["high", "find", "name"].includes(i.type))); assert.equal(plan.some((i) => i.kind === "piece"), n >= 9); }
 });
 test("a beginner is never sent to an exercise the course has not reached", () => {
-  const first: Record<string, number> = { scale: 42, interval: 50, dict: 50, quality: 56, chord: 56, treble: 23, bass: 23, value: 14, rhythm: 14 };
-  for (let n = 0; n <= 85; n++) for (let day = 0; day < 12; day++) for (const s of [[], played(1, 3, { stars: 1 })]) { const x = input({ lessonsDone: n, sessions: s }); for (const i of planToday(x, profileOf(x), 20, ["p0"], day)) if (i.kind === "exercise") assert.ok(n >= (first[i.type] ?? 0), `${i.type} after ${n}`); }
+  const first: Record<string, number> = { scale: 43, interval: 51, dict: 51, quality: 57, chord: 57, treble: 24, bass: 24, value: 15, rhythm: 15 };
+  for (let n = 0; n <= 85; n++) for (let day = 0; day < 12; day++) for (const s of [[], played(1, 3, { stars: 1 })]) { const x = input({ lessonsDone: n, sessions: s }); for (const i of planToday(x, profileOf(x), 20, ["p0"], day)) if (i.kind === "exercise" && (assert.ok(i.type, `an exercise with ${n} lessons`), true)) assert.ok(n >= (first[i.type] ?? 0), `${i.type} after ${n}`); }
 });

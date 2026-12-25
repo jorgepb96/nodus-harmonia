@@ -21,7 +21,7 @@ export interface Question {
   title: Pair; sub?: Pair; note?: number;
   choices?: Choice[];
   /** What the keys must answer: any key of this pitch class, this key, these in order, or all of these. */
-  pc?: number; key?: number; seq?: number[]; set?: number[];
+  pc?: number; key?: number; seq?: number[]; set?: number[]; /** Its notes count in any octave. */ loose?: boolean;
   /** Beats of each note, to be tapped. */
   rhythm?: number[];
   staff?: Example; mark?: number[]; sound?: { midi: number[]; at: number; len: number }[];
@@ -73,9 +73,9 @@ export function answerKey(q: Question, a: KeyAnswer, midi: number): KeyAnswer {
   if (a.done || q.choices || q.rhythm) return a;
   if (q.pc !== undefined || q.key !== undefined) { const ok = q.pc !== undefined ? midi % 12 === q.pc : midi === q.key; return { hits: ok ? [midi] : [], slip: !ok, bad: ok ? null : midi, done: true, right: ok }; }
   const list = q.seq ?? q.set ?? [];
-  const ok = q.seq ? midi === q.seq[a.hits.length] : list.includes(midi);
+  const ok = q.seq ? midi === q.seq[a.hits.length] : q.loose ? list.some((m) => (m - midi) % 12 === 0) : list.includes(midi);
   if (!ok) return { ...a, bad: midi, slip: true };
-  const hits = q.set && a.hits.includes(midi) ? a.hits : [...a.hits, midi], done = hits.length === list.length;
+  const hits = q.set && a.hits.some((h) => (q.loose ? (h - midi) % 12 === 0 : h === midi)) ? a.hits : [...a.hits, midi], done = hits.length === list.length;
   return { hits, slip: a.slip, bad: null, done, right: done && !a.slip };
 }
 /** Tapped onsets, in beats from the first one written: every note once and nothing more. */

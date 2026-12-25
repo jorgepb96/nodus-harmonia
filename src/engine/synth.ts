@@ -9,7 +9,7 @@ export interface AudioOut {
 }
 const LAYERS = [{ v: 4, upTo: 52, mid: 36 }, { v: 10, upTo: 92, mid: 74 }, { v: 15, upTo: 128, mid: 108 }];
 const ROOTS = Array.from({ length: 30 }, (_, i) => 21 + i * 3);
-const MAX_VOICES = 80;
+const MAX_VOICES = 160;
 interface Voice { src: AudioBufferSourceNode; gain: GainNode; midi: number; start: number; end: number; live: boolean; bus: Bus }
 
 export class Synth implements AudioOut {

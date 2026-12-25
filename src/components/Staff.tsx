@@ -39,7 +39,7 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { 
   const t = useT(), { settings } = useApp(), width = 860, { got, failed } = useExample(example, width), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
   const notes = [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
   const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); onDone(r, ok); };
-  const p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board }, { onPass: judged }, tap);
+  const p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r }, { onPass: judged }, tap);
   // At one's own pace there is nothing to start: the first note is already waiting.
   const { start, live } = p;
   useEffect(() => { if (got && mode === "wait") { const id = setTimeout(() => void start(), 60); return () => clearTimeout(id); } }, [got, mode, start]);

@@ -4,13 +4,14 @@ import { out, synth } from "./audio";
 import { Engraver, layoutOptions } from "./engine/score";
 import { Player } from "./engine/player";
 import type { ScoreModel } from "./engine/model";
+import { isExample } from "./music/examples";
 import { isStudy, studyXml } from "./music/studies";
 import type { Found, Version } from "./music/library";
 
 export async function readScore(v: { id: string }): Promise<Uint8Array> {
   if (v.id.startsWith("my-")) return window.harmonia.call("importRead", { id: v.id });
   if (isStudy(v.id)) return new TextEncoder().encode(studyXml(v.id));
-  const r = await fetch(new URL(`library/scores/${v.id}.mxl`, document.baseURI));
+  const r = await fetch(new URL(isExample(v.id) ? `library/ai/${v.id}.mxl` : `library/scores/${v.id}.mxl`, document.baseURI));
   if (!r.ok) throw new Error(`${v.id}: ${r.status}`);
   return new Uint8Array(await r.arrayBuffer());
 }

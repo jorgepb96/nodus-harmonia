@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Volume2, X } from "lucide-react";
 import { keys, out, playSequence } from "../audio";
 import { useLanguage, useT } from "../i18n";
+import { chordQuestion, type ChordId } from "../music/chords";
 import { answerKey, judgeRhythm, makeQuestion, START_ANSWER, type ExerciseType, type KeyAnswer, type Level, type Question } from "../music/exercises";
 import { noteName } from "../music/theory";
 import { useApp } from "../state";
@@ -10,8 +11,8 @@ import { StaffFigure } from "./Staff";
 import { Button } from "./ui";
 
 /** A run of questions of one kind; the same component for the course and the gym. */
-export function Drill({ type, level, n, questions, onEnd, onAnswer }: { type: ExerciseType; level: Level; n: number; /** Prepared beforehand, in this order; otherwise they are drawn as they are needed. */ questions?: Question[]; onEnd: (right: number) => void; onAnswer?: (right: boolean) => void }) {
-  const t = useT(), lang = useLanguage(), { settings, active } = useApp(), [q, setQ] = useState<Question>(() => questions?.[0] ?? makeQuestion(type, level)), [log, setLog] = useState<boolean[]>([]);
+export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer }: { type: ExerciseType | "symbol"; level: Level; n: number; /** Only these chords, and only on these roots. */ kinds?: ChordId[]; roots?: string[]; /** Prepared beforehand, in this order; otherwise they are drawn as they are needed. */ questions?: Question[]; onEnd: (right: number) => void; onAnswer?: (right: boolean) => void }) {
+  const t = useT(), lang = useLanguage(), { settings, active } = useApp(), draw = useRef(() => (kinds ? chordQuestion(type as "chord", level, kinds, roots) : makeQuestion(type as ExerciseType, level))), [q, setQ] = useState<Question>(() => questions?.[0] ?? draw.current()), [log, setLog] = useState<boolean[]>([]);
   const [a, setA] = useState<KeyAnswer>(START_ANSWER), [pick, setPick] = useState<number | null>(null), board = useRef<KeyboardHandle>(null), nm = (m: number) => noteName(m, lang, settings.notes);
   const [taps, setTaps] = useState<{ t0: number; on: boolean; beat: number; res: ReturnType<typeof judgeRhythm> | null } | null>(null), hits = useRef<number[]>([]), beatSec = 60 / 76, done = a.done, answered = useRef(false);
   const end = useCallback((right: boolean) => { if (answered.current) return; answered.current = true; setLog((l) => [...l, right]); onAnswer?.(right); }, [onAnswer]);
@@ -19,9 +20,9 @@ export function Drill({ type, level, n, questions, onEnd, onAnswer }: { type: Ex
   useEffect(() => { board.current?.clear(); const id = q.sound ? setTimeout(hear, 350) : undefined; return () => clearTimeout(id); }, [q, hear]);
   const next = useCallback(() => {
     if (log.length >= n) { onEnd(log.filter(Boolean).length); return; }
-    let x = questions?.[log.length] ?? makeQuestion(type, level); for (let i = 0; !questions && i < 6 && JSON.stringify(x) === JSON.stringify(q); i++) x = makeQuestion(type, level);
+    let x = questions?.[log.length] ?? draw.current(); for (let i = 0; !questions && i < 6 && JSON.stringify(x) === JSON.stringify(q); i++) x = draw.current();
     answered.current = false; hits.current = []; setTaps(null); setPick(null); setA(START_ANSWER); setQ(x);
-  }, [log, n, onEnd, type, level, q, questions]);
+  }, [log, n, onEnd, q, questions]);
   // Rhythm: four beats of notice, then one's own turn, timed with the sound clock.
   const total = (q.rhythm ?? []).reduce((s, x) => s + x, 0);
   const begin = () => { hits.current = []; const t0 = out.now() + 0.2, bars = Math.ceil(total / 4) * 4; for (let k = 0; k < 4 + bars; k++) out.click(t0 + k * beatSec, k % 4 === 0); setTaps({ t0, on: true, beat: -4, res: null }); };
@@ -36,7 +37,7 @@ export function Drill({ type, level, n, questions, onEnd, onAnswer }: { type: Ex
   }, [taps, total, q, beatSec, end]);
   const tap = useCallback((time: number) => { if (!taps?.on) return; const b = (out.now() - (performance.now() - time) / 1000 - (out.latencyMs + settings.latencyMs) / 1000 - taps.t0) / beatSec - 4; if (b > -0.4) hits.current.push(b); }, [taps, settings.latencyMs, beatSec]);
   // For a microphone: what would be right now.
-  useEffect(() => { if (q.choices || q.rhythm || a.done) return; keys.expect(q.pc !== undefined ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((o) => 12 * o + 12 + q.pc!).filter((m) => m > 35 && m < 97) : q.key !== undefined ? [q.key] : q.seq ? [q.seq[a.hits.length]].filter((m) => m !== undefined) : (q.set ?? []).filter((m) => !a.hits.includes(m)), q.seq ? q.seq.slice(a.hits.length + 1, a.hits.length + 2) : []); return () => keys.expect([]); }, [q, a]);
+  useEffect(() => { if (q.choices || q.rhythm || a.done) return; keys.expect(q.pc !== undefined ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((o) => 12 * o + 12 + q.pc!).filter((m) => m > 35 && m < 97) : q.key !== undefined ? [q.key] : q.seq ? [q.seq[a.hits.length]].filter((m) => m !== undefined) : (q.set ?? []).filter((m) => !a.hits.some((h) => (q.loose ? (h - m) % 12 === 0 : h === m))).flatMap((m) => (q.loose ? [m - 12, m, m + 12] : [m])), q.seq ? q.seq.slice(a.hits.length + 1, a.hits.length + 2) : []); return () => keys.expect([]); }, [q, a]);
   useEffect(() => keys.on((e) => {
     if (e.type !== "on") return; active();
     if (q.rhythm) { tap(e.time); return; }

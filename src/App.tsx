@@ -18,6 +18,7 @@ import { Exercises } from "./screens/Exercises";
 import { Home } from "./screens/Home";
 import { Lesson } from "./screens/Lesson";
 import { Library } from "./screens/Library";
+import { Placement } from "./screens/Placement";
 import { Onboarding } from "./screens/Onboarding";
 import { Piece } from "./screens/Piece";
 import { Practice } from "./screens/Practice";
@@ -30,11 +31,11 @@ import { useApp } from "./state";
 export function App() {
   const { route, go, back, info, settings, setSettings, toast, progress, notify } = useApp(), t = useT(), lang = useLanguage(), notices = useAnnouncements(), [bell, setBell] = useState<HTMLElement | null>(null), [news, setNews] = useState<"startup" | "all" | null>(null), [files, setFiles] = useState<FileIn[] | null>(null), [over, setOver] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("harmonia.sidebar") === "0"), fold = () => { setCollapsed(!collapsed); localStorage.setItem("harmonia.sidebar", collapsed ? "1" : "0"); };
-  const immersive = route.at === "practice" || route.at === "lesson", content = useRef<HTMLDivElement>(null), at = JSON.stringify(route);
+  const immersive = route.at === "practice" || route.at === "lesson" || route.at === "placement", content = useRef<HTMLDivElement>(null), at = JSON.stringify(route);
   // The first run has its own welcome; from then on, each new version tells what it brings, once.
   useEffect(() => { if (!settings.onboarded) return; if (!settings.seenVersion) setSettings({ seenVersion: info.version }); else if (settings.seenVersion !== info.version) setNews("startup"); }, [settings.onboarded]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNews = useCallback(() => { setNews(null); setSettings({ seenVersion: info.version }); }, [info.version, setSettings]);
-  useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); if (route.at === "practice" || route.at === "lesson" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); if (route.at === "practice" || route.at === "placement" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const lock = useRef(false), [asked, setAsked] = useState(false), installation = useMemo<UpdateInstallation>(() => ({ requested: asked, request: async () => {
     if (lock.current) return; lock.current = true; setAsked(true);
     // The installer can accept the request before the window has closed: only a failure opens it again.
@@ -52,10 +53,10 @@ export function App() {
   if (!settings.onboarded) return <ErrorBoundary message={t("Algo ha fallado", "Something went wrong")} action={t("Reintentar", "Try again")}><Onboarding /></ErrorBoundary>;
   const screen = () => {
     switch (route.at) {
-      case "home": return <Home />; case "course": return <Course />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique family={route.family} key={at} />;
+      case "home": return <Home />; case "course": return <Course stage={route.stage} />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique family={route.family} key={at} />;
       case "library": return <Library genre={route.genre} text={route.text} only={route.only} collection={route.collection} key={at} />; case "piece": return <Piece work={route.work} version={route.version} key={at} />;
       case "composer": return <Composer preset={route.preset} collection={route.collection} key={at} />; case "tutor": return <Tutor session={route.session} />;
-      case "settings": return <Settings tab={route.tab} onWhatsNew={() => setNews("all")} installation={installation} />; case "lesson": return <Lesson id={route.id} key={route.id} />; case "practice": return <Practice route={route} key={at} />;
+      case "settings": return <Settings tab={route.tab} onWhatsNew={() => setNews("all")} installation={installation} />; case "lesson": return <Lesson id={route.id} step={route.step} done={route.done} key={route.id} />; case "placement": return <Placement />; case "practice": return <Practice route={route} key={at} />;
     }
   };
   return (

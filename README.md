@@ -14,7 +14,7 @@
 
 Nodus Harmonia is a free, open-source desktop application developed by Jorge Pérez Burgueño for learning the piano. It takes you from your first note to whole pieces: you play, the app listens, marks what you got right on the score and tells you what to work on next.
 
-Everything is included: a course of 85 lessons, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
+Everything is included: a course of 251 lessons, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
 
 The interface is available in Spanish, English, French and Portuguese. You can change the language in Settings.
 
@@ -50,11 +50,23 @@ Harmonia checks for new versions and installs them when you choose to. Every ver
 
 ### 1. Learn from zero
 
-The course has 85 short lessons in twelve modules. It begins with what a sound is and where to put your hands, and ends with you composing a piece of your own. In each lesson you listen, answer and play, and at the end of a module you find real pieces to play with what you have just learned.
+In your first lesson you play a tune you already know: the *Ode to Joy*. From there, 251 short lessons take you as far as you want to go, in five stages:
 
-You don't need to read music to start. If you already play, skip to the module that suits you.
+| Stage | What you learn | It ends with |
+| --- | --- | --- |
+| 1. From scratch | Keys, fingers, reading, rhythm, both hands, first chords | *Ode to Joy*, with both hands |
+| 2. Elementary | Sixteenths and triplets, more keys, all 24 chords, accompanying songs | Minuet in G and Burgmüller's *Arabesque* |
+| 3. Intermediate | Pedal, ornaments, two voices in one hand, every seventh chord | *Für Elise*, complete |
+| 4. Advanced | Octaves, polyrhythm, modes, styles, ninths to thirteenths | *Clair de lune* |
+| 5. High level | How to prepare great works, passage by passage | Chopin and Liszt, up to *La Campanella* |
 
-![The piano course: modules with their lessons, stars and pieces to play afterwards](docs/screenshots/readme-course.png)
+You don't need to read music to start. Drawings of both hands show which finger is which, and the number of each finger appears on the keys. If you already play, a five-minute **level test** finds where to begin.
+
+Along the way you learn 35 kinds of chord in all twelve keys, by hand, by ear and from their symbols.
+
+The app hears which keys you play, but it cannot see your posture or your fingers. For the last two stages, a piano teacher's ear is still worth a great deal.
+
+![The piano course: five stages, with modules, lessons, stars and pieces to play afterwards](docs/screenshots/readme-course.png)
 
 ### 2. Play, and see how you are doing
 
@@ -64,7 +76,7 @@ Choose how you want to practise:
 - **Guided:** the app waits until you press the right notes.
 - **In time:** you keep the tempo, as fast or slow as you like, and the app measures your notes and your rhythm.
 
-Follow the traditional score, falling notes or both. Notes turn green when you get them right and red when you miss them. Practise one hand while the app plays the other, repeat a few bars in a loop, turn on the metronome or show which finger goes on each key.
+Follow the traditional score, falling notes or both. Notes turn green when you get them right and red when you miss them. Practise one hand while the app plays the other, repeat a few bars in a loop, turn on the metronome or show which finger goes on each key. The score moves by itself with the music: line by line down the page, or on one continuous line to the right.
 
 ![Practising Für Elise: right notes in green, missed ones in red, falling notes and the 88 keys](docs/screenshots/readme-practice.png)
 
@@ -113,7 +125,9 @@ The library contains only music in the public domain or released as CC0, so mode
 
 ### 8. Add AI, if you want it
 
-Everything above works without AI. If you want more, a **composer** can write pieces and studies for your level, and a **tutor** can prepare extra exercises on what you find hardest. You choose the model: one on your own computer or an external provider with your own key.
+Everything above works without AI. If you want more, a **composer** can write pieces and studies for your level, and a **tutor** can prepare extra exercises on what you find hardest. The composer takes your idea, one or several styles, a length of up to six minutes and a level from 1 to 10. There is also an **impossible** level, with thousands of notes that no pianist could play: it is for listening and laughing. Pieces written by real models come as examples, with the model and settings of each one.
+
+You choose the model: one on your own computer or an external provider with your own key.
 
 ## A look inside
 

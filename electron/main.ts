@@ -16,7 +16,7 @@ import { ScoreReader } from "./reader";
 import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
 import { PROVIDERS, type ApiProvider } from "../shared/ai/config";
-import { composePrompt, DRILL_TYPES, FOCUS, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
+import { composePrompt, DRILL_TYPES, FOCUS, IMPOSSIBLE, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
 
 const DEV = process.env.HARMONIA_DEV_URL, TESTS = process.env.HARMONIA_E2E === "1";
 if (process.env.HARMONIA_USER_DATA) app.setPath("userData", process.env.HARMONIA_USER_DATA);
@@ -45,7 +45,7 @@ const hands = z.array(z.enum(["R", "L"])).min(1).max(2);
 const result = z.object({
   mode: z.enum(["wait", "tempo"]), hands, speed: z.number().min(0.1).max(3), from: count, to: count, total: count, hit: count, missed: count, wrong: count,
   accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]), whole: z.boolean().optional(),
-  biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number() })).max(5000), seconds: z.number().min(0).max(86400),
+  span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number() })).max(5000), seconds: z.number().min(0).max(86400),
 });
 const vol = z.number().min(0).max(1);
 /* AI: keys stay here, encrypted; the window only ever learns whether there is one. */
@@ -53,8 +53,8 @@ const provider = z.enum(Object.keys(PROVIDERS) as [ApiProvider, ...ApiProvider[]
 const choice = z.object({ provider, model: modelId, reasoning: z.string().regex(/^[\w-]{1,24}$/).optional() });
 const aiSettings = z.object({ remoteEnabled: z.boolean(), profiles: z.partialRecord(provider, z.object({ baseUrl: z.string().max(400), models: z.array(modelId).max(200) })), composer: choice.nullable(), tutor: choice.nullable() });
 const compose = z.object({
-  language: z.enum(LANGUAGE_CODES), kind: z.enum(["piece", "study"]), idea: z.string().max(2000), level: z.number().int().min(1).max(10), hands: z.enum(["both", "R", "L"]), seconds: z.number().min(10).max(360),
-  tempo: z.enum(SPEEDS), meter: z.enum(METERS), tonic: z.enum(["auto", ...TONICS]), mode: z.enum(["auto", "major", "minor"]), style: z.enum(STYLES), mood: z.enum(MOODS), focus: z.enum(FOCUS),
+  language: z.enum(LANGUAGE_CODES), kind: z.enum(["piece", "study"]), idea: z.string().max(2000), level: z.number().int().min(1).max(IMPOSSIBLE), hands: z.enum(["both", "R", "L"]), seconds: z.number().min(10).max(360),
+  tempo: z.enum(SPEEDS), meter: z.enum(METERS), tonic: z.enum(["auto", ...TONICS]), mode: z.enum(["auto", "major", "minor"]), styles: z.array(z.enum(STYLES)).max(STYLES.length), mood: z.enum(MOODS), focus: z.enum(FOCUS),
   passage: z.string().max(6000).optional(), base: z.string().max(120000).optional(), change: z.enum(["easier", "harder", "other"]).optional(),
 });
 const tutor = z.object({
@@ -72,15 +72,15 @@ async function askAi(id: string, model: z.infer<typeof choice>, text: { system: 
   try { return await ai.complete({ choice: model, profiles: s.profiles, remoteEnabled: s.remoteEnabled, ...text, schema }, stop.signal); } finally { if (asking.get(id) === stop) asking.delete(id); }
 }
 const settings = z.object({
-  language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]),
-  notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]),
+  language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
+  notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scroll: z.enum(["vertical", "horizontal"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]),
   output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol }),
   countIn: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
   midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16) }),
   seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
 }).partial().strict();
-const analysis = z.object({ notes: count, seconds: z.number(), level: z.number().min(1).max(10), print: z.string().max(200) }).passthrough();
+const analysis = z.object({ notes: count, seconds: z.number(), level: z.number().min(1).max(IMPOSSIBLE), print: z.string().max(200) }).passthrough();
 const none = z.undefined().or(z.null()).transform(() => undefined);
 type Handler<K extends Command> = { schema: z.ZodType; run: (input: Commands[K]["in"]) => Commands[K]["out"] | Promise<Commands[K]["out"]> };
 

@@ -20,6 +20,8 @@ export interface PracticeResult {
   stars: 0 | 1 | 2 | 3;
   /** From the first bar to the last, not a passage. */
   whole?: boolean;
+  /** The bars that were gone through, numbered as on the page: `from` and `to` count repeats, these do not. */
+  span?: { from: number; to: number };
   /** Mean signed error: negative plays early. */
   biasMs: number;
   bars: BarScore[];
@@ -173,6 +175,7 @@ export class Judge {
     const considered = this.expected.filter((n) => this.states.get(n) !== "pending" || (n.ms <= upToMs && upToMs !== Infinity) || (upToMs === Infinity));
     const hit = considered.filter((n) => ["good", "early", "late"].includes(this.states.get(n)!)).length;
     const total = considered.length, missed = total - hit;
+    const lastBar = upToMs === Infinity ? range.to : considered.reduce((m, n) => Math.max(m, n.m), range.from), gone = this.model.measures.slice(range.from, lastBar + 1).map((m) => m.written), span = gone.length ? { from: Math.min(...gone), to: Math.max(...gone) } : undefined;
     const bars = new Map<number, BarScore>();
     const bar = (m: number) => {
       const w = this.model.measures[m]?.written ?? 0;
@@ -193,7 +196,7 @@ export class Judge {
     const stars = (!whole || !total ? 0 : score >= 93 ? 3 : score >= 80 ? 2 : score >= 60 ? 1 : 0) as 0 | 1 | 2 | 3;
     return {
       mode, hands, speed, from: range.from, to: range.to, total, hit, missed, wrong: this.wrong,
-      accuracy: round(accuracy), rhythm: rhythm === null ? null : round(rhythm), dynamics, pedal, score: round(score), stars, whole: whole && total > 0 && range.from === 0 && range.to === this.model.measures.length - 1,
+      accuracy: round(accuracy), rhythm: rhythm === null ? null : round(rhythm), dynamics, pedal, score: round(score), stars, whole: whole && total > 0 && range.from === 0 && range.to === this.model.measures.length - 1, span,
       biasMs: Math.round(biasMs), bars: [...bars.values()].sort((a, b) => a.written - b.written), seconds: Math.round(seconds),
     };
   }

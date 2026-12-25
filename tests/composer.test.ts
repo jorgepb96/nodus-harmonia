@@ -62,7 +62,7 @@ test("wrong bars and a missed level go back to the model; the nearest result sta
   await assert.rejects(compose(ask, async () => { throw new Error("no key"); }, async () => measured(3)), /no key/);
 });
 test("the request reaches the model whole, and films ask for atmosphere, not for their tunes", () => {
-  const { system, prompt } = composePrompt({ ...ask, idea: "como el Señor de los Anillos", style: "cinematic", mood: "epic", hands: "R", tonic: "D", mode: "minor", meter: "6/8", tempo: "slow", focus: "arpeggios", passage: "right: C4:1" });
+  const { system, prompt } = composePrompt({ ...ask, idea: "como el Señor de los Anillos", styles: ["cinematic"], mood: "epic", hands: "R", tonic: "D", mode: "minor", meter: "6/8", tempo: "slow", focus: "arpeggios", passage: "right: C4:1" });
   for (const s of ["Señor de los Anillos", "cinematic", "epic", "right hand plays", "Tonic D, minor", "6/8", "50 to 72", "arpeggios", "<bars>", "level 3 of 10"]) assert.ok(prompt.includes(s), s);
   assert.match(system, /Never reproduce/); assert.match(composePrompt(ask, { answer: "x", problems: ["y"] }).prompt, /- y/); assert.match(composePrompt({ ...ask, base: "{}", change: "easier" }).prompt, /make it easier/);
 });

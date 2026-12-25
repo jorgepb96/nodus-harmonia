@@ -18,6 +18,8 @@ export interface CoachInput {
   sessions: { piece: string; at: number; result: PracticeResult }[]; // newest first
   exercises: { type: string; level: number; right: number; total: number; best: number; rounds: number; last: number }[];
   lessonsDone: number; lessonsTotal: number;
+  /** Level found by the test at the start, and how far into the course one is counting from where it said to begin. */
+  placed?: number; reached?: number;
   piece: (id: string) => PieceFacts | undefined;
 }
 /** Which skill each exercise trains. */
@@ -36,7 +38,9 @@ export function shownLevel(level: number, r: PracticeResult): number {
 }
 
 export function profileOf(x: CoachInput): Profile {
-  const acc = Object.fromEntries(SKILLS.map((s) => [s, { sum: START[x.experience] * 1.5, w: 1.5, n: 0 }])) as Record<Skill, { sum: number; w: number; n: number }>;
+  // A test says more than an answer to "have you played before?".
+  const start = x.placed ? 3 : 1.5, reached = x.reached ?? x.lessonsDone;
+  const acc = Object.fromEntries(SKILLS.map((s) => [s, { sum: (x.placed || START[x.experience]) * start, w: start, n: 0 }])) as Record<Skill, { sum: number; w: number; n: number }>;
   const put = (s: Skill, level: number, w: number) => { acc[s].sum += level * w; acc[s].w += w; acc[s].n += w; };
   x.sessions.slice(0, 60).forEach((s, i) => {
     const p = x.piece(s.piece);
@@ -56,7 +60,7 @@ export function profileOf(x: CoachInput): Profile {
     const rate = e.right / e.total;
     put(s, clamp((e.level - 1) * 2.4 + 1 + (rate - 0.6) * 4.5, 0.8, 8.5), Math.min(3, 0.5 * e.rounds));
   }
-  if (x.lessonsDone) { const lv = 1 + 4.2 * (x.lessonsDone / x.lessonsTotal); put("theory", lv, 1 + x.lessonsDone / 8); put("reading", lv, 0.5 + x.lessonsDone / 20); }
+  if (x.lessonsDone) { const lv = 1 + 8.5 * (reached / x.lessonsTotal) ** 0.7; put("theory", lv, 1 + x.lessonsDone / 8); put("reading", lv, 0.5 + x.lessonsDone / 20); }
   const out = Object.fromEntries(SKILLS.map((s) => [s, { level: Math.round((10 * acc[s].sum) / acc[s].w) / 10, confidence: clamp(acc[s].n / 4, 0, 1) }])) as Record<Skill, SkillLevel>;
   const hands = [out.right, out.left, out.together, out.reading, out.rhythm], w = hands.map((h) => 0.25 + h.confidence);
   const overall = hands.reduce((s, h, i) => s + h.level * w[i], 0) / w.reduce((s, y) => s + y, 0);
@@ -150,9 +154,9 @@ export type PlanItem =
   | { kind: "study"; piece: string; minutes: number }
   | { kind: "exercise"; type: string; level: 1 | 2 | 3; skill: Skill; minutes: number };
 /** After how many lessons each kind of exercise makes sense: nobody is asked for what the course has not taught. */
-const TAUGHT: Record<string, number> = { high: 0, find: 6, name: 6, value: 14, rhythm: 14, treble: 23, bass: 23, scale: 42, interval: 50, dict: 50, quality: 56, chord: 56 };
+const TAUGHT: Record<string, number> = { high: 0, find: 7, name: 7, value: 15, rhythm: 15, treble: 24, bass: 24, scale: 43, interval: 51, dict: 51, quality: 57, chord: 57 };
 /** The course has shown the five fingers by then. */
-export const WARM_UP = 14;
+export const WARM_UP = 15;
 /** Today's session: something new, the weakest skill, the piece in hand. Fills the daily goal. */
 export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks: string[], day: number, study = "", due: { passage?: Trouble; keep?: { piece: string; late: boolean } } = {}): PlanItem[] {
   const out: PlanItem[] = [], weak = weakest(p)[0];
@@ -160,13 +164,13 @@ export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks:
   if (warm) out.push({ kind: "study", piece: study, minutes: 3 });
   if (x.lessonsDone < x.lessonsTotal) out.push({ kind: "lesson", minutes: 5 });
   // Someone who has never played begins with the keys, not with reading, and with two lessons rather than a piece.
-  if (x.experience === "none" && x.lessonsDone < 14 && !x.sessions.length) {
-    const type = x.lessonsDone < 6 ? "high" : day % 2 ? "name" : "find";
+  if (x.experience === "none" && x.lessonsDone < 15 && !x.sessions.length) {
+    const type = x.lessonsDone < 7 ? "high" : day % 2 ? "name" : "find";
     out.push({ kind: "exercise", type, level: 1, skill: EXERCISE_SKILL[type], minutes: 3 });
-    if (x.lessonsDone >= 8 && picks[0]) out.push({ kind: "piece", piece: picks[0], minutes: 5 });
+    if (x.lessonsDone >= 9 && picks[0]) out.push({ kind: "piece", piece: picks[0], minutes: 5 });
     return out;
   }
-  const known = (t: string) => x.experience !== "none" || x.lessonsDone >= TAUGHT[t];
+  const known = (t: string) => x.experience !== "none" || (x.reached ?? x.lessonsDone) >= TAUGHT[t];
   const of = Object.keys(EXERCISE_SKILL).filter((t) => known(t) && (weak ? EXERCISE_SKILL[t] === weak : ["name", "find", "treble", "rhythm"].includes(t)));
   const pool = of.length ? of : ["treble", "bass", "rhythm", "interval", "name", "high"].filter(known), type = pool[day % pool.length];
   out.push({ kind: "exercise", type, level: exerciseLevel(type, x.exercises, p), skill: EXERCISE_SKILL[type], minutes: 3 });

@@ -19,13 +19,15 @@ export class Sheet {
   private nextIds: string[] = [];
   private marked = new Set<Element>();
   private row = -1;
+  /** On a single line: where the page is heading, and where it is. Kept apart because the browser rounds it. */
+  private line: boolean | null = null; private goal = -1; private left = 0; private calm = matchMedia("(prefers-reduced-motion: reduce)");
   constructor(readonly root: HTMLElement, private scroller: HTMLElement, readonly model: ScoreModel) {
     this.steps = stepsOf(model.notes.filter((n) => !n.grace));
     this.shade = this.layer("sheet-selection"); this.cursor = this.layer("sheet-cursor");
   }
   private layer(cls: string) { this.root.querySelector(`:scope > .${cls}`)?.remove(); const d = document.createElement("div"); d.className = cls; this.root.append(d); return d; }
   /** After a new layout every place is measured again. */
-  forget() { this.spots.clear(); this.bars = null; this.byId.clear(); this.row = -1; }
+  forget() { this.spots.clear(); this.bars = null; this.byId.clear(); this.row = -1; this.line = null; this.goal = -1; }
   private el(id: string) { let e = this.byId.get(id); if (e === undefined) { e = this.root.querySelector(`[id="${CSS.escape(id)}"]`) ?? null; this.byId.set(id, e); } return e; }
   private pageOf(e: Element) { return Number(e.closest<HTMLElement>("[data-page]")?.dataset.page ?? 0); }
   private rel(r: DOMRect) { const o = this.root.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; }
@@ -58,12 +60,24 @@ export class Sheet {
     let x = a.x;
     if (b && Math.abs(b.top - a.top) < 4 && b.x > a.x) x += (b.x - a.x) * Math.max(0, Math.min(1, (ms - s[this.at].ms) / (s[this.at + 1].ms - s[this.at].ms)));
     this.cursor.style.transform = `translate(${x}px,${a.top - 6}px)`; this.cursor.style.height = `${a.height + 12}px`; this.cursor.style.opacity = "1";
-    if (follow && Math.abs(this.row - a.top) > 4) {
+    if (follow && this.oneLine) this.slide(x + this.root.offsetLeft);
+    else if (follow && Math.abs(this.row - a.top) > 4) {
       this.row = a.top;
       const v = this.scroller, y = a.top + this.root.offsetTop, free = v.clientHeight - a.height;
       // The line being played stays in the upper part, with the next one in sight.
       if (y < v.scrollTop + 8 || y + a.height > v.scrollTop + v.clientHeight - Math.min(free * 0.5, a.height * 0.9)) v.scrollTo({ top: Math.max(0, y - Math.max(14, Math.min(free * 0.2, 60))), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
+  }
+  /** The whole piece on one line that does not fit. */
+  private get oneLine() { return (this.line ??= this.root.offsetWidth > this.scroller.clientWidth && this.root.querySelectorAll(".system").length === 1); }
+  /** The music runs under a cursor that stays where the eye can see what is coming. By hand one can still look elsewhere while nothing sounds. */
+  private slide(x: number) {
+    const v = this.scroller, w = v.clientWidth, goal = Math.max(0, Math.min(v.scrollWidth - w, x - w * 0.3));
+    if (this.calm.matches) { if (this.goal !== goal && (x < v.scrollLeft + 20 || x > v.scrollLeft + w * 0.8)) v.scrollLeft = Math.max(0, x - w * 0.12); this.goal = goal; return; }
+    if (this.goal === goal) return;
+    if (Math.abs(v.scrollLeft - this.left) > 2) this.left = v.scrollLeft;
+    const gap = goal - this.left; this.left = Math.abs(gap) > w * 2 || Math.abs(gap) < 0.5 ? goal : this.left + gap * 0.16; v.scrollLeft = this.left;
+    if (this.left === goal) this.goal = goal;
   }
   hideCursor() { this.cursor.style.opacity = "0"; }
   private boxes() {
@@ -92,11 +106,16 @@ export class Sheet {
     for (const b of this.boxes()) if (b.written >= from && b.written <= to) { const k = Math.round(b.top), q = rows.get(k); if (q) { q.x = Math.min(q.x, b.x); q.r = Math.max(q.r, b.x + b.w); } else rows.set(k, { x: b.x, r: b.x + b.w, top: b.top, h: b.height }); }
     for (const q of rows.values()) { const d = document.createElement("i"); Object.assign(d.style, { left: `${q.x - 3}px`, width: `${q.r - q.x + 6}px`, top: `${q.top - 8}px`, height: `${q.h + 16}px` }); this.shade.append(d); }
   }
-  reveal(written: number) { const b = this.boxes().find((x) => x.written === written); if (b) this.scroller.scrollTo({ top: Math.max(0, b.top + this.root.offsetTop - 40) }); }
+  reveal(written: number) { const b = this.boxes().find((x) => x.written === written); if (b) this.scroller.scrollTo(this.oneLine ? { left: Math.max(0, b.x + this.root.offsetLeft - 40) } : { top: Math.max(0, b.top + this.root.offsetTop - 40) }); }
 }
 /** Bars as played for a stretch of bars as written: repeats inside it are kept, those outside are not. */
 export function playedRange(model: ScoreModel, a: number, b: number) {
-  const m = model.measures, from = Math.max(0, m.findIndex((x) => x.written === a)); let to = from;
-  for (let i = from; i < m.length && m[i].written >= a && m[i].written <= b; i++) { to = i; if (m[i].written === b) break; }
-  return { from, to };
+  const m = model.measures; const first = Math.max(0, m.findIndex((x) => x.written === a)); let best = { from: first, to: first - 1 };
+  // A first ending goes back before going on, so the first time through may not be the one that gets to the end.
+  for (let from = first; from < m.length; from++) if (m[from].written === a) {
+    let to = from; for (let i = from; i < m.length && m[i].written >= a && m[i].written <= b; i++) { to = i; if (m[i].written === b) return { from, to }; }
+  }
+  // Never in one go, as when it begins in an ending that is not the last: as much as can be played on the way to the last bar.
+  for (let to = 0; to < m.length; to++) if (m[to].written === b) { let from = to; while (from > 0 && m[from - 1].written >= a && m[from - 1].written < m[from].written) from--; if (to - from > best.to - best.from) best = { from, to }; }
+  return { from: best.from, to: Math.max(best.from, best.to) };
 }

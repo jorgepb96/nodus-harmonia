@@ -28,5 +28,5 @@ export class Engraver {
   read(data: Uint8Array) { return this.ask<ScoreModel>({ op: "read", data }); }
   close() { this.worker.terminate(); for (const w of this.waiting.values()) w.bad(new Error("closed")); this.waiting.clear(); }
 }
-/** Layout for a width in pixels: `size` is the staff size in the engraver's own scale. */
-export const layoutOptions = (width: number, size: number) => ({ scale: size, pageWidth: Math.max(600, Math.round((width * 100) / size)), pageHeight: 60000 });
+/** Layout for a width in pixels: `size` is the staff size in the engraver's own scale. With `line`, the whole piece goes on one line, as wide as it needs. */
+export const layoutOptions = (width: number, size: number, line = false) => ({ scale: size, pageWidth: line ? 2000 : Math.max(600, Math.round((width * 100) / size)), pageHeight: 60000, breaks: line ? "none" : "auto", adjustPageWidth: line });

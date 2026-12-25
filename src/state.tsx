@@ -1,17 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_SETTINGS, type AppInfo, type Language, type Progress, type Settings } from "../shared/api";
+import { type ImportedPiece, DEFAULT_SETTINGS, type AppInfo, type Language, type Progress, type Settings } from "../shared/api";
 import { mic } from "./mic";
 import { applySound, bindTyping, hub, synth } from "./audio";
 import { LanguageContext, translate } from "./i18n";
 import { shelve, Shelf, type Art, type Catalog, type Marks, type Work } from "./music/library";
 import { studyFound, type Family } from "./music/studies";
+import { exampleFound, setExamples } from "./music/examples";
 import type { ComposeRequest } from "../shared/ai/music";
 import { dayOf } from "../shared/streak";
 import { profileOf, SKILLS, type CoachInput, type Profile } from "./engine/coach";
-import { LESSON_COUNT } from "./music/course";
+import type { Stage } from "./music/lesson";
+import { LESSON_COUNT, lessonOf } from "./music/course";
 
 export type Route =
-  | { at: "home" } | { at: "course"; module?: number } | { at: "lesson"; id: string } | { at: "exercises"; type?: string; level?: 1 | 2 | 3 } | { at: "technique"; family?: Family } | { at: "progress" }
+  | { at: "home" } | { at: "course"; stage?: Stage } | { at: "lesson"; id: string; /** Where one was, on coming back from a piece. */ step?: number; done?: Record<number, boolean> } | { at: "placement" } | { at: "exercises"; type?: string; level?: 1 | 2 | 3 } | { at: "technique"; family?: Family } | { at: "progress" }
   | { at: "library"; genre?: string; text?: string; only?: string; collection?: string } | { at: "piece"; work: string; version?: string }
   | { at: "practice"; version: string; from?: number; to?: number; hands?: ("R" | "L")[]; mode?: "listen" | "wait" | "tempo"; speed?: number; loop?: boolean }
   | { at: "settings"; tab?: string } | { at: "composer"; preset?: Partial<ComposeRequest>; collection?: string } | { at: "tutor"; session?: number };
@@ -39,7 +41,7 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
     void (async () => {
       try {
         const get = async (f: string) => { const r = await fetch(new URL(f, document.baseURI)); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
-        const [info, s, p, catalog, art] = await Promise.all([window.harmonia.call("appInfo"), window.harmonia.call("settingsGet"), window.harmonia.call("progress"), get("library/catalog.json") as Promise<Catalog>, get("library/art.json") as Promise<Art[]>]);
+        const [info, s, p, catalog, art, made] = await Promise.all([window.harmonia.call("appInfo"), window.harmonia.call("settingsGet"), window.harmonia.call("progress"), get("library/catalog.json") as Promise<Catalog>, get("library/art.json") as Promise<Art[]>, (get("library/ai/index.json") as Promise<ImportedPiece[]>).catch(() => [])]); setExamples(made);
         current.current = s; setSettingsState(s); applySound(s); setProgress(p); setBase({ info, works: catalog.works, art: new Map(art.map((a) => [a.id, a])) });
         void hub.start(s.midi); mic.configure(s.mic);
         void synth.load().catch((e: Error) => notify(translate(s.language, "No se pudo cargar el sonido del piano.", "The piano sound could not be loaded.") + " " + e.message, true));
@@ -72,9 +74,9 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
   }, []);
   const go = useCallback((r: Route) => setStack((s) => [...s.slice(-30), r]), []), stay = useCallback((r: Route) => setStack((s) => [...s.slice(0, -1), r]), []), back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   useEffect(() => (window as { __router?: (f: typeof go) => void }).__router?.(go), [go]); // Only the tests listen here.
-  const shelf = useMemo(() => new Shelf(shelve(base?.works ?? [], progress.imports), studyFound), [base?.works, progress.imports]);
+  const shelf = useMemo(() => new Shelf(shelve(base?.works ?? [], progress.imports), (id) => exampleFound(id) ?? studyFound(id)), [base?.works, progress.imports]);
   const marks = useMemo<Marks>(() => ({ favourite: new Set(progress.pieces.filter((p) => p.favourite).map((p) => p.piece)), stars: new Map(progress.pieces.filter((p) => p.plays).map((p) => [p.piece, p.stars])), last: new Map(progress.pieces.map((p) => [p.piece, p.last])), collections: new Map(progress.collections.map((c) => [c.id, new Set(c.pieces)])) }), [progress.pieces, progress.collections]);
-  const coach = useMemo<CoachInput>(() => ({ experience: settings.experience, sessions: progress.recent, exercises: progress.exercises, lessonsDone: progress.lessons.length, lessonsTotal: LESSON_COUNT, piece: shelf.facts }), [settings.experience, progress, shelf]);
+  const coach = useMemo<CoachInput>(() => ({ experience: settings.experience, sessions: progress.recent, exercises: progress.exercises, lessonsDone: progress.lessons.length, lessonsTotal: LESSON_COUNT, ...(settings.placed.lesson ? { placed: settings.placed.level, reached: Math.max(progress.lessons.length, (lessonOf(settings.placed.lesson)?.index ?? 0) + progress.lessons.filter((l) => (lessonOf(l.id)?.index ?? 0) >= (lessonOf(settings.placed.lesson)?.index ?? 0)).length) } : {}), piece: shelf.facts }), [settings.experience, settings.placed, progress, shelf]);
   const profile = useMemo(() => profileOf(coach), [coach]);
   // The level of each day is kept, to be able to look back at it.
   useEffect(() => {

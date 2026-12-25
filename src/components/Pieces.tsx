@@ -1,4 +1,5 @@
-import { Heart, Pause, Play } from "lucide-react";
+import { Flame, Heart, Pause, Play } from "lucide-react";
+import { IMPOSSIBLE } from "../../shared/ai/music";
 import { useLanguage, useT } from "../i18n";
 import { listen, useListen } from "../listen";
 import type { Found } from "../music/library";
@@ -11,7 +12,7 @@ export function useFavourite() {
   const { setProgress, notify } = useApp();
   return (piece: string, favourite: boolean) => void window.harmonia.call("pieceSet", { piece, favourite }).then(setProgress).catch((e: Error) => notify(e.message, true));
 }
-export function Level({ n }: { n: number }) { const t = useT(); return <span className={`level lv-${n <= 3 ? "a" : n <= 6 ? "b" : n <= 8 ? "c" : "d"}`} title={t("Nivel de 1 a 10", "Level from 1 to 10")}>{t("Nivel", "Level")} {n}</span>; }
+export function Level({ n }: { n: number }) { const t = useT(); return n >= IMPOSSIBLE ? <span className="level lv-x" title={t("Nadie puede tocarla: es para escucharla", "Nobody can play it: it is for listening")}><Flame size={14} aria-hidden="true" />{t("Imposible", "Impossible")}</span> : <span className={`level lv-${n <= 3 ? "a" : n <= 6 ? "b" : n <= 8 ? "c" : "d"}`} title={t("Nivel de 1 a 10", "Level from 1 to 10")}>{t("Nivel", "Level")} {n}</span>; }
 export function PieceCard({ found, queue, eager }: { found: Found; queue: Found[]; eager?: boolean }) {
   const { go, marks } = useApp(), t = useT(), lang = useLanguage(), s = useListen(), fav = useFavourite(), { work, version } = found;
   const mine = work.versions.map((v) => marks.stars.get(v.id)).filter((x) => x !== undefined), stars = mine.length ? Math.max(...mine) : undefined;

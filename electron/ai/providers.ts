@@ -357,7 +357,7 @@ export function isOutputLimit(reason: unknown) {
  * thinking, then larger on each retry; never above what the model can return.
  */
 export function textOutputBudgets(outputLimit = Infinity, first?: number) {
-  const steps = [Math.max(first ?? 0, 8192), 16384, 32768].map((n) => Math.min(n, outputLimit));
+  const steps = [Math.max(first ?? 0, 8192), 16384, 32768, 65536].map((n) => Math.min(n, outputLimit));
   return steps.filter((n, i) => i === 0 || n > steps[i - 1]);
 }
 const TRUNCATED_ANSWER = ["El modelo se quedó sin espacio de respuesta incluso con el máximo que admite. Prueba otro modelo.", "The model ran out of room for its answer even with the most it allows. Try another model."] as const;

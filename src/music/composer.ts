@@ -1,8 +1,9 @@
 /** From the model's answer to a score that can be played: read, checked, mended and measured. */
 import { say } from "../../shared/i18n";
-import { jsonIn, keyReach, LONG, partLevel, ROLES, SIGNS_FROM, TONICS, type ComposeRequest, type Plan, type PlanPart, type RawBar, type RawPart, type RawPiece, type Retry, type Step } from "../../shared/ai/music.ts";
+import { IMPOSSIBLE, jsonIn, keyReach, LONG, partLevel, ROLES, SIGNS_FROM, TONICS, type ComposeRequest, type Plan, type PlanPart, type RawBar, type RawPart, type RawPiece, type Retry, type Step } from "../../shared/ai/music.ts";
 import type { Analysis } from "../engine/difficulty.ts";
 import type { ScoreModel } from "../engine/model.ts";
+import { BEYOND, beyond, gesture, HANDFUL, isGesture } from "./extreme.ts";
 import { parse, pitch, writeBars, written, type Bar, type Ev, type Signs } from "./notation.ts";
 
 export interface Piece { title: string; description: string; xml: string; bars: number; raw: RawPiece }
@@ -22,17 +23,18 @@ function fill(n: number): number[] | null {
 /** A note as it was read, and whether it wants to be tied to the next one. */
 type Read = Ev & { held?: boolean };
 /** One hand of one bar. Tokens that make no sense are reported and left out. */
-function readBar(s: string, where: string, problems: string[]): Read[] {
+function readBar(s: string, where: string, problems: string[], level: number, key: number): Read[] {
   const ev: Read[] = []; let marks = "", open = false;
-  for (const w of String(s ?? "").replace(/\{([^{}]*)\}/g, (_, x: string) => `{${x.trim().replace(/[\s,]+/g, "-")}}`).replace(/[|,]/g, " ").replace(/♯/g, "#").replace(/♭/g, "b").split(/\s+/).filter(Boolean)) {
+  for (const w of String(s ?? "").replace(/\b(run|chrom|arp|trem|cluster)\(([^()]*)\)/g, (_, k: string, x: string) => `${k}(${x.replace(/\s+/g, "").replace(",", "@")})`).replace(/\{([^{}]*)\}/g, (_, x: string) => `{${x.trim().replace(/[\s,]+/g, "-")}}`).replace(/[|,]/g, " ").replace(/♯/g, "#").replace(/♭/g, "b").split(/\s+/).filter(Boolean)) {
     if (w[0] === "!") { if (DYNAMICS.has(w.slice(1)) || /^!(cresc|dim|rit|accel|atempo)$/.test(w)) marks += ` ${w}`; continue; }
+    if (level >= IMPOSSIBLE && isGesture(w)) { try { const g: Read[] = gesture(w, key); if (marks) Object.assign(g[0], parse(`${marks} C4`)[0], { midi: g[0].midi, names: g[0].names, beats: g[0].beats }); ev.push(...g); marks = ""; open = false; } catch { problems.push(`${where}: "${w}" is not a valid gesture`); } continue; }
     if (w === "(") { open = true; continue; }
     if (w === ")") { const l = ev.at(-1); if (l) l.slurOff = true; continue; }
     // Marks may come in any order; parentheses may close after them.
     const tie = w.includes("~"), end = w.includes(")"), x = (open ? "(" : "") + w.replace(/[~)]/g, "") + (end ? ")" : "");
     try {
       const [e] = parse(`${marks} ${x}`) as Read[]; e.beats = snap(e.beats);
-      if (!LENGTHS.includes(Math.round(e.beats * 24))) throw new Error("length");
+      if (!LENGTHS.includes(Math.round(e.beats * 24)) && !(level >= IMPOSSIBLE && Math.round(e.beats * 24) === 3)) throw new Error("length");
       if (e.midi.some((m) => m < 21 || m > 108)) throw new Error("range");
       e.grace = e.grace?.filter((g) => { const m = pitch(g); return m >= 21 && m <= 108 && e.midi.some((n) => Math.abs(n - m) <= 12); }); if (!e.grace?.length || !e.midi.length) delete e.grace;
       if (e.midi.length !== 1) delete e.orn;
@@ -41,19 +43,22 @@ function readBar(s: string, where: string, problems: string[]): Read[] {
   }
   return ev;
 }
+/** A number of thirty-seconds as lengths that can be written. */
+const split = (n: number) => { const out: number[] = []; for (const l of [32, 24, 16, 12, 8, 6, 4, 3, 2, 1]) while (n >= l) { out.push(l); n -= l; } return out; };
 /** What is missing or left over at the end of a bar, once the model has had its chance to put it right. */
-function fit(ev: Ev[], len: number): Ev[] {
+function fit(ev: Ev[], len: number, fine = false): Ev[] {
+  if (fine) { const grains = Math.round(len * 8), out: Ev[] = []; let at = 0; if (ev.some((e) => Math.abs(e.beats * 8 - Math.round(e.beats * 8)) > 0.01)) return fit(ev, len); for (const e of ev) { const n = Math.min(Math.round(e.beats * 8), grains - at); if (n <= 0) break; for (const [i, l] of split(n).entries()) out.push(i ? { midi: e.midi, names: e.names, beats: l / 8 } : { ...e, beats: l / 8 }); at += n; } for (const l of split(grains - at)) out.push({ midi: [], names: [], beats: l / 8 }); return out; }
   const out: Ev[] = [], size = Math.round(len * 24); let at = 0;
   for (const e of ev) { const n = Math.round(e.beats * 24), left = size - at; if (left <= 0) break; const now = n <= left ? n : LENGTHS.find((l) => l <= left); if (!now) break; out.push({ ...e, beats: now / 24 }); at += now; }
   let gap = fill(size - at); while (!gap && out.length) { at -= Math.round(out.pop()!.beats * 24); gap = fill(size - at); }
   for (const g of gap ?? []) out.push({ midi: [], names: [], beats: g / 24 });
   return out;
 }
-const reach = (level: number) => (level <= 3 ? 8 : 15);
+const reach = (level: number) => (level <= 3 ? 8 : level >= IMPOSSIBLE ? 87 : 15), full = (level: number) => (level >= IMPOSSIBLE ? HANDFUL : 5);
 /** Notes a hand cannot hold together are dropped, the ones furthest from the melody or the bass first. */
 function playable(e: Ev, right: boolean, level: number): Ev {
   const l = e.midi.map((m, i) => ({ m, n: e.names![i] })).filter((x, i, a) => a.findIndex((y) => y.m === x.m) === i).sort((a, b) => a.m - b.m);
-  while (l.length > 5 || (l.length > 1 && l[l.length - 1].m - l[0].m > Math.max(12, reach(level)))) { if (right) l.shift(); else l.pop(); }
+  while (l.length > full(level) || (l.length > 1 && l[l.length - 1].m - l[0].m > Math.max(12, reach(level)))) { if (right) l.shift(); else l.pop(); }
   return { ...e, midi: l.map((x) => x.m), names: l.map((x) => x.n) };
 }
 /** What is still too hard to read at a level goes away; the model is told, and the notes stay. */
@@ -114,20 +119,21 @@ function build(raw: RawPiece, r: ComposeRequest): { piece: Piece | null; problem
   if (r.meter !== "auto" && r.meter !== `${beats}/${unit}`) problems.push(`The time signature must be ${r.meter}`);
   const tonic = TONICS.includes(raw.tonic as never) ? raw.tonic : "C", mode = raw.mode === "minor" ? "minor" : "major", home = fifthsOf(tonic, mode);
   if ((r.tonic !== "auto" && r.tonic !== tonic) || (r.mode !== "auto" && r.mode !== mode)) problems.push(`The key must be ${r.tonic === "auto" ? "" : r.tonic} ${r.mode === "auto" ? "" : r.mode}`.trim());
-  const marks = list.map((b, i) => readSigns(b?.signs, `bar ${i + 1}`, problems)), signs = repeats(marks, level, problems); let time: [number, number] = [beats, unit], key = home, pace = Math.max(36, Math.min(208, Math.round(Number(raw.bpm)) || 84)); const bpm = pace, times: [number, number][] = [];
+  const marks = list.map((b, i) => readSigns(b?.signs, `bar ${i + 1}`, problems)), signs = repeats(marks, level, problems); let time: [number, number] = [beats, unit], key = home, pace = Math.max(36, Math.min(208, Math.round(Number(raw.bpm)) || 84)); const bpm = pace, times: [number, number][] = [], keys: number[] = [];
   marks.forEach((s, i) => {
     if (s.time) { if (level < SIGNS_FROM.meter && s.time.join() !== time.join()) problems.push(`bar ${i + 1}: changes of time signature are not allowed at level ${level}`); time = s.time; } times.push(time);
     if (s.key) { const f = fifthsOf(s.key.tonic, s.key.mode); if (Math.abs(f - home) > keyReach(level)) problems.push(`bar ${i + 1}: that key is too far away for level ${level}`); else if (f !== key) { signs[i].key = f; key = f; } }
     if (s.bpm && s.bpm !== pace) { if (level < SIGNS_FROM.tempo) problems.push(`bar ${i + 1}: changes of tempo are not allowed at level ${level}`); else { signs[i].bpm = s.bpm; pace = s.bpm; } }
+    keys.push(key);
   });
   for (const [k, side] of (["right", "left"] as const).entries()) {
     const silent = r.hands === (k ? "R" : "L");
     list.forEach((b, i) => {
-      const where = `bar ${i + 1}, ${side}`, len = (times[i][0] * 4) / times[i][1]; let ev = readBar(b?.[side], where, problems);
+      const where = `bar ${i + 1}, ${side}`, len = (times[i][0] * 4) / times[i][1]; let ev = readBar(b?.[side], where, problems, level, keys[i]);
       if (silent) { if (ev.some((e) => e.midi.length)) problems.push(`${where}: this hand must rest`); ev = []; }
       else if (ev.length && !near(total(ev), len)) { wrong++; problems.push(`${where}: the lengths add up to ${Number(total(ev).toFixed(2))} and must be ${len}`); }
-      for (const e of ev) if (e.midi.length && (e.midi.length > 5 || Math.max(...e.midi) - Math.min(...e.midi) > reach(level))) problems.push(`${where}: ${e.names!.join("+")} is too wide or too full for one hand at level ${level}`);
-      const done = fit(ev, len).map((e) => playable(suited(e, level, where, problems), !k, level)); notes += done.reduce((s, e) => s + e.midi.length, 0); hands[k].push(done);
+      for (const e of ev) if (e.midi.length && (e.midi.length > full(level) || Math.max(...e.midi) - Math.min(...e.midi) > reach(level))) problems.push(`${where}: ${e.names!.join("+")} is too wide or too full for one hand at level ${level}`);
+      const done = fit(ev, len, level >= IMPOSSIBLE).map((e) => playable(suited(e, level, where, problems), !k, level)); notes += done.reduce((s, e) => s + e.midi.length, 0); hands[k].push(done);
     });
     join(hands[k]);
   }
@@ -223,7 +229,7 @@ export interface Composed { piece: Piece; analysis: Analysis; data: Uint8Array; 
 /** What is already written of a long piece. It survives a failure, so trying again goes on from there. */
 export interface Draft { plan?: Plan; done: Written[] }
 type Ask = (retry?: Retry, step?: Step) => Promise<string>; type Measure = (d: Uint8Array) => Promise<Analysis>;
-const missed = (got: number, want: number) => `The app measures its difficulty as ${got} of 10 and ${want} was asked for: make it ${got > want ? "easier (slower, fewer notes per second, thinner left hand, smaller leaps)" : "harder (more movement, fuller left hand, wider range)"}`;
+const missed = (got: number, want: number, peak = 0) => want >= IMPOSSIBLE ? `It is not impossible yet: its busiest second has ${peak} keys and at least ${BEYOND} are needed. Use thick gestures in both staves at once (run and trem with chords of three to six notes) and a faster tempo in the wild bars` : `The app measures its difficulty as ${got} of 10 and ${want} was asked for: make it ${got > want ? "easier (slower, fewer notes per second, thinner left hand, smaller leaps)" : "harder (more movement, fuller left hand, wider range)"}`;
 const bytes = (p: Piece) => new TextEncoder().encode(p.xml);
 /**
  * Asks, checks and measures. What is wrong goes back to the model, twice at most; the
@@ -244,11 +250,12 @@ async function refine<T>(ask: (retry?: Retry) => Promise<string>, read: (answer:
   return best;
 }
 export async function compose(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void = () => {}, draft: Draft = { done: [] }): Promise<Composed> {
-  if (r.seconds >= LONG) return composeLong(r, ask, analyse, onStage, draft);
+  const measured = async (d: Uint8Array) => { const a = await analyse(d); return { ...a, level: beyond(a, r.level) }; };
+  if (r.seconds >= LONG) return composeLong(r, ask, measured, onStage, draft);
   const { value, tries } = await refine<Omit<Composed, "tries">>((retry) => ask(retry), async (answer) => {
     onStage("checking"); const { piece, problems } = readPiece(answer, r), tell = [...problems]; if (!piece) return { value: null, tell, cost: Infinity };
-    onStage("measuring"); const data = bytes(piece), analysis = await analyse(data), far = Math.abs(analysis.level - r.level);
-    if (far >= 2) tell.push(missed(analysis.level, r.level));
+    onStage("measuring"); const data = bytes(piece), analysis = await measured(data), far = Math.abs(analysis.level - r.level);
+    if (far >= (r.level >= IMPOSSIBLE ? 1 : 2)) tell.push(missed(analysis.level, r.level, analysis.peak));
     if (analysis.seconds < r.seconds * 0.5 || analysis.seconds > r.seconds * 2) tell.push(`It lasts ${Math.round(analysis.seconds)} seconds and about ${r.seconds} were asked for`);
     return { value: analysis.notes ? { piece, analysis, data } : null, tell, cost: problems.length + far * 2 };
   }, (n) => onStage(n === 1 ? "writing" : "fixing"));
@@ -266,7 +273,7 @@ async function composeLong(r: ComposeRequest, ask: Ask, analyse: Measure, onStag
     const { value, tries: n } = await refine<Written>((retry) => ask(retry, { kind: "part", plan, index: i, done: draft.done.map((d) => d.bars) }), async (answer) => {
       onStage("checking", at); const { part, piece, problems } = readPart(answer, r, plan, i, draft.done), tell = [...problems]; if (!part || !piece) return { value: null, tell, cost: Infinity };
       // An introduction may well be simpler than the rest.
-      const level = (await analyse(bytes(piece)).catch(() => null))?.level, far = level === undefined || (p.role === "introduction" && level < target) ? 0 : Math.abs(level - target); if (far >= 2) tell.push(missed(level!, target));
+      const got = await analyse(bytes(piece)).catch(() => null), level = got?.level, calm = target >= IMPOSSIBLE ? ["introduction", "contrast", "bridge"] : ["introduction"], far = level === undefined || (calm.includes(p.role) && level < target) ? 0 : Math.abs(level - target); if (far >= (target >= IMPOSSIBLE ? 1 : 2)) tell.push(missed(level!, target, got?.peak));
       return { value: part, tell, cost: problems.length + far * 2 };
     }, (k) => onStage(k === 1 ? "writing" : "fixing", at));
     draft.done.push(value); tries += n;

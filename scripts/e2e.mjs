@@ -42,25 +42,27 @@ for (const lang of ["es", "en"]) part(`welcome ${lang}`, async (h) => {
 }, { settings: { onboarded: false } });
 
 // Every lesson of the course, step by step, answering well; and each step says so.
-const SHARDS = 6;
+const SHARDS = 14;
+/** Every lesson of the course as it is listed, stage by stage. */
+const lessonIds = async (page) => { const all = []; for (const tab of await page.locator("[data-stage]").all()) { await tab.click(); const n = await tab.getAttribute("data-stage"); all.push(...(await page.locator("[data-lesson]").evaluateAll((l) => l.map((x) => x.dataset.lesson))).map((id) => [id, n])); } return all; };
 for (let k = 0; k < SHARDS; k++) part(`lessons ${k + 1}/${SHARDS}`, async (h) => {
-  const { page } = h; await nav(page, "Curso"); const ids = await page.locator("[data-lesson]").evaluateAll((l) => l.map((x) => x.dataset.lesson)); assert.equal(ids.length, 85);
+  const { page } = h; await nav(page, "Curso"); const ids = await lessonIds(page); assert.ok(ids.length >= 250); assert.equal(new Set(ids.map((x) => x[0])).size, ids.length); const skipped = new Set();
   const mine = ids.filter((_, i) => i % SHARDS === k), bad = [];
-  for (const id of mine) {
+  for (const [id, stage] of mine) {
     try {
-      await page.locator(`[data-lesson="${id}"]`).click(); await page.waitForSelector(".lesson");
+      await page.locator(`[data-stage="${stage}"]`).click(); await page.locator(`[data-lesson="${id}"]`).click(); await page.waitForSelector(".lesson");
       for (let guard = 0; guard < 30 && !(await page.locator(".lesson-end").count()); guard++) {
         const step = page.locator(".step"), at = await step.getAttribute("data-step"), kind = await step.getAttribute("data-do");
         await page.waitForFunction(() => ![...document.querySelectorAll(".staff-figure")].some((x) => x.dataset.ready === "false"), null, { timeout: 15000 });
         if (await page.locator("[role=alert]").count()) throw new Error("an example could not be drawn");
-        await stepOf[kind](page);
+        if (await stepOf[kind](page, id) === "skip") { skipped.add(id); await page.getByTestId("lesson-next").click(); await page.waitForFunction((n) => document.querySelector(".step")?.dataset.step !== n, at, { timeout: 5000 }); continue; }
         if (kind !== "drill") { if (kind !== "read") await until(`${id} step ${at} (${kind}) is done`, async () => (await step.getAttribute("data-done")) === "true", 9000); await page.getByTestId("lesson-next").click(); }
         await page.waitForFunction((n) => document.querySelector(".step")?.dataset.step !== n, at, { timeout: 5000 });
       }
       await until("saved", async () => (await call(page, "progress")).lessons.some((l) => l.id === id)); await page.keyboard.press("Escape"); await page.waitForSelector("[data-lesson]");
-    } catch (e) { bad.push(`${id}: ${e.message.split("\n")[0]}`); await page.screenshot({ path: `test-results/e2e/lesson-${id}.png` }); await page.keyboard.press("Escape"); if (!(await page.locator("[data-lesson]").count())) await nav(page, "Curso"); }
+    } catch (e) { bad.push(`${id}: ${e.message.replace(/\s+/g, " ").slice(0, 300)}`); await page.screenshot({ path: `test-results/e2e/lesson-${id}.png` }); await page.evaluate(() => window.__go({ at: "course" })); await page.waitForSelector("[data-lesson]"); }
   }
-  assert.deepEqual(bad, []); const stars = (await call(page, "progress")).lessons.map((l) => l.stars); assert.ok(stars.every((s) => s === 3), `stars ${stars}`);
+  assert.deepEqual(bad, []); const stars = (await call(page, "progress")).lessons.filter((l) => !skipped.has(l.id)).map((l) => l.stars); assert.ok(stars.every((s) => s === 3), `stars ${stars}`);
 }, { seconds: 600 });
 const tap = (page, keys, vel = 80, gap = 45) => page.evaluate(async ([keys, vel, gap]) => { for (const m of keys) { window.__piano.on(m, typeof vel === "number" ? vel : m >= 60 ? vel[0] : vel[1]); await new Promise((r) => setTimeout(r, gap)); window.__piano.off(m); } }, [keys, vel, gap]);
 async function drill(page) {
@@ -83,7 +85,16 @@ async function drill(page) {
     if (!(await page.locator(".drill").count())) return;
   }
 }
+let whole = 0;
 const stepOf = {
+  // A short passage is played; of a long one, only that the right bars open. Coming back finds the lesson where it was.
+  piece: async (page) => {
+    const step = Number(await page.locator(".step").getAttribute("data-step")), from = Number(await data(page, ".lesson-piece", "from")), to = Number(await data(page, ".lesson-piece", "to")), version = await data(page, ".lesson-piece", "version"); await page.getByTestId("open-piece").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 60000 }); assert.equal(await data(page, ".practice", "version"), version); assert.ok(to <= Number(await data(page, ".practice", "bars")));
+    const guided = (await data(page, ".practice", "mode")) === "wait" && to - from < 12, back = async () => { await page.getByLabel("Salir de la práctica").click(); await page.waitForSelector(".lesson-piece"); assert.equal(Number(await page.locator(".step").getAttribute("data-step")), step); };
+    if (!guided) { whole++; await back(); return "skip"; }
+    await page.getByTestId("play").click(); await until("running", async () => (await data(page, ".practice", "running")) === "true"); await playGuided(page); await page.waitForSelector(".result", { timeout: 20000 }); const r = (await call(page, "progress")).recent[0].result; assert.deepEqual(r.span, { from: from - 1, to: to - 1 });
+    await page.getByRole("button", { name: "Salir", exact: true }).last().click(); await page.waitForSelector(".lesson-piece"); assert.equal(Number(await page.locator(".step").getAttribute("data-step")), step);
+  },
   read: async (page) => { if (await page.locator(".hear").count()) await page.locator(".hear").first().click(); },
   ask: async (page) => page.locator(".choices [data-right=true]").click(),
   drill,
@@ -176,6 +187,22 @@ part("practice options", async (h) => {
   await group(page, "Modo", "Escuchar"); await page.getByTestId("play").click(); await until("listening", async () => (await data(page, ".practice", "running")) === "true"); await until("keys light up", () => page.locator(".key.sound,.key.next,.key.left").count()); await page.keyboard.press("Space");
   // The way out is on the right, as asked.
   const out = await page.getByLabel("Salir de la práctica").boundingBox(), w = await page.evaluate(() => innerWidth); assert.ok(out.x + out.width > w - 40 && out.y < 40, JSON.stringify(out)); await page.getByLabel("Salir de la práctica").click(); await page.waitForSelector(".page.piece");
+});
+part("score on one line", async (h) => {
+  const { page } = h, scroll = () => page.evaluate(() => { const v = document.querySelector(".sheet-scroll"), c = document.querySelector(".sheet-cursor").getBoundingClientRect(), b = v.getBoundingClientRect(); return { left: v.scrollLeft, top: v.scrollTop, at: (c.left + c.width / 2 - b.left) / b.width, width: v.scrollWidth, systems: document.querySelectorAll(".sheet .system").length }; });
+  await page.evaluate((r) => window.__go(r), { at: "practice", version: catalog.works.find((w) => w.id === "bach-minuet-in-g-major-attr-petzold").versions[0].id, mode: "wait" }); await page.waitForSelector(".practice[data-ready=true]"); assert.ok((await scroll()).systems > 1, "lines down the page at first"); const bars = await page.locator(".sheet svg .measure").count();
+  await page.getByLabel("Más opciones").click(); await group(page, "Desplazamiento", "Horizontal continuo"); await until("one line", async () => (await scroll()).systems === 1); await page.getByLabel("Más opciones").click(); assert.equal(await page.locator(".sheet svg .measure").count(), bars, "every bar is there");
+  // While it plays, the music goes past and the cursor stays in sight.
+  await group(page, "Modo", "Escuchar"); await page.getByTestId("play").click(); const seen = []; for (let i = 0; i < 14; i++) { await page.waitForTimeout(1000); seen.push(await scroll()); if (i === 9) await page.screenshot({ path: "test-results/e2e/score-one-line.png" }); }
+  assert.ok(seen.every((x, i) => !i || x.left >= seen[i - 1].left - 1), JSON.stringify(seen.map((x) => x.left))); assert.ok(seen.at(-1).left > 300, `moved ${seen.at(-1).left}`); assert.ok(seen.every((x) => x.at > 0 && x.at < 0.6), JSON.stringify(seen.map((x) => x.at)));
+  // Paused, the page is the pupil's: it stays where they leave it, and bars can be chosen on it.
+  await page.keyboard.press("Space"); await page.waitForTimeout(800); await page.evaluate(() => { document.querySelector(".sheet-scroll").scrollLeft = 900; }); await page.waitForTimeout(700); assert.ok(Math.abs((await scroll()).left - 900) < 2, "it stays put");
+  await page.keyboard.press("Escape"); await until("back to the start", async () => (await scroll()).left < 5); await group(page, "Modo", "Guiado"); await page.waitForTimeout(600); const third = await page.locator(".sheet svg .measure").nth(2).boundingBox(); await page.mouse.click(third.x + third.width / 2, third.y + third.height / 2); assert.match(await page.locator(".range-chip").innerText(), /3–3/); await page.getByLabel("Quitar el fragmento").click();
+  // The setting is kept, a long and dense work is drawn whole, and there is a way back.
+  const long = catalog.works.flatMap((w) => w.versions).filter((v) => v.bars > 250).sort((a, b) => b.bars - a.bars)[0]; await page.evaluate((r) => window.__go(r), { at: "practice", version: long.id, mode: "listen" }); await page.waitForSelector(`.practice[data-version="${long.id}"][data-ready=true]`, { timeout: 90000 }); await until("the long work on one line", async () => (await scroll()).width > 20000 && (await scroll()).systems === 1, 60000);
+  const big = await scroll(), drawn = await page.locator(".sheet svg .measure").count(), written = Number(await data(page, ".practice", "bars")); assert.equal(drawn, written, "whole"); await page.getByTestId("play").click(); await until("it runs", async () => (await data(page, ".practice", "running")) === "true"); await page.waitForTimeout(4000);
+  const frames = await page.evaluate(() => new Promise((ok) => { const t = []; let last = performance.now(); const f = (n) => { t.push(n - last); last = n; if (t.length < 150) requestAnimationFrame(f); else { t.shift(); t.sort((a, b) => a - b); ok({ half: Math.round(t[74]), worst: Math.round(t.at(-1)), over50: t.filter((x) => x > 50).length }); } }; requestAnimationFrame(f); })); console.log(`    one line ${JSON.stringify({ bars: long.bars, width: big.width, ...frames })}`);
+  await page.keyboard.press("Escape"); await page.getByLabel("Más opciones").click(); await group(page, "Desplazamiento", "Vertical"); await until("down the page again", async () => (await scroll()).systems > 1, 60000);
 });
 part("fingers", async (h) => {
   const { page } = h; await practise(page, "susanna"); const next = async () => (await data(page, ".practice", "next")).split(",").filter(Boolean).map(Number);
@@ -365,7 +392,7 @@ part("ai composer", withAi(async (h, ai) => {
   const { page } = h; await page.locator("[data-nav=composer]").click(); assert.equal(await page.getByTestId("compose").isDisabled(), true); assert.equal(await page.locator(".ai-setup").count(), 1);
   const vault = await connect(page, ai, ["torpe", "roto", "lento", "sin-saldo"]);
   if (vault) { const saved = fs.readdirSync(path.join(h.data, "secrets")); assert.equal(saved.length, 1); assert.ok(!fs.readFileSync(path.join(h.data, "secrets", saved[0])).includes("clave-de-prueba")); } else assert.ok(!fs.existsSync(path.join(h.data, "secrets")), "no key anywhere"); assert.ok(!JSON.stringify(await call(page, "settingsGet")).includes("clave-de-prueba"));
-  await page.locator("[data-nav=composer]").click(); await pickModel(page, "torpe"); await page.locator(".idea textarea").fill("Algo sereno, como El Señor de los Anillos"); await page.locator("[data-ask=level]").fill("3"); await page.locator("[data-ask=style]").selectOption("cinematic"); await page.locator("[data-ask=tonic]").selectOption("D"); await page.locator("[data-ask=mode]").selectOption("minor"); await page.locator("[data-ask=meter]").selectOption("3/4");
+  await page.locator("[data-nav=composer]").click(); await pickModel(page, "torpe"); await page.locator(".idea textarea").fill("Algo sereno, como El Señor de los Anillos"); await page.locator("[data-ask=level]").fill("3"); await page.locator("[data-style=cinematic]").click(); await page.locator("[data-ask=tonic]").selectOption("D"); await page.locator("[data-ask=mode]").selectOption("minor"); await page.locator("[data-ask=meter]").selectOption("3/4");
   await page.locator("[data-ask=collection]").selectOption("+"); await page.locator("dialog input").fill("Mis bandas sonoras"); await page.locator("dialog .button.primary").click(); await until("the new collection is chosen", async () => (await page.locator("[data-ask=collection] option:checked").innerText()) === "Mis bandas sonoras");
   await page.getByTestId("compose").click(); await page.waitForSelector("[data-made]", { timeout: 30000 }); await page.screenshot({ path: "test-results/e2e/ai-composed.png" });
   assert.ok(ai.seen.length >= 2, "the broken bars went back"); assert.match(ai.seen[1].text, /bar 3, right: the lengths add up to 2 and must be 3/); assert.match(ai.seen[1].text, /H9:4/); assert.equal(ai.seen[0].key, vault ? "Bearer clave-de-prueba" : undefined); assert.match(ai.seen[0].text, /Señor de los Anillos[\s\S]*cinematic[\s\S]*3\/4[\s\S]*Tonic D, minor/);
@@ -380,6 +407,31 @@ part("ai composer", withAi(async (h, ai) => {
   await page.getByRole("button", { name: "Cambiar nombre" }).click(); await page.locator("dialog input").fill("Cine"); await page.locator("dialog .button.primary").click(); await until("renamed", async () => (await page.locator("h1").innerText()) === "Cine");
   await page.getByRole("button", { name: "Eliminar colección" }).click(); await page.locator("dialog .danger").click(); await until("only the grouping goes", async () => { const x = await call(page, "progress"); return !x.collections.some((c) => c.id === mine.id) && x.imports.length === 2; });
 }), { seconds: 200 });
+part("ai impossible", withAi(async (h, ai) => {
+  const { page } = h, on = (k) => page.locator(`[data-style="${k}"]`).getAttribute("aria-pressed"); await connect(page, ai, ["bueno"]); await page.locator("[data-nav=composer]").click();
+  // None, one or several styles.
+  await page.locator('[data-style=""]').click(); assert.equal(await on(""), "true"); await page.locator("[data-style=circus]").click(); await page.locator("[data-style=metal]").click(); assert.deepEqual([await on(""), await on("circus"), await on("metal"), await on("jazz")], ["false", "true", "true", "false"]);
+  await page.locator(".idea textarea").fill("Un circo en llamas"); await page.getByTestId("impossible").click(); await page.getByTestId("compose").click(); await page.waitForSelector("[data-made]", { timeout: 60000 });
+  assert.match(ai.seen[0].text, /impossible[\s\S]*Blend|circus, metal/i); assert.match(ai.seen[0].system, /IMPOSSIBLE/); const one = (await call(page, "progress")).imports[0]; assert.equal(one.analysis.level, 11); assert.ok(one.analysis.notes > 1500, `${one.analysis.notes} notes`); assert.deepEqual(one.ai.request.styles, ["circus", "metal"]); assert.match(await page.locator(".made .lv-x").innerText(), /Imposible/); await page.screenshot({ path: "test-results/e2e/ai-impossible.png" });
+  // It is drawn and it sounds, thousands of notes and all.
+  await page.locator(".made .button.primary").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 60000 }); await group(page, "Modo", "Escuchar"); await page.locator(".play").click(); await until("it is playing", async () => (await data(page, ".practice", "running")) === "true"); await page.waitForTimeout(1500); await page.screenshot({ path: "test-results/e2e/ai-impossible-score.png" });
+}), { seconds: 200 });
+part("ai examples", async (h) => {
+  const { page } = h, all = JSON.parse(fs.readFileSync(path.join(ROOT, "public/library/ai/index.json"), "utf8")); await page.locator("[data-nav=composer]").click(); await page.waitForSelector("[data-example]"); assert.equal(await page.locator("[data-example]").count(), all.length);
+  for (const x of all) { const card = page.locator(`[data-example="${x.id}"]`), text = await card.innerText(); assert.ok(text.includes(x.title) && text.includes(x.ai.model) && text.includes(x.ai.request.idea), x.title); }
+  const last = all.at(-1); await page.locator(`[data-example="${last.id}"] .button`).last().click(); assert.equal(await page.locator(".idea textarea").inputValue(), last.ai.request.idea); assert.equal(await page.locator("[data-style][aria-pressed=true]").count(), Math.max(1, (last.ai.request.styles ?? []).length));
+  // They open like any other piece, all of them, and are not mixed with the player's own.
+  for (const x of all) { await page.evaluate((id) => window.__go({ at: "practice", version: id }), x.id); await page.waitForSelector(`.practice[data-version="${x.id}"][data-ready=true]`, { timeout: 60000 }); assert.equal(await page.locator("[role=alert]").count(), 0, x.title); assert.ok(await page.locator(".practice g.note").count() > 50, x.title); }
+  await page.evaluate((id) => window.__go({ at: "piece", work: id }), all[0].id); assert.match(await page.locator(".credits").innerText(), /inteligencia artificial/); assert.equal((await call(page, "progress")).imports.length, 0);
+}, { seconds: 200 });
+part("level test", async (h) => {
+  const { page } = h, rung = () => data(page, ".placement", "rung"); await nav(page, "Curso"); await page.getByTestId("placement").click(); await page.locator("[data-first=some]").click(); assert.equal(await rung(), "1");
+  const pass = async (right) => { await page.waitForSelector(".play-staff[data-ready=true]"); await page.locator(".play-staff .button.primary").click(); await until("it starts", async () => (await data(page, ".play-staff", "running")) === "true"); await playInTime(page, { seconds: 60 }); await until("the question", async () => (await data(page, ".placement", "asking")) === "true"); await page.locator(`.choices [data-right=${right}]`).first().click(); };
+  await pass(true); assert.equal(await rung(), "2"); await pass(false); assert.equal(await rung(), "3"); await page.screenshot({ path: "test-results/e2e/level-test.png" }); await page.getByTestId("too-hard").click();
+  await page.waitForSelector("[data-start=sixteenths]"); assert.equal(await page.locator(".placement-review button").count(), 1, "the failed question sends one to its lesson"); await page.screenshot({ path: "test-results/e2e/level-result.png" }); await page.getByTestId("placement-start").click(); await page.waitForSelector(".lesson:not(.placement)");
+  const s = await call(page, "settingsGet"); assert.equal(s.placed.lesson, "sixteenths"); assert.equal(s.placed.level, 3.4); assert.equal(s.experience, "good"); assert.equal((await call(page, "progress")).lessons.length, 0, "nothing is given as done");
+  await page.keyboard.press("Escape"); await page.evaluate(() => window.__go({ at: "course" })); assert.equal(await page.locator("[data-stage='2']").getAttribute("aria-selected"), "true"); assert.equal(await page.locator(".lessons button.next").getAttribute("data-lesson"), "sixteenths");
+}, { seconds: 200 });
 part("ai long piece", withAi(async (h, ai) => {
   const { page } = h; await connect(page, ai, ["cortado"]); await page.locator("[data-nav=composer]").click(); await page.locator(".idea textarea").fill("Un viaje largo hacia el norte"); await page.locator("[data-ask=level]").fill("4"); await page.getByRole("group", { name: "Duración" }).getByRole("button", { name: "3 min" }).click(); await page.locator("[data-ask=meter]").selectOption("4/4");
   // The credit runs out half way: what is written stays, and trying again goes on from there.

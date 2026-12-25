@@ -1,24 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Ear, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Ear, Music4, Play, X } from "lucide-react";
 import { keys, out } from "../audio";
 import { Keyboard, type KeyboardHandle } from "../components/Keyboard";
 import { beatOf, hear, PlayStaff, StaffFigure } from "../components/Staff";
+import { Hands } from "../components/Hands";
 import { Drill } from "../components/Drill";
 import { Button, Stars } from "../components/ui";
 import { Cover, titleOf } from "../components/Cover";
 import { useLanguage, useT } from "../i18n";
-import { COURSE, lessonOf, LESSONS } from "../music/course";
+import { COURSE, lessonOf, LESSONS, nextLesson } from "../music/course";
 import type { LessonStep, Text } from "../music/lesson";
 import type { ExerciseType } from "../music/exercises";
 import { shuffle } from "../music/exercises";
+import type { PracticeResult } from "../engine/practice";
+import { listen } from "../listen";
 import { noteName } from "../music/theory";
-import { useApp } from "../state";
+import { useApp, type Route } from "../state";
 
 type StepOf<K extends LessonStep["do"]> = Extract<LessonStep, { do: K }>;
 interface StepProps<K extends LessonStep["do"]> { step: StepOf<K>; done: boolean; finish: (clean: boolean) => void }
-export function Lesson({ id }: { id: string }) {
-  const lesson = lessonOf(id)!, { go, settings, setProgress, progress, notify, active, shelf } = useApp(), t = useT(), lang = useLanguage();
-  const [i, setI] = useState(0), [done, setDone] = useState<Record<number, boolean>>({}), saved = useRef(false), top = useRef<HTMLHeadingElement>(null), last = i >= lesson.steps.length, step = lesson.steps[i], mod = COURSE[lesson.module];
+export function Lesson({ id, step: from = 0, done: before }: { id: string; step?: number; done?: Record<number, boolean> }) {
+  const lesson = lessonOf(id)!, { go, stay, settings, setProgress, progress, notify, active, shelf } = useApp(), t = useT(), lang = useLanguage();
+  const [i, setI] = useState(from), [done, setDone] = useState<Record<number, boolean>>(before ?? {}), saved = useRef(false), top = useRef<HTMLHeadingElement>(null), last = i >= lesson.steps.length, step = lesson.steps[i], mod = COURSE[lesson.module];
   const finish = useCallback((clean: boolean) => setDone((d) => ({ ...d, [i]: d[i] || clean })), [i]);
   const isDone = i in done, passive = step?.do === "read", asked = lesson.steps.filter((s) => s.do !== "read").length, clean = Object.entries(done).filter(([k, v]) => v && lesson.steps[Number(k)]?.do !== "read").length;
   const stars = !asked ? 3 : clean / asked >= 0.85 ? 3 : clean / asked >= 0.6 ? 2 : 1;
@@ -26,7 +29,7 @@ export function Lesson({ id }: { id: string }) {
   useEffect(() => { top.current?.focus({ preventScroll: true }); document.querySelector(".lesson-main")?.scrollTo({ top: 0 }); return () => out.silence(); }, [i]);
   useEffect(() => { if (!last || saved.current) return; saved.current = true; void window.harmonia.call("lessonDone", { id, stars }).then(setProgress).catch((e: Error) => notify(e.message, true)); }, [last, id, stars, setProgress, notify]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") go({ at: "course" }); if (e.key === "Enter" && (isDone || passive) && !(e.target as HTMLElement).closest("button")) move(1); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [isDone, passive, move, go]);
-  const next = LESSONS[lesson.index + 1], pieces = mod.pieces.flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; });
+  const got = [...progress.lessons.map((l) => l.id), id], after = LESSONS[lesson.index + 1], next = after && !COURSE[after.module].extra ? after : nextLesson(got, id), pieces = mod.pieces.flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; });
   return (
     <div className="lesson">
       <header><div><strong>{t(lesson.es, lesson.en)}</strong><small>{t("Módulo", "Module")} {lesson.module + 1}, {t("lección", "lesson")} {lesson.n + 1}</small></div>
@@ -38,11 +41,13 @@ export function Lesson({ id }: { id: string }) {
           {pieces.length > 0 && <div className="module-pieces"><small>{t("Ya puedes probar con", "You can now try")}</small>{pieces.map((w) => <button type="button" key={w.id} onClick={() => go({ at: "piece", work: w.id })}><Cover work={w} size="s" />{titleOf(w, lang)}</button>)}</div>}</div>
           : <section key={i} className={`step step-${step.do}`} data-step={i} data-do={step.do} data-done={isDone}>
             {step.do !== "drill" && <><h1 ref={top} tabIndex={-1}>{t(step.es[0], step.en[0])}</h1>{step.es[1] && <p className="lead">{t(step.es[1], step.en[1])}</p>}</>}
+            {step.fingers && <Hands show={step.fingers} small={step.do !== "read"} />}
             {step.do === "read" && <ReadStep step={step} done={isDone} finish={finish} />}
             {step.do === "press" && <PressStep step={step} done={isDone} finish={finish} />}
             {step.do === "play" && <PlayStaff example={step.staff!} mode={step.mode ?? "wait"} guide={step.guide} hands={step.hands} goal={step.goal} onDone={(r, ok) => { if (ok) finish(r.accuracy >= 70 || step.mode === "tap"); }} />}
             {step.do === "ask" && <AskStep step={step} done={isDone} finish={finish} />}
-            {step.do === "drill" && <Drill type={step.type as ExerciseType} level={step.level} n={step.n} onEnd={(right) => { finish(right / step.n >= 0.6); move(1); }} />}
+            {step.do === "drill" && <Drill type={step.type as ExerciseType} level={step.level} n={step.n} kinds={step.kinds} roots={step.roots} onEnd={(right) => { finish(right / step.n >= 0.6); move(1); }} />}
+            {step.do === "piece" && <PieceStep step={step} done={isDone} finish={finish} onOpen={(to) => { stay({ at: "lesson", id, step: i, done }); go(to); }} />}
             {step.do === "free" && <FreeStep step={step} done={isDone} finish={finish} />}
           </section>}
       </main>
@@ -99,6 +104,17 @@ function FreeStep({ step, done, finish }: StepProps<"free">) {
     return () => { a(); b(); window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); keys.pedal(false, performance.now()); };
   }, [step, done, finish, active, t]);
   return <><Hear step={step} /><p className={`say ${done ? "good" : ""}`} aria-live="polite">{done ? t("Muy bien.", "Very good.") : say || (n ? `${Math.min(n, step.notes)}/${step.notes}` : "")}</p><Keyboard ref={board} low={low} high={high} height={190} names={settings.showNames ? "all" : "none"} marked={marks} style={settings.notes} /><span hidden className="want">{JSON.stringify({ check: step.check, keys: Array.from({ length: step.notes }, (_, i) => { const k = Array.from({ length: high - low + 1 }, (_, j) => low + j).filter((m) => !step.only || step.only.includes(m % 12)); return k[Math.floor((i * 7) % k.length)]; }) })}</span></>;
+}
+/** A passage of a real work, on the practice screen. The lesson looks at what was played there. */
+export const cleared = (step: StepOf<"piece">, r: PracticeResult, bars: number) => (r.span ?? r).from <= step.from - 1 && (r.span ?? r).to >= Math.min(step.to, bars) - 1 && r.accuracy >= (step.goal ?? 70) && (step.hands ?? ["R", "L"]).every((h) => r.hands.includes(h)) && (step.mode !== "tempo" || (r.mode === "tempo" && r.speed >= (step.speed ?? 1) - 0.011));
+function PieceStep({ step, done, finish, onOpen }: StepProps<"piece"> & { onOpen: (r: Route) => void }) {
+  const t = useT(), lang = useLanguage(), { shelf, progress } = useApp(), f = shelf.byVersion.get(step.version), v = f?.version, whole = v && step.from === 1 && step.to >= v.bars, tries = progress.recent.filter((s) => s.piece === step.version && v), ok = tries.some((s) => cleared(step, s.result, v!.bars)), last = tries[0]?.result;
+  useEffect(() => { if (ok && !done) finish(true); }, [ok, done, finish]);
+  if (!f || !v) return <p role="alert">{t("Esta obra no está en la biblioteca.", "This work is not in the library.")}</p>;
+  const range = whole ? {} : { from: step.from - 1, to: step.to - 1 }, hands = step.hands ?? ["R", "L"];
+  return <div className="card lesson-piece" data-version={step.version} data-from={step.from} data-to={step.to}><Cover work={f.work} size="m" eager /><div><h2>{titleOf(f.work, lang)}</h2><p>{whole ? t("Entera", "Whole") : t(`Compases ${step.from} a ${step.to}`, `Bars ${step.from} to ${step.to}`)} · {hands.length > 1 ? t("dos manos", "both hands") : hands[0] === "R" ? t("mano derecha", "right hand") : t("mano izquierda", "left hand")} · {step.mode === "tempo" ? `${t("a tempo", "in time")}, ${Math.round((step.speed ?? 1) * 100)} %` : t("guiado, la app espera", "guided, the app waits")}</p>
+    <div className="row"><Button primary={!done} data-testid="open-piece" onClick={() => onOpen({ at: "practice", version: step.version, ...range, hands: step.hands, mode: step.mode ?? "wait", speed: step.speed })}><Play size={17} fill="currentColor" />{tries.length ? t("Tocar otra vez", "Play again") : t("Tocar", "Play")}</Button><Button onClick={() => void listen.open(f, "full", [f])}><Music4 size={17} />{t("Escuchar la obra", "Listen to the work")}</Button></div>
+    <p className={done ? "say good" : "muted"} aria-live="polite">{done ? t("Fragmento superado.", "Passage done.") : last ? t(`Llevas un ${Math.round(last.accuracy)} %. Aquí hace falta un ${step.goal ?? 70} % en todos sus compases.`, `You are at ${Math.round(last.accuracy)}%. This needs ${step.goal ?? 70}% over all its bars.`) : t(`Se da por hecho con un ${step.goal ?? 70} % de aciertos. Puedes volver las veces que quieras.`, `It counts as done at ${step.goal ?? 70}% accuracy. Come back as often as you like.`)}</p></div></div>;
 }
 const WIDE: [number, number] = [36, 84];
 export type { Text }; void beatOf;

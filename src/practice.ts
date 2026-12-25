@@ -11,7 +11,7 @@ import type { FallingHandle } from "./components/FallingNotes";
 import { useApp } from "./state";
 
 export interface PracticeHooks { onPass?: (r: PracticeResult, last: boolean, notes: number[]) => void; onJudge?: (e: JudgeEvent) => void }
-interface Parts { sheet: RefObject<Sheet | null>; board: RefObject<KeyboardHandle | null>; falling?: RefObject<FallingHandle | null> }
+interface Parts { sheet: RefObject<Sheet | null>; board: RefObject<KeyboardHandle | null>; falling?: RefObject<FallingHandle | null>; /** One staff alone, and it is for the left hand: its keys light up in the colour of the left. */ left?: boolean }
 export interface Live { running: boolean; active: boolean; count: number; hit: number; wrong: number; streak: number; speed: number; bar: number; last: JudgeEvent | null }
 const REST: Live = { running: false, active: false, count: 0, hit: 0, wrong: 0, streak: 0, speed: 1, bar: 0, last: null };
 
@@ -47,9 +47,9 @@ export function usePractice(model: ScoreModel | null, asked: Partial<SessionOpti
       const ear = s.hearing; keys.expect(ear.now, ear.soon); out.hush = s.running && s.options.mode !== "listen";
       const wait = s.options.mode === "wait", pos = s.position;
       if (s.running) active();
-      parts.sheet.current?.place(pos, !wait && s.running); const next = s.next; parts.sheet.current?.next(next.map((n) => n.id));
+      parts.sheet.current?.place(pos, !wait && s.running); const next = s.next, light = (n: typeof next) => parts.board.current?.guide(parts.left ? n.map((x) => ({ ...x, hand: "L" as const })) : n, fing.current); parts.sheet.current?.next(next.map((n) => n.id));
       parts.falling?.current?.draw(pos, (n) => shown.current.get(n), (n) => s.options.mode === "listen" || s.options.hands.includes(n.hand), fing.current);
-      if (s.options.mode === "listen") { const on = s.running ? model.notes.filter((n) => n.ms <= pos && n.ms + n.dms > pos) : []; parts.board.current?.guide(on, fing.current); } else parts.board.current?.guide(next, fing.current);
+      if (s.options.mode === "listen") { const on = s.running ? model.notes.filter((n) => n.ms <= pos && n.ms + n.dms > pos) : []; light(on); } else light(next);
       const c = s.player.countdown; let b = 0; for (const m of model.measures) { if (m.ms > pos + 1) break; b = m.written; }
       if (c !== count || b !== bar) { count = c; bar = b; push(); }
     };

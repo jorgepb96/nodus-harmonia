@@ -1,3 +1,4 @@
+import { playedRange } from "../src/engine/sheet";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { perform, random, rig, score, START, midiOf } from "./helpers";
@@ -209,4 +210,9 @@ test("recommendations point at the weak bars, then tempo, then the whole piece",
   assert.equal(recommend([res({ speed: 1 })], 8, ["R", "L"])[0].kind, "next");
   assert.deepEqual(recommend([res({ accuracy: 55, hit: 22 })], 8, ["R", "L"]).map((x) => x.kind), ["hand", "hand", "slower"]);
   assert.equal(recommend([], 8, ["R", "L"])[0].kind, "hand");
+});
+
+test("a passage that begins in a first ending goes on to its last bar", () => {
+  const model = (w: number[]) => ({ measures: w.map((written) => ({ written })) }) as unknown as Parameters<typeof playedRange>[0], m = model([0, 1, 2, 3, 0, 1, 2, 4, 5, 6]);
+  assert.deepEqual(playedRange(m, 2, 5), { from: 6, to: 8 }); assert.deepEqual(playedRange(m, 0, 3), { from: 0, to: 3 }); assert.deepEqual(playedRange(m, 4, 6), { from: 7, to: 9 }); assert.deepEqual(playedRange(m, 3, 5), { from: 7, to: 8 }); assert.deepEqual(playedRange(model([0, 1, 2]), 1, 1), { from: 1, to: 1 });
 });

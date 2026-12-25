@@ -1,4 +1,4 @@
-import { ask, drill, free, lesson, play, press, read, type Module } from "./lesson.ts";
+import { ask, drill, free, lesson, piece, play, press, read, type Module } from "./lesson.ts";
 const W: [number, number] = [48, 84];
 export const PART3: Module[] = [
 { id: "chords", es: "Acordes", en: "Chords", goalEs: "Formar acordes mayores y menores, e invertirlos sin mover apenas la mano.", goalEn: "Form major and minor chords, and invert them while barely moving.", pieces: ["Johann Pachelbel:canon", "Johann Sebastian Bach:wtc846"], lessons: [
@@ -126,6 +126,7 @@ export const PART3: Module[] = [
     read(["Tocar para alguien", "Elige una pieza que ya te salga. Tócala entera sin parar, aunque te equivoques: seguir es parte del oficio. Antes de empezar, cuenta un compás en silencio."], ["Playing for someone", "Choose a piece you already know. Play it through without stopping, even if you slip: carrying on is part of the craft. Before you start, count one bar in silence."]),
     ask(["Te equivocas en mitad de la pieza. ¿Qué haces?", ""], ["You slip in the middle of the piece. What do you do?", ""], [["Seguir con el pulso", "Keep going with the beat"], ["Volver al principio", "Go back to the start"], ["Disculparte", "Apologise"]]),
     play(["Un último tema, a dos manos", "Himno de la Alegría, con pulso. Esta va por ti."], ["One last tune, both hands", "Ode to Joy, in time. This one is for you."], { r: "E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4:1.5 D4:.5 D4:2 | E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4:1.5 C4:.5 C4:2", l: "C3+G3:4 | B2+G3:4 | C3+G3:4 | G2+G3:4 | C3+G3:4 | B2+G3:4 | C3+G3:4 | G2:2 C3:2", bpm: 72 }, { mode: "tempo", goal: 50 }),
-    read(["Has terminado el curso", "Ya sabes leer, contar, acompañar y escuchar. Lo que queda es música: la biblioteca es tuya."], ["You have finished the course", "You can read, count, accompany and listen. What remains is music: the library is yours."])),
+    piece(["Y una partitura de la biblioteca", "El Himno de la Alegría completo, a dos manos. ¿Te acuerdas del primer día?"], ["And a score from the library", "The whole Ode to Joy, with both hands. Remember your first day?"], "Ludwig van Beethoven:ode", "42b3bd806aa5b283", [1, 16], { mode: "wait" }),
+    read(["Primera etapa terminada", "Ya sabes leer, contar, acompañar y escuchar. La siguiente etapa afina el ritmo y te lleva por todas las tonalidades."], ["First stage complete", "You can read, count, accompany and listen. The next stage refines your rhythm and takes you through every key."])),
 ] },
 ];

@@ -13,8 +13,8 @@ export type Language = "es" | "en" | "fr" | "pt";
 export type SoundOutput = "computer" | "piano" | "both";
 export interface Settings {
   language: Language; theme: "system" | "light" | "dark";
-  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; onboarded: boolean; experience: "none" | "some" | "good";
-  notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; scoreSize: number; keyboardRange: "full" | "fit";
+  goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
+  notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit";
   output: SoundOutput; echoKeys: boolean;
   volumes: { performance: number; accompaniment: number; metronome: number };
   countIn: boolean; latencyMs: number;
@@ -24,8 +24,8 @@ export interface Settings {
   ai: AiSettings;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  language: "es", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none",
-  notes: "names", showNames: true, fingers: "keys", view: "score", scoreSize: 45, keyboardRange: "full",
+  language: "es", theme: "system", goalMinutes: 15, weekDays: 5, onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
+  notes: "names", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full",
   output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
   countIn: true, latencyMs: 0,
   mic: { on: false, device: "", sensitivity: 0.5, headphones: false },

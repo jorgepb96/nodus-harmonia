@@ -49,7 +49,7 @@ try {
   sixWeeks(h.data, ids.slice(0, 26)); await restart();
   if (want("home")) { await shot("home"); }
   if (want("course")) { await go({ at: "course" }, "[data-lesson]"); await shot("course"); }
-  if (want("lesson")) { await go({ at: "lesson", id: ids[8] }, ".lesson"); await shot("lesson"); }
+  if (want("lesson")) { await go({ at: "lesson", id: "fingers" }, ".lesson"); await shot("lesson"); }
   if (want("exercises")) { await go({ at: "exercises" }, "[data-exercise]"); await shot("exercises"); }
   if (want("technique")) { await go({ at: "technique" }, ".page"); await shot("technique"); }
   if (want("library")) { await go({ at: "library" }, ".piece-card"); await page.getByLabel("Sort by").selectOption("popular"); await page.waitForTimeout(1500); await shot("library"); }
