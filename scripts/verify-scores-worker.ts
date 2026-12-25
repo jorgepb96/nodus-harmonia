@@ -52,8 +52,8 @@ for (const { work, version } of items) {
       j.advance(Infinity); return { r: j.result(m.totalMs / 1000), made };
     };
     const good = play(0).r, poor = play(1 / 6); info.tempo = good.accuracy; info.rhythm = good.rhythm ?? 100;
-    must(good.missed === 0 && good.wrong === 0, `in time: ${good.missed} missed, ${good.wrong} wrong of ${good.total}`); must(good.stars === 3, `good player gets ${good.stars} stars (${good.score})`); must((good.rhythm ?? 100) >= 85, `rhythm ${good.rhythm}`);
-    if (poor.made > 4) { must(poor.r.accuracy < 93, `poor player gets ${poor.r.accuracy}`); must(poor.r.stars < 3, "poor player gets three stars"); const s = recommend([poor.r], m.writtenMeasures, m.hands); must(s.length > 0 && s.every((x) => x.from === undefined || (x.from >= 0 && x.to! < m.writtenMeasures && x.from <= x.to!)), "bad suggestion"); }
+    must(good.missed === 0 && good.wrong === 0, `in time: ${good.missed} missed, ${good.wrong} wrong of ${good.total}`); must(good.stars === 5, `good player gets ${good.stars} stars (${good.score})`); must((good.rhythm ?? 100) >= 85, `rhythm ${good.rhythm}`);
+    if (poor.made > 4) { must(poor.r.accuracy < 93, `poor player gets ${poor.r.accuracy}`); must(poor.r.stars < 5, "poor player gets five stars"); const s = recommend([poor.r], m.writtenMeasures, m.hands); must(s.length > 0 && s.every((x) => x.from === undefined || (x.from >= 0 && x.to! < m.writtenMeasures && x.from <= x.to!)), "bad suggestion"); }
     // 3. The whole session with its clock, for the shorter ones: the pass ends by itself with every note right.
     if (version.seconds < 75) { const t = rig(m, { mode: "tempo", speed: 1 }); t.session.start(); t.run(m.totalMs / 1000 + 1, t.session.judge!.expected.map((n) => ({ at: n.ms / 1000 + 0.004, midi: n.midi, vel: n.vel }))); const r = t.passes[0]; must(Boolean(r) && r.hit === r.total && r.wrong === 0, r ? `session ${r.hit}/${r.total}, ${r.wrong} wrong` : "session does not end"); }
     // 4. On a keyboard with fewer keys: everything can be reached, at the same time, and it is still the same music.
