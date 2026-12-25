@@ -140,6 +140,8 @@ After each attempt you see how every bar went and what will help you most now. H
 
 The sound can come from the computer, from your piano or from both.
 
+**Fewer than 88 keys?** Tell Harmonia whether you have 49, 61, 73 or 76, at the start or later in Settings. When a score does not fit, you will see it **fitted to your keyboard**: only the notes you do not have move to another octave, and the original is always one click away. The library can also show just the works that fit as they are.
+
 ### 8. Bring your own scores
 
 Import MusicXML, MXL and MIDI files and practise them like any other piece. Harmonia can also read **PDFs and photos of printed scores** on your computer, after a one-time download of 87 MB. Check the result before you play, above all with dense music or a crooked photo.

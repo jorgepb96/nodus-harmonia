@@ -2,7 +2,7 @@
 
 ## 0.1
 
-Curso en cinco etapas, prueba de nivel, teoría musical y del piano en 107 temas, ejercicios, biblioteca, práctica guiada y a tempo, recomendaciones, MIDI en los dos sentidos, importación, copias, micrófono, digitación, técnica y lectura, versiones fáciles, partituras en PDF y foto, compositor y tutor con IA, edición para navegador; español, inglés, francés y portugués.
+Curso en cinco etapas, prueba de nivel, teoría musical y del piano en 107 temas, ejercicios, biblioteca, práctica guiada y a tempo, recomendaciones, MIDI en los dos sentidos, importación, copias, micrófono, digitación, técnica y lectura, versiones fáciles, partituras adaptadas a teclados de 49 a 76 teclas, partituras en PDF y foto, compositor y tutor con IA, edición para navegador; español, inglés, francés y portugués.
 
 ### Probado
 

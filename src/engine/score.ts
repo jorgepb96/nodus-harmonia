@@ -19,7 +19,8 @@ export class Engraver {
     const id = ++this.n;
     return new Promise<T>((ok, bad) => { this.waiting.set(id, { ok: ok as (x: never) => void, bad }); this.worker.postMessage({ id, ...m }); });
   }
-  load(data: Uint8Array, options: Record<string, unknown>, fingers = false) { return this.ask<{ model: ScoreModel } & Layout>({ op: "load", data, options, fingers }); }
+  /** With `range`, what goes beyond those keys is moved to where they are. */
+  load(data: Uint8Array, options: Record<string, unknown>, fingers = false, range: readonly [number, number] | null = null) { return this.ask<{ model: ScoreModel } & Layout>({ op: "load", data, options, fingers, range }); }
   /** Writes the worked-out fingers on the page, or takes them off. */
   fingers(on: boolean) { return this.ask<Layout>({ op: "fingers", on }); }
   layout(options: Record<string, unknown>) { return this.ask<Layout>({ op: "layout", options }); }

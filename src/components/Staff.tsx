@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Play, RotateCcw, Square, Volume2 } from "lucide-react";
 import { drawing, ScoreView } from "./ScoreView";
 import { Engraver, layoutOptions } from "../engine/score";
+import { rangeFor } from "../engine/fit";
 import type { ScoreModel } from "../engine/model";
 import type { PracticeResult } from "../engine/practice";
 import type { Sheet } from "../engine/sheet";
@@ -17,14 +18,14 @@ import { Button } from "./ui";
 let engraver: Engraver | null = null;
 const cache = new Map<string, Promise<{ model: ScoreModel; pages: string[] }>>();
 /** Lessons and exercises share one engraver and what it has already drawn. */
-export function engrave(x: Example | { study: string }, width = 760): Promise<{ model: ScoreModel; pages: string[] }> {
-  const k = `${width}:${JSON.stringify(x)}`; let p = cache.get(k);
-  if (!p) { engraver ??= new Engraver(); p = engraver.load(new TextEncoder().encode("study" in x ? studyXml(x.study) : toMusicXml(x)), { ...layoutOptions(width, 62), breaks: "auto", adjustPageWidth: true }); cache.set(k, p); p.catch(() => cache.delete(k)); if (cache.size > 80) cache.delete(cache.keys().next().value!); }
+export function engrave(x: Example | { study: string }, width = 760, range: readonly [number, number] | null = null): Promise<{ model: ScoreModel; pages: string[] }> {
+  const k = `${width}:${range}:${JSON.stringify(x)}`; let p = cache.get(k);
+  if (!p) { engraver ??= new Engraver(); p = engraver.load(new TextEncoder().encode("study" in x ? studyXml(x.study) : toMusicXml(x)), { ...layoutOptions(width, 62), breaks: "auto", adjustPageWidth: true }, false, range); cache.set(k, p); p.catch(() => cache.delete(k)); if (cache.size > 80) cache.delete(cache.keys().next().value!); }
   return p;
 }
-export function useExample(x: Example | { study: string }, width: number) {
+export function useExample(x: Example | { study: string }, width: number, range: readonly [number, number] | null = null) {
   const [got, set] = useState<{ model: ScoreModel; pages: string[] } | null>(null), [failed, fail] = useState(false), key = JSON.stringify(x);
-  useEffect(() => { let on = true; set(null); fail(false); engrave(JSON.parse(key) as Example | { study: string }, width).then((r) => on && set(r), () => on && fail(true)); return () => { on = false; }; }, [key, width]);
+  useEffect(() => { let on = true; set(null); fail(false); engrave(JSON.parse(key) as Example | { study: string }, width, range).then((r) => on && set(r), () => on && fail(true)); return () => { on = false; }; }, [key, width, range]);
   return { got, failed };
 }
 export const beatOf = (x?: Example) => 60 / (x?.bpm ?? 84);
@@ -44,8 +45,8 @@ export function StaffFigure({ example, label, small, tight }: { example: Example
 }
 /** A short passage to play, judged exactly like a piece. */
 export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; hands?: ("R" | "L")[]; goal?: number; onDone: (r: PracticeResult, ok: boolean) => void }) {
-  const t = useT(), { settings } = useApp(), width = 860, { got, failed } = useExample(example, width), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
-  const notes = [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
+  const t = useT(), { settings } = useApp(), width = 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
+  const notes = got?.model.notes.length ? got.model.notes.map((n) => n.midi) : [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
   const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); onDone(r, ok); };
   const p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r }, { onPass: judged }, tap);
   // At one's own pace there is nothing to start: the first note is already waiting.

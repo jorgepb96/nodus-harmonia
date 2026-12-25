@@ -4,6 +4,7 @@ import { out, synth } from "./audio";
 import { Engraver, layoutOptions } from "./engine/score";
 import { Player } from "./engine/player";
 import type { ScoreModel } from "./engine/model";
+import { rangeFor } from "./engine/fit";
 import { isExample } from "./music/examples";
 import { isStudy, studyXml } from "./music/studies";
 import type { Found, Version } from "./music/library";
@@ -25,6 +26,9 @@ class Listen {
   private subs = new Set<() => void>();
   private turn = 0;
   queue: Found[] = [];
+  /** The player's keys: what is heard is what will be played. */
+  piano: Parameters<typeof rangeFor>[0] = { piano: 0, asWritten: [] };
+  private keys = "";
   constructor() { this.player.onEnd = () => { this.player.seek(this.player.startMs); this.set({ playing: false }); }; }
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   snapshot = () => this.state;
@@ -32,13 +36,14 @@ class Listen {
   async open(found: Found, part: Part = this.state.part, queue?: Found[]) {
     if (queue) this.queue = queue;
     const turn = ++this.turn; this.player.pause();
-    if (this.state.found?.version.id === found.version.id && this.player.model && !this.state.error) { this.set({ part, found }); this.range(part); this.play(); return; }
-    this.set({ found, loading: true, playing: false, part, error: null });
+    const fit = rangeFor(this.piano, found.version.id), keys = String(fit);
+    if (this.state.found?.version.id === found.version.id && keys === this.keys && this.player.model && !this.state.error) { this.set({ part, found }); this.range(part); this.play(); return; }
+    this.set({ found, loading: true, playing: false, part, error: null }); this.keys = keys;
     try {
       await synth.resume();
       const data = await readScore(found.version);
       this.engraver ??= new Engraver();
-      const { model } = await this.engraver.load(data, { ...layoutOptions(1200, 30) });
+      const { model } = await this.engraver.load(data, { ...layoutOptions(1200, 30) }, false, fit);
       if (turn !== this.turn) return;
       this.player.load(model); this.range(part); this.player.set({ speed: this.state.speed, hands: model.hands });
       this.set({ loading: false }); this.play();

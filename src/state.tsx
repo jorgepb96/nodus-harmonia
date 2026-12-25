@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { type ImportedPiece, DEFAULT_SETTINGS, type AppInfo, type Language, type Progress, type Settings } from "../shared/api";
 import { mic } from "./mic";
+import { listen } from "./listen";
 import { applySound, bindTyping, hub, synth } from "./audio";
 import { LanguageContext, translate } from "./i18n";
 import { shelve, Shelf, type Art, type Catalog, type Marks, type Work } from "./music/library";
@@ -58,6 +59,7 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
     if (p.midi) hub.configure(next.midi); if (p.mic) mic.configure(next.mic);
     void window.harmonia.call("settingsSet", p).catch((e: Error) => notify(e.message, true));
   }, [notify]);
+  useEffect(() => { listen.piano = settings; }, [settings]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
     const dark = matchMedia("(prefers-color-scheme: dark)"), set = () => { const v = settings.theme === "system" ? (dark.matches ? "dark" : "light") : settings.theme; document.documentElement.dataset.theme = v; document.documentElement.classList.toggle("dark", v === "dark"); };

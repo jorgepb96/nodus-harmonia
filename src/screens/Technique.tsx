@@ -9,6 +9,7 @@ import { Button, Segmented, Stars } from "../components/ui";
 import { startFor } from "../engine/coach";
 import { useLanguage, useT } from "../i18n";
 import { listen, useListen } from "../listen";
+import { fitsIn } from "../engine/fit";
 import { CHORD_NAMES, COORD_NAMES, FAMILIES, FAMILY_NAMES, FAMILY_WHY, FIVE_NAMES, isMinorLoop, keyName, KEY_ORDER, LOOP_NAMES, nextStudy, OCTAVES, programme, READ_LEVELS, RHYTHM_LEVELS, SCALE_NAMES, studyFound, STYLE_NAMES, type ChordKind, type Family, type FiveKind, type LoopKind, type ScaleKind, type StyleKind } from "../music/studies";
 import { durationText } from "../music/theory";
 import { useApp } from "../state";
@@ -32,7 +33,7 @@ const tones = (k: ChordKind) => (["7", "maj7", "m7", "dim7", "m7b5"].includes(k)
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function Technique({ family }: { family?: Family }) {
-  const { profile, marks, go, notify } = useApp(), t = useT(), lang = useLanguage(), playing = useListen();
+  const { profile, marks, go, notify, settings } = useApp(), t = useT(), lang = useLanguage(), playing = useListen();
   const own = Math.max(1, Math.round(profile.reading?.level ?? profile.overall));
   const [f, setF] = useState<Family>(family ?? kept.family), [p, setP] = useState<Pick>(() => ({ ...kept.p, level: { read: kept.p.level.read || Math.min(READ_LEVELS, own), rhythm: kept.p.level.rhythm || Math.min(RHYTHM_LEVELS, Math.max(1, Math.round(profile.rhythm.level))) } })), set = (x: Partial<Pick>) => setP((o) => ({ ...o, ...x }));
   useEffect(() => { kept = { family: f, p }; }, [f, p]);
@@ -43,7 +44,7 @@ export function Technique({ family }: { family?: Family }) {
   const choose = <K extends string>(label: Pair, value: K, names: Record<K, Pair>, on: (k: K) => void, name: string) => <label className="field"><span>{t(...label)}</span><select data-pick={name} value={value} onChange={(e) => on(e.target.value as K)}>{(Object.keys(names) as K[]).map((k) => <option key={k} value={k}>{capital(t(...(names[k] as Pair)))}</option>)}</select></label>;
   const levels = (n: number, value: number, on: (v: number) => void) => <Segmented label={t("Nivel", "Level")} value={value} onChange={on} options={Array.from({ length: n }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />;
   const move = <Segmented label={t("Dirección de las manos", "Direction of the hands")} value={p.move} onChange={(x) => set({ move: x })} options={[{ value: "p", label: t("En paralelo", "Parallel") }, { value: "c", label: t("En espejo", "Mirrored"), disabled: f === "scale" && p.oct > 2 }] as { value: "p" | "c"; label: string }[]} />;
-  const octs = (list: number[], value: number, on: (n: number) => void) => <Segmented label={t("Octavas", "Octaves")} value={value} onChange={on} options={list.map((n) => ({ value: n, label: n === 1 ? t("1 octava", "1 octave") : t(`${n} octavas`, `${n} octaves`) }))} />;
+  const octs = (list: number[], value: number, on: (n: number) => void) => <Segmented label={t("Octavas", "Octaves")} value={value} onChange={on} options={list.map((n) => { const x = studyFound(idOf(f, f === "arp" ? { ...p, arpOct: n } : { ...p, oct: n }))?.version; return { value: n, disabled: Boolean(x && n > list[0] && !fitsIn(x, settings.piano)), label: n === 1 ? t("1 octava", "1 octave") : t(`${n} octavas`, `${n} octaves`) }; })} />;
   const FIG: Record<number, string> = { 1: t("Negras", "Quarters"), 2: t("Corcheas", "Eighths"), 3: t("Tresillos", "Triplets"), 4: t("Semicorcheas", "Sixteenths") }, figs = (list: number[], value: number, on: (n: number) => void) => <Segmented label={t("Figuras", "Note lengths")} value={value} onChange={on} options={list.map((n) => ({ value: n, label: FIG[n] }))} />;
   const mine = plan.filter((x) => x.split(".")[1] === f), hear = found && playing.found?.version.id === id && playing.playing, best = stars.get(id);
   return (

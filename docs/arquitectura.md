@@ -33,6 +33,10 @@ scripts/library/ construcción de la biblioteca (no viaja con la app)
 
 `coach.ts` estima las capacidades, elige la sesión del día, recupera los compases que fallaron otro día y ajusta el tempo. `shared/review.ts` decide cuándo vuelve una pieza dominada (3, 7, 16, 35, 75 y 150 días). `take.ts` guarda y reproduce lo tocado, `recap.ts` resume la semana y calcula la próxima meta, y `shared/streak.ts` cuenta la racha con sus descansos. `difficulty.ts` calcula nivel, dificultad por mano y técnicas.
 
+## Teclados con menos teclas
+
+`fit.ts` cambia la partitura al abrirla, en el hilo del grabador, y no guarda nada: la original es la misma. Si una mano pasa buena parte de la obra fuera, se mueve entera por octavas. Si no, sube o baja el pasaje que se sale, siempre que quepa y las manos no se crucen, y en último caso la nota suelta. En un acorde se quita la que quede repetida. Las alteraciones se vuelven a escribir en los compases tocados. `npm run test:scores` lo comprueba con todas las partituras en 49, 61, 73 y 76 teclas.
+
 ## MIDI
 
 - Note On con velocidad 0 cuenta como Note Off.
