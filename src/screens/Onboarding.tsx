@@ -15,6 +15,7 @@ import { useLanguage, useT } from "../i18n";
 import { LESSON_COUNT, LESSONS, lessonOf, nextLesson } from "../music/course";
 import { shuffle } from "../music/exercises";
 import { experienceOf, knownLessons, knownLevel, nextQuestion, PLAYING, SUBJECTS, type Answers } from "../music/known";
+import { Profiles } from "../components/Profiles";
 import { PianoSize } from "../components/PianoSize";
 import { TheoryChoice } from "../components/TheoryChoice";
 import { THEORY_COUNT } from "../theory/theory";
@@ -24,7 +25,7 @@ import { PianoTab } from "./Settings";
 
 type Page = "language" | "playing" | "quiz" | "known" | "theory" | "goal" | "keys" | "piano" | "ai" | "model" | "end";
 export function Onboarding() {
-  const { settings, setSettings, setProgress, progress, go, info, notify } = useApp(), t = useT(), lang = useLanguage();
+  const { settings, setSettings, setProgress, progress, people, go, info, notify } = useApp(), t = useT(), lang = useLanguage();
   const [page, setPage] = useState<Page>("language"), [playing, setPlaying] = useState<string | null>(null), [answers, setAnswers] = useState<Answers>([]), [edited, setEdited] = useState<Set<string> | null>(null), [ai, setAi] = useState<boolean | null>(null), top = useRef<HTMLDivElement>(null);
   const plays = PLAYING.find((p) => p.id === playing)?.plays ?? 0, asks = playing !== null && playing !== "never", question = asks ? nextQuestion(answers, plays) : null, found = useMemo(() => knownLessons(playing ?? "never", answers), [playing, answers]), known = edited ?? new Set(found);
   const pages: Page[] = ["language", "playing", ...(asks ? ["quiz", "known"] as Page[] : []), "theory", "goal", "keys", "piano", ...(info.platform !== "web" ? ["ai"] as Page[] : []), ...(ai && info.platform !== "web" ? ["model"] as Page[] : []), "end"], i = pages.indexOf(page);
@@ -45,7 +46,7 @@ export function Onboarding() {
   const foot: Record<Exclude<Page, "end">, () => React.ReactNode> = { language: () => nav(), playing: () => nav({ off: !playing }), quiz: () => nav({ none: true, skip: [t("Terminar las preguntas", "Finish the questions"), () => { out.silence(); setPage("known"); }] }), known: () => nav(), theory: () => nav(), goal: () => nav(), keys: () => nav(), piano: () => nav(), ai: () => nav({ off: ai === null }), model: () => nav({ off: !settings.ai.composer, ...(settings.ai.composer ? {} : { skip: [t("Ahora no", "Not now"), next] as [string, () => void] }) }) };
   return (
     <main className="onboarding" data-page={page}><div className="card">
-      <header><HarmoniaMark size={64} /><ol className="steps" aria-label={`${i + 1} / ${pages.length}`}>{pages.map((k, n) => <li key={k} className={n < i ? "ok" : n === i ? "now" : ""} />)}</ol></header>
+      <header>{people.list.length > 1 && <Profiles welcome />}<HarmoniaMark size={64} /><ol className="steps" aria-label={`${i + 1} / ${pages.length}`}>{pages.map((k, n) => <li key={k} className={n < i ? "ok" : n === i ? "now" : ""} />)}</ol></header>
       <div className="onboarding-body" ref={top}><div>
       {page === "language" && <><h1>{t("Aprende piano, a tu ritmo", "Learn piano, at your own pace")}</h1><p className="lead">{t("Elige tu idioma", "Choose your language")}</p>
         <div className="languages" role="radiogroup" aria-label={t("Idioma", "Language")}>{(["en", ...LANGUAGE_CODES.filter((l) => l !== "en")] as Language[]).map((l) => <button type="button" role="radio" key={l} lang={l} data-language={l} aria-checked={settings.language === l} onClick={() => setSettings({ language: l, notes: l === "en" ? "letters" : "names" })}><Flag of={l} /><b>{LANGUAGES[l]}</b><small>{say(l, "Aprende piano", "Learn piano")}</small>{settings.language === l && <Check size={18} />}</button>)}</div></>}

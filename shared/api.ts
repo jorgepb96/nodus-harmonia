@@ -8,6 +8,7 @@ import type { ComposeRequest, Retry, Step, TutorRequest } from "./ai/music";
 import type { ModelInfo } from "./ai/reasoning";
 import type { CustomSession } from "../src/music/custom";
 import type { Review } from "./review";
+import type { People, Person } from "./profiles";
 
 export type Language = "es" | "en" | "fr" | "pt";
 export type SoundOutput = "computer" | "piano" | "both";
@@ -65,6 +66,12 @@ export interface ReaderState { ready: boolean; busy: boolean; done: number; tota
 
 export interface Commands {
   appInfo: { in: void; out: AppInfo };
+  profiles: { in: void; out: People };
+  /** Without an id, somebody new. */
+  profileSave: { in: Pick<Person, "name" | "icon" | "colour"> & { id?: string }; out: { id: string; people: People } };
+  /** The window starts again with the data of that person. */
+  profileUse: { in: { id: string }; out: People };
+  profileRemove: { in: { id: string }; out: People };
   settingsGet: { in: void; out: Settings };
   settingsSet: { in: Partial<Settings>; out: Settings };
   progress: { in: void; out: Progress };

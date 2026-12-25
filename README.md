@@ -142,13 +142,17 @@ The sound can come from the computer, from your piano or from both.
 
 **Fewer than 88 keys?** Tell Harmonia whether you have 49, 61, 73 or 76, at the start or later in Settings. When a score does not fit, you will see it **fitted to your keyboard**: only the notes you do not have move to another octave, and the original is always one click away. The library can also show just the works that fit as they are.
 
-### 8. Bring your own scores
+### 8. Share it at home
+
+Click the name in the middle of the top bar to add **profiles**, each with a name, an icon and a colour. Every person has their own progress, imported scores, settings and AI keys, kept in separate files.
+
+### 9. Bring your own scores
 
 Import MusicXML, MXL and MIDI files and practise them like any other piece. Harmonia can also read **PDFs and photos of printed scores** on your computer, after a one-time download of 87 MB. Check the result before you play, above all with dense music or a crooked photo.
 
 The library contains only music in the public domain or released as CC0, so modern songs and film music are not included. If you have your own file, import it and everything works the same.
 
-### 9. Add AI, if you want it
+### 10. Add AI, if you want it
 
 Everything above works without AI. If you want more, a **composer** can write pieces and studies for your level, and a **tutor** can prepare extra exercises on what you find hardest. The composer takes your idea, one or several styles, a length of up to six minutes and a level from 1 to 10. There is also an **impossible** level, with thousands of notes that no pianist could play: it is for listening and laughing. Pieces written by real models come as examples, with the model and settings of each one.
 

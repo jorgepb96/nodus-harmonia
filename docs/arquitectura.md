@@ -22,6 +22,7 @@ scripts/library/ construcción de la biblioteca (no viaja con la app)
 | MIDI | Web MIDI | Chromium lo trae en macOS, Windows y Linux, con marca de tiempo por mensaje. `MidiHub` recibe el acceso desde fuera, así que se puede cambiar por uno nativo |
 | Sonido | Web Audio con muestras propias | Un solo reloj para sonido, metrónomo y evaluación |
 | Datos | `node:sqlite` | Va dentro de Electron: nada que compilar por plataforma |
+| Perfiles | Un archivo de datos y una carpeta de claves por persona | No hay consulta que pueda mezclar a dos personas. El primero sigue en `harmonia.db` y `secrets/`; los demás, en `profiles/<id>/`. Cada ventana dice de qué perfil es y el proceso principal no atiende a la de otro |
 
 ## Una nota, de la tecla a la pantalla
 

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { type ImportedPiece, DEFAULT_SETTINGS, type AppInfo, type Language, type Progress, type Settings } from "../shared/api";
+import type { People } from "../shared/profiles";
 import { mic } from "./mic";
 import { listen } from "./listen";
 import { applySound, bindTyping, hub, synth } from "./audio";
@@ -20,7 +21,7 @@ export type Route =
   | { at: "settings"; tab?: string } | { at: "composer"; preset?: Partial<ComposeRequest>; collection?: string } | { at: "tutor"; session?: number };
 export interface AppState {
   info: AppInfo; settings: Settings; setSettings: (p: Partial<Settings>) => void;
-  progress: Progress; setProgress: (p: Progress) => void;
+  progress: Progress; setProgress: (p: Progress) => void; /** Those who share this computer, and who is playing. */ people: People; setPeople: (p: People) => void;
   shelf: Shelf; art: Map<string, Art>; marks: Marks; coach: CoachInput; profile: Profile;
   route: Route; go: (r: Route) => void; back: () => void; /** Changes where one is without adding a step to go back through. */ stay: (r: Route) => void; canBack: boolean;
   notify: (text: string, bad?: boolean) => void; toast: { text: string; bad: boolean; n: number } | null;
@@ -33,7 +34,7 @@ export const EMPTY: Progress = { pieces: [], lessons: [], theory: [], exercises:
 
 export function AppProvider({ children, loading }: { children: ReactNode; loading: ReactNode }) {
   const [base, setBase] = useState<{ info: AppInfo; works: Work[]; art: Map<string, Art> } | null>(null);
-  const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS), [progress, setProgress] = useState<Progress>(EMPTY);
+  const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS), [progress, setProgress] = useState<Progress>(EMPTY), [people, setPeople] = useState<People>({ active: "", list: [] });
   const [stack, setStack] = useState<Route[]>([{ at: "home" }]), [toast, setToast] = useState<AppState["toast"]>(null), [failed, setFailed] = useState<string | null>(null);
   const current = useRef(settings);
   const lang: Language = settings.language;
@@ -42,8 +43,8 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
     void (async () => {
       try {
         const get = async (f: string) => { const r = await fetch(new URL(f, document.baseURI)); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); };
-        const [info, s, p, catalog, art, made] = await Promise.all([window.harmonia.call("appInfo"), window.harmonia.call("settingsGet"), window.harmonia.call("progress"), get("library/catalog.json") as Promise<Catalog>, get("library/art.json") as Promise<Art[]>, (get("library/ai/index.json") as Promise<ImportedPiece[]>).catch(() => [])]); setExamples(made);
-        current.current = s; setSettingsState(s); applySound(s); setProgress(p); setBase({ info, works: catalog.works, art: new Map(art.map((a) => [a.id, a])) });
+        const [who, info, s, p, catalog, art, made] = await Promise.all([window.harmonia.call("profiles"), window.harmonia.call("appInfo"), window.harmonia.call("settingsGet"), window.harmonia.call("progress"), get("library/catalog.json") as Promise<Catalog>, get("library/art.json") as Promise<Art[]>, (get("library/ai/index.json") as Promise<ImportedPiece[]>).catch(() => [])]); setExamples(made);
+        current.current = s; setSettingsState(s); applySound(s); setProgress(p); setPeople(who); setBase({ info, works: catalog.works, art: new Map(art.map((a) => [a.id, a])) });
         void hub.start(s.midi); mic.configure(s.mic);
         void synth.load().catch((e: Error) => notify(translate(s.language, "No se pudo cargar el sonido del piano.", "The piano sound could not be loaded.") + " " + e.message, true));
       } catch (e) { setFailed(e instanceof Error ? e.message : String(e)); }
@@ -71,8 +72,8 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
   useEffect(() => {
     const flush = () => { const s = pending.current; if (s < 1) return; pending.current = 0; void window.harmonia.call("activityAdd", { seconds: s }).then((d) => setProgress((p) => ({ ...p, days: [...p.days.filter((x) => x.day !== d.day), d] }))).catch(() => {}); };
     const t = setInterval(() => { if (Date.now() - lastActive.current < 12000) pending.current++; if (pending.current >= 15) flush(); }, 1000);
-    window.addEventListener("pagehide", flush);
-    return () => { clearInterval(t); flush(); window.removeEventListener("pagehide", flush); };
+    for (const e of ["pagehide", "harmonia:leave"]) window.addEventListener(e, flush);
+    return () => { clearInterval(t); flush(); for (const e of ["pagehide", "harmonia:leave"]) window.removeEventListener(e, flush); };
   }, []);
   const go = useCallback((r: Route) => setStack((s) => [...s.slice(-30), r]), []), stay = useCallback((r: Route) => setStack((s) => [...s.slice(0, -1), r]), []), back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   useEffect(() => (window as { __router?: (f: typeof go) => void }).__router?.(go), [go]); // Only the tests listen here.
@@ -91,7 +92,7 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
   if (failed) return <main className="page"><div className="empty" role="alert"><h2>Nodus Harmonia</h2><p>{failed}</p></div></main>;
   if (!base) return <>{loading}</>;
   return (
-    <Ctx.Provider value={{ info: base.info, settings, setSettings, progress, setProgress, shelf, art: base.art, marks, coach, profile, route: stack[stack.length - 1], go, back, stay, canBack: stack.length > 1, notify, toast, active }}>
+    <Ctx.Provider value={{ info: base.info, settings, setSettings, progress, setProgress, people, setPeople, shelf, art: base.art, marks, coach, profile, route: stack[stack.length - 1], go, back, stay, canBack: stack.length > 1, notify, toast, active }}>
       <LanguageContext.Provider value={lang}>{children}</LanguageContext.Provider>
     </Ctx.Provider>
   );

@@ -10,6 +10,14 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.2",
+    date: "2026-12-25",
+    highlights: [
+      { category: "new", scope: "general", es: "Perfiles: varias personas pueden usar la aplicación, cada una con su nombre, icono y color, y con su avance, sus ajustes y sus claves de IA por separado.", en: "Profiles: several people can use the app, each with a name, icon and colour, and with separate progress, settings and AI keys." },
+      { category: "new", scope: "course", es: "26 lecciones nuevas para moverte por el teclado: posiciones, paso del pulgar, cambios de dedo, saltos y escalas con cada mano y con las dos.", en: "26 new lessons on moving around the keyboard: positions, passing the thumb, changing fingers, leaps and scales with each hand and with both." },
+    ],
+  },
+  {
     version: "0.1.1",
     date: "2026-12-25",
     highlights: [
