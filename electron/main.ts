@@ -44,7 +44,7 @@ const id = z.string().min(1).max(120), pct = z.number().min(0).max(100).nullable
 const hands = z.array(z.enum(["R", "L"])).min(1).max(2);
 const result = z.object({
   mode: z.enum(["wait", "tempo"]), hands, speed: z.number().min(0.1).max(3), from: count, to: count, total: count, hit: count, missed: count, wrong: count,
-  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]), whole: z.boolean().optional(),
+  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
   span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number() })).max(5000), seconds: z.number().min(0).max(86400),
 });
 const vol = z.number().min(0).max(1);
@@ -75,7 +75,7 @@ const settings = z.object({
   language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), theory: z.enum(["with", "apart", "only"]), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
   notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scroll: z.enum(["vertical", "horizontal"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]), piano: z.union([z.literal(0), z.literal(49), z.literal(61), z.literal(73), z.literal(76), z.literal(88)]), asWritten: z.array(z.string().max(80)).max(5000),
   output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol }),
-  countIn: z.boolean(), latencyMs: z.number().min(-200).max(400),
+  countIn: z.boolean(), autoNext: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
   midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16) }),
   seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
@@ -95,7 +95,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   levelsSet: { schema: z.object({ levels: z.record(z.string().max(20), z.number().min(0).max(10)) }), run: (x) => store.levelsSet(x.levels) },
   sessionsOf: { schema: z.object({ piece: id }), run: (x) => store.sessionsOf(x.piece) },
   pieceSet: { schema: z.object({ piece: id, favourite: z.boolean().optional(), speed: z.number().min(0.1).max(3).optional(), bar: count.optional() }), run: (x) => store.setPiece(x) },
-  lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(3) }), run: (x) => store.lessonDone(x.id, x.stars) },
+  lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(5) }), run: (x) => store.lessonDone(x.id, x.stars) },
   theoryRead: { schema: z.object({ id, done: z.boolean() }), run: (x) => store.theoryRead(x.id, x.done) },
   lessonsKnown: { schema: z.object({ ids: z.array(id).max(1000) }), run: (x) => store.lessonsKnown(x.ids) },
   exerciseDone: { schema: z.object({ type: id, level: z.number().int().min(1).max(3), right: count, total: count }).refine((x) => x.right <= x.total), run: (x) => store.exerciseDone(x.type, x.level, x.right, x.total) },
@@ -222,8 +222,10 @@ else {
       return net.fetch(pathToFileURL(file).toString()).catch(() => new Response("", { status: 404 }));
     });
     const ours = (url: string) => url.startsWith(ORIGIN);
-    session.defaultSession.setPermissionRequestHandler((wc, permission, ok, d) => ok(ours(wc.getURL()) && (["midi", "clipboard-sanitized-write"].includes(permission) || (permission === "media" && (d as { mediaTypes?: string[] }).mediaTypes?.every((x) => x === "audio") === true))));
-    session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (["midi", "clipboard-sanitized-write"].includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
+    // Electron asks for "midiSysex" even when the page only wants plain MIDI: without it no piano connects.
+    const ALLOWED = ["midi", "midiSysex", "clipboard-sanitized-write"];
+    session.defaultSession.setPermissionRequestHandler((wc, permission, ok, d) => ok(ours(wc.getURL()) && (ALLOWED.includes(permission) || (permission === "media" && (d as { mediaTypes?: string[] }).mediaTypes?.every((x) => x === "audio") === true))));
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (ALLOWED.includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
     try { store = new Store(path.join(userData, "harmonia.db")); }
     catch (e) { dialog.showErrorBox("Nodus Harmonia", translate(firstLanguage(app.getLocale()), e instanceof Error ? e.message : String(e))); app.quit(); return; }
     nativeTheme.themeSource = store.settings().theme;

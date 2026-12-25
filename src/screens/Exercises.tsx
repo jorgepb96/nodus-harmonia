@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Dumbbell, Ear, Keyboard as KeyIcon, Music, Sparkles, Timer } from "lucide-react";
 import { failure, prepareRound, tutoring, tutorRequest, useJob } from "../ai";
 import { Drill } from "../components/Drill";
+import { AutoSwitch } from "../components/AutoSwitch";
 import { Working } from "./Composer";
 import type { CustomDrill } from "../music/custom";
 import { Button, Segmented } from "../components/ui";
@@ -29,7 +30,7 @@ export function Exercises({ type, level }: { type?: string; level?: 1 | 2 | 3 })
   return (
     <main className="page exercises">
       <header className="page-head"><div><h1>{t("Ejercicios", "Exercises")}</h1><p className="muted">{t("Doce tipos, preguntas nuevas cada vez. Responde aquí o con tu piano.", "Twelve types, new questions every time. Answer here or on your piano.")}</p></div>
-        <Segmented label={t("Dificultad", "Difficulty")} value={lv} onChange={(v) => { setLv(v); setEnd(null); setRound((r) => r + 1); }} options={[{ value: 1, label: t("Suave", "Gentle") }, { value: 2, label: t("Medio", "Medium") }, { value: 3, label: t("Exigente", "Tough") }] as { value: Level; label: string }[]} /></header>
+        <div className="head-side"><AutoSwitch /><Segmented label={t("Dificultad", "Difficulty")} value={lv} onChange={(v) => { setLv(v); setEnd(null); setRound((r) => r + 1); }} options={[{ value: 1, label: t("Suave", "Gentle") }, { value: 2, label: t("Medio", "Medium") }, { value: 3, label: t("Exigente", "Tough") }] as { value: Level; label: string }[]} /></div></header>
       <div className="gym"><nav aria-label={t("Tipos de ejercicio", "Kinds of exercise")}>{GROUPS.map((g) => { const I = ICON[g.id]; return <div key={g.id}><h2><I size={16} />{t(...g.name)}</h2>{g.types.map((x) => { const best = Math.max(0, ...progress.exercises.filter((e) => e.type === x).map((e) => e.best)); return <button type="button" key={x} aria-pressed={x === what} onClick={() => choose(x)} data-exercise={x}><span>{t(...NAMES[x])}{weak.includes(EXERCISE_SKILL[x]) && <em>{t("Te conviene", "Worth your time")}</em>}</span>{best > 0 && <small>{best} %</small>}</button>; })}</div>; })}</nav>
         <section className="card gym-card" aria-label={t(...NAMES[what])}>
           {end ? <div className="drill-end"><p className="score-big">{end.right}<small>/{size}</small></p><h2>{end.right === size ? t("Perfecto", "Perfect") : end.right >= size * 0.8 ? t("Muy bien", "Very good") : end.right >= size * 0.6 ? t("Vas por buen camino", "You are on the right track") : t("Se aprende repitiendo", "Repetition is how it sticks")}</h2>

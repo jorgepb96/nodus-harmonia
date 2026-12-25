@@ -7,12 +7,12 @@ import { recommend, type PracticeResult } from "../src/engine/practice";
 const TUNE = "C4 D4 E4 F4 | G4 F4 E4 D4 | E4 G4 C5 G4 | E4 D4 C4:2";
 const BASS = "C3:2 G3:2 | C3:2 G3:2 | C3:2 E3:2 | G2:2 C3:2";
 
-test("a perfect performance at tempo gets full marks and three stars", () => {
+test("a perfect performance at tempo gets full marks and five stars", () => {
   const m = score({ R: TUNE, L: BASS }), r = rig(m, { mode: "tempo" });
   r.session.start(); r.run(9, perform(m, ["R", "L"], 1));
   assert.equal(r.passes.length, 1);
   const p = r.passes[0];
-  assert.equal(p.accuracy, 100); assert.equal(p.rhythm, 100); assert.equal(p.stars, 3); assert.equal(p.wrong, 0); assert.equal(p.missed, 0); assert.equal(p.total, m.notes.length);
+  assert.equal(p.accuracy, 100); assert.equal(p.rhythm, 100); assert.equal(p.stars, 5); assert.equal(p.wrong, 0); assert.equal(p.missed, 0); assert.equal(p.total, m.notes.length);
   assert.ok(r.events.every((e) => e.state === "good"));
 });
 for (const speed of [0.4, 0.6, 0.8, 1, 1.25]) test(`timing is judged in real milliseconds at speed ${speed}`, () => {
@@ -42,7 +42,7 @@ test("wrong keys are charged to the bar they were played in", () => {
 test("chords count note by note and accept a rolled attack", () => {
   const m = score({ R: "C4+E4+G4:2 F4+A4+C5:2 | G4+B4+D5:4" }), r = rig(m, { mode: "tempo" });
   r.session.start(); r.run(5, perform(m, ["R"], 1, (_, i) => ({ off: (i % 3) * 22 })));
-  assert.equal(r.passes[0].hit, 9); assert.equal(r.passes[0].stars, 3);
+  assert.equal(r.passes[0].hit, 9); assert.equal(r.passes[0].stars, 5);
 });
 test("repeated notes each need their own press", () => {
   const m = score({ R: "C4 C4 C4 C4 | C4:.5 C4:.5 C4:.5 C4:.5 C4:2" }), r = rig(m, { mode: "tempo" });
@@ -88,7 +88,7 @@ test("guided practice: chords in any order, one by one", () => {
   r.run(1, [{ at: 0.1, midi: 67 }, { at: 0.3, midi: 64 }]); // a finger repeated inside the chord is not a mistake
   assert.equal(r.session.judge!.stepIndex, 1); assert.ok(r.events.every((e) => e.state === "good"));
   r.run(1, [{ at: 0.1, midi: 69 }, { at: 0.12, midi: 65 }]);
-  assert.equal(r.passes[0].accuracy, 100); assert.equal(r.passes[0].stars, 3); assert.equal(r.session.active, false);
+  assert.equal(r.passes[0].accuracy, 100); assert.equal(r.passes[0].stars, 5); assert.equal(r.session.active, false);
 });
 test("guided practice: overlapping fast hands and key bounce are forgiven", () => {
   const m = score({ R: "C4 E4 | G4 C5", L: "C3 G3 | E3 C3" }), r = rig(m, { mode: "wait" });
@@ -201,7 +201,7 @@ test("a hundred random performances: hits, misses and mistakes always add up", (
   }
 });
 
-const res = (o: Partial<PracticeResult>): PracticeResult => ({ mode: "tempo", hands: ["R", "L"], speed: 0.8, from: 0, to: 7, total: 40, hit: 40, missed: 0, wrong: 0, accuracy: 100, rhythm: 95, dynamics: null, pedal: null, score: 98, stars: 3, biasMs: 0, bars: Array.from({ length: 8 }, (_, i) => ({ written: i, hit: 5, total: 5, wrong: 0, offMs: 0 })), seconds: 30, ...o });
+const res = (o: Partial<PracticeResult>): PracticeResult => ({ mode: "tempo", hands: ["R", "L"], speed: 0.8, from: 0, to: 7, total: 40, hit: 40, missed: 0, wrong: 0, accuracy: 100, rhythm: 95, dynamics: null, pedal: null, score: 98, stars: 5, biasMs: 0, bars: Array.from({ length: 8 }, (_, i) => ({ written: i, hit: 5, total: 5, wrong: 0, offMs: 0 })), seconds: 30, ...o });
 test("recommendations point at the weak bars, then tempo, then the whole piece", () => {
   const bad = res({ accuracy: 82, hit: 33, bars: res({}).bars.map((b, i) => (i === 4 || i === 5 ? { ...b, hit: 2, wrong: 1 } : b)) }), s = recommend([bad], 8, ["R", "L"]);
   assert.equal(s[0].kind, "passage"); assert.deepEqual([s[0].from, s[0].to], [4, 5]); assert.equal(s[0].errorRate, 80);

@@ -1,4 +1,5 @@
 /** What a week at the piano left behind, and what comes closest to the next level. Only from saved data. */
+import { GOOD_STARS } from "../../shared/stars.ts";
 import type { LevelDay, LogEntry, Progress } from "../../shared/api.ts";
 import { dayOf, daysFrom } from "../../shared/streak.ts";
 import { SKILLS, type Profile, type Skill } from "./coach.ts";
@@ -27,5 +28,5 @@ export const PIECES_FOR_LEVEL = 3;
 export function nextGoal(p: Profile, pieces: { stars: number; level: number }[]): NextGoal | null {
   const level = Math.floor(p.overall) + 1; if (level > 10) return null;
   const known = CORE.filter((k) => p[k].confidence > 0.05), skill = [...(known.length ? known : CORE)].sort((a, b) => p[a].level - p[b].level)[0];
-  return { level, missing: Math.round((level - p.overall) * 10) / 10, share: p.overall - level + 1, skill, pieces: Math.min(PIECES_FOR_LEVEL, pieces.filter((x) => x.stars >= 2 && x.level >= level).length) };
+  return { level, missing: Math.round((level - p.overall) * 10) / 10, share: p.overall - level + 1, skill, pieces: Math.min(PIECES_FOR_LEVEL, pieces.filter((x) => x.stars >= GOOD_STARS && x.level >= level).length) };
 }

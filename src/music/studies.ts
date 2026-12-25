@@ -2,6 +2,7 @@
  * Technique and reading studies written by the app: five fingers, scales, arpeggios, chords, accompaniments, coordination,
  * rhythm and sight-reading. A study is its id: the same id is always the same music, so its stars and results mean something.
  */
+import { MAX_STARS } from "../../shared/stars.ts";
 import { analyse, type Technique } from "../engine/difficulty.ts";
 import type { Hand, ScoreModel, ScoreNote } from "../engine/model.ts";
 import type { Found, Version, Work } from "./library.ts";
@@ -271,9 +272,11 @@ export function programme(): string[] {
     ...COORD.map((_, i) => `st.coord.${i}.0`), "st.coord.2.7", "st.coord.4.5", "st.coord.7.2",
   ];
 }
+/** The one after this in the programme; none after the last, or for a study made to order. */
+export function nextInOrder(id: string): string | undefined { const all = programme(), i = all.indexOf(id); return i < 0 ? undefined : all[i + 1]; }
 /** What to do next: first what is half learnt, then something new just at the player's level, turning through the families. */
 export function nextStudy(stars: Map<string, number>, level: number, day: number, families: readonly string[] = FAMILIES): string {
   const all = programme().map((id) => ({ id, f: id.split(".")[1], v: studyFound(id)!.version })).filter((x) => families.includes(x.f)), order = families.filter((f) => f !== "rhythm" && f !== "read"), want = order[day % Math.max(1, order.length)];
   const cost = (x: (typeof all)[number]) => { const s = stars.get(x.id); return Math.abs(x.v.level - level) * (x.v.level > level + 0.5 ? 1.8 : 1) + (x.f === want ? 0 : 1.5) - (s === undefined ? 0 : 0.8); };
-  const open = all.filter((x) => stars.get(x.id) !== 3); return (open.length ? open : all).sort((x, y) => cost(x) - cost(y))[0].id;
+  const open = all.filter((x) => stars.get(x.id) !== MAX_STARS); return (open.length ? open : all).sort((x, y) => cost(x) - cost(y))[0].id;
 }

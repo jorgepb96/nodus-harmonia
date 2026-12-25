@@ -3,6 +3,7 @@
  * they play and answer, and decides what comes next. Pure functions over the
  * saved progress, so the plan is always explained by the data.
  */
+import { MAX_STARS } from "../../shared/stars.ts";
 import type { Hand } from "./model.ts";
 import type { PracticeResult } from "./practice.ts";
 import type { Technique } from "./difficulty.ts";
@@ -82,7 +83,7 @@ export function pickPieces<T extends PieceFacts & { rank: number }>(all: T[], p:
     if (weak.has("chords") && x.techniques.includes("chords")) s += 0.3;
     if (weak.has("speed") && x.techniques.includes("scales")) s += 0.3;
     const stars = played.get(x.id);
-    return stars === 3 ? s - 4 : stars !== undefined ? s + 0.35 : s;
+    return stars === MAX_STARS ? s - 4 : stars !== undefined ? s + 0.35 : s;
   };
   return all.map((x) => ({ x, s: fit(x) })).sort((a, b) => b.s - a.s).slice(0, n).map((y) => y.x);
 }
@@ -174,7 +175,7 @@ export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks:
   const of = Object.keys(EXERCISE_SKILL).filter((t) => known(t) && (weak ? EXERCISE_SKILL[t] === weak : ["name", "find", "treble", "rhythm"].includes(t)));
   const pool = of.length ? of : ["treble", "bass", "rhythm", "interval", "name", "high"].filter(known), type = pool[day % pool.length];
   out.push({ kind: "exercise", type, level: exerciseLevel(type, x.exercises, p), skill: EXERCISE_SKILL[type], minutes: 3 });
-  const last = x.sessions.find((s) => !s.piece.startsWith("st.") && x.piece(s.piece) && s.result.stars < 3);
+  const last = x.sessions.find((s) => !s.piece.startsWith("st.") && x.piece(s.piece) && s.result.stars < MAX_STARS);
   // On short days only one of the two comes back: a piece that has waited too long goes first.
   const both = goalMinutes >= 20 || !due.passage || !due.keep, passage = both || !due.keep?.late ? due.passage : undefined, keep = both || due.keep?.late ? due.keep : undefined;
   if (passage) out.push({ kind: "passage", minutes: 3, ...passage });

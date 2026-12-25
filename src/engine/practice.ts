@@ -3,6 +3,7 @@
  * the caller passes the time, so a simulated performance and a real one take
  * exactly the same path.
  */
+import { MAX_STARS, starsOf, type StarCount } from "../../shared/stars.ts";
 import { stepsOf, type Hand, type ScoreModel, type ScoreNote, type Step } from "./model.ts";
 
 export type PracticeMode = "wait" | "tempo";
@@ -17,7 +18,7 @@ export interface PracticeResult {
   total: number; hit: number; missed: number; wrong: number;
   /** 0–100. */
   accuracy: number; rhythm: number | null; dynamics: number | null; pedal: number | null; score: number;
-  stars: 0 | 1 | 2 | 3;
+  stars: StarCount;
   /** From the first bar to the last, not a passage. */
   whole?: boolean;
   /** The bars that were gone through, numbered as on the page: `from` and `to` count repeats, these do not. */
@@ -193,7 +194,7 @@ export class Judge {
     const dynamics = this.dynamicsScore(), pedal = this.pedalScore(range);
     const score = accuracy * (rhythm === null ? 1 : 0.72) + (rhythm ?? 0) * (rhythm === null ? 0 : 0.28);
     const whole = total >= this.expected.length * 0.98;
-    const stars = (!whole || !total ? 0 : score >= 93 ? 3 : score >= 80 ? 2 : score >= 60 ? 1 : 0) as 0 | 1 | 2 | 3;
+    const stars = !whole || !total ? 0 : starsOf(score);
     return {
       mode, hands, speed, from: range.from, to: range.to, total, hit, missed, wrong: this.wrong,
       accuracy: round(accuracy), rhythm: rhythm === null ? null : round(rhythm), dynamics, pedal, score: round(score), stars, whole: whole && total > 0 && range.from === 0 && range.to === this.model.measures.length - 1, span,
@@ -266,9 +267,9 @@ export function recommend(results: PracticeResult[], writtenMeasures: number, ha
   else if (last.accuracy >= 90 && last.speed < 0.995 && last.mode === "tempo") out.push({ kind: "faster", speed: Math.min(1, round2(last.speed + (last.accuracy >= 96 ? 0.15 : 0.1))) });
   else if (last.accuracy >= 90 && last.mode === "wait") out.push({ kind: "faster", speed: 0.7 });
   if (last.accuracy >= 90 && last.hands.length < hands.length) out.push({ kind: "full", speed: last.speed });
-  if (last.stars === 3 && last.speed >= 0.995 && last.hands.length === hands.length) out.push({ kind: "next" });
-  // Three stars: moving on comes before polishing a slip.
-  if (last.stars === 3 && out[0]?.kind === "passage") out.push(out.shift()!);
+  if (last.stars === MAX_STARS && last.speed >= 0.995 && last.hands.length === hands.length) out.push({ kind: "next" });
+  // All the stars: moving on comes before polishing a slip.
+  if (last.stars === MAX_STARS && out[0]?.kind === "passage") out.push(out.shift()!);
   return out;
 }
 const round2 = (x: number) => Math.round(x * 100) / 100;

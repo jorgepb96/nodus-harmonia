@@ -15,7 +15,7 @@ import { Bench, perform, rig, score } from "./helpers";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-progress-")), H = 36e5, DAY = 24 * H; let n = 0;
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const at = (y: number, m: number, d: number, h = 18) => new Date(y, m - 1, d, h).getTime();
-const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R"], speed: 1, from: 0, to: 7, total: 80, hit: 80, missed: 0, wrong: 0, accuracy: 100, rhythm: 90, dynamics: null, pedal: null, score: 97, stars: 3, biasMs: 1, bars: [], seconds: 30, whole: true, ...o });
+const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R"], speed: 1, from: 0, to: 7, total: 80, hit: 80, missed: 0, wrong: 0, accuracy: 100, rhythm: 90, dynamics: null, pedal: null, score: 97, stars: 5, biasMs: 1, bars: [], seconds: 30, whole: true, ...o });
 const bars = (bad: number[], n = 8): BarScore[] => Array.from({ length: n }, (_, i) => ({ written: i, hit: bad.includes(i) ? 4 : 10, total: 10, wrong: 0, offMs: 0 }));
 
 /* Streak with rests. 2026-03-02 is a Monday. */
@@ -37,10 +37,10 @@ test("a streak with rests ends, whatever the calendar: nobody without days, and 
 
 /* Spaced review */
 test("a mastered piece comes back later and later, sooner when it slips, and not before its turn", () => {
-  let now = at(2026, 1, 5), r = reviewed(undefined, "a", 3, now)!; assert.equal(reviewed(undefined, "a", 2, now), undefined); assert.equal(r.due, at(2026, 1, 8, 0)); assert.equal(reviewed(r, "a", 3, now + DAY), undefined);
-  const gaps: number[] = []; for (let i = 0; i < 8; i++) { const before = r.due; now = before + 20 * H; r = reviewed(r, "a", 3, now)!; gaps.push(Math.round((r.due - before) / DAY)); }
+  let now = at(2026, 1, 5), r = reviewed(undefined, "a", 5, now)!; assert.equal(reviewed(undefined, "a", 4, now), undefined); assert.equal(r.due, at(2026, 1, 8, 0)); assert.equal(reviewed(r, "a", 5, now + DAY), undefined);
+  const gaps: number[] = []; for (let i = 0; i < 8; i++) { const before = r.due; now = before + 20 * H; r = reviewed(r, "a", 5, now)!; gaps.push(Math.round((r.due - before) / DAY)); }
   assert.deepEqual(gaps, [7, 16, 35, 75, 150, 150, 150, 150]); assert.equal(r.since, at(2026, 1, 5));
-  const same = reviewed(r, "a", 2, r.due)!; assert.equal(same.step, r.step); const slip = reviewed(r, "a", 0, r.due)!; assert.equal(slip.step, 0); assert.equal(Math.round((slip.due - r.due) / DAY), 1); assert.equal(INTERVALS[0], 3);
+  const same = reviewed(r, "a", 4, r.due)!; assert.equal(same.step, r.step); const slip = reviewed(r, "a", 0, r.due)!; assert.equal(slip.step, 0); assert.equal(Math.round((slip.due - r.due) / DAY), 1); assert.equal(INTERVALS[0], 3);
 });
 test("today's reviews: the longest overdue first, and the one done keeps its place", () => {
   const now = at(2026, 1, 20), mk = (piece: string, due: number, o: Partial<Review> = {}): Review => ({ piece, step: 0, due, seen: 0, was: 0, since: 0, ...o });
@@ -104,16 +104,16 @@ test("the week says what happened and invents nothing", () => {
   assert.deepEqual(recapOf(progress({}), from), { minutes: 0, days: 0, sessions: 0, skills: [], best: null, mastered: [] });
 });
 test("the next goal: the level above, how far, and the weakest of what counts", () => {
-  const p = profileOf({ experience: "some", sessions: [], exercises: [{ type: "treble", level: 1, right: 5, total: 20, best: 25, rounds: 6, last: 1 }], lessonsDone: 0, lessonsTotal: 85, piece: () => undefined }), g = nextGoal(p, [{ stars: 3, level: 3 }, { stars: 1, level: 5 }, { stars: 2, level: 2 }])!;
+  const p = profileOf({ experience: "some", sessions: [], exercises: [{ type: "treble", level: 1, right: 5, total: 20, best: 25, rounds: 6, last: 1 }], lessonsDone: 0, lessonsTotal: 85, piece: () => undefined }), g = nextGoal(p, [{ stars: 5, level: 3 }, { stars: 1, level: 5 }, { stars: 4, level: 2 }])!;
   assert.equal(g.level, Math.floor(p.overall) + 1); assert.ok(g.missing > 0 && g.missing <= 1 && g.share >= 0 && g.share < 1); assert.equal(g.skill, "reading"); assert.equal(nextGoal({ ...p, overall: 10 }, []), null);
-  assert.equal(nextGoal({ ...p, overall: 2.4 }, [{ stars: 3, level: 3 }, { stars: 1, level: 5 }, { stars: 2, level: 2 }])!.pieces, 1);
+  assert.equal(nextGoal({ ...p, overall: 2.4 }, [{ stars: 5, level: 3 }, { stars: 1, level: 5 }, { stars: 4, level: 2 }])!.pieces, 1);
 });
 
 /* Saved */
 test("the store keeps the first and the latest whole pass, reviews and levels, and forgets them on request", () => {
   let now = at(2026, 1, 5); const s = new Store(path.join(dir, `${++n}.db`), () => now), N = [0, 60, 80, 100];
   s.addSession("a", res({ whole: false, accuracy: 10 }), N); assert.deepEqual(s.takesOf("a"), { first: null, last: null }); s.addSession("a", res({ accuracy: 60, stars: 1 }), N); assert.equal(s.takesOf("a").first!.accuracy, 60); assert.equal(s.takesOf("a").last, null);
-  s.addSession("a", res({ accuracy: 80, stars: 2 }), N); now += H; let p = s.addSession("a", res({ accuracy: 97, hands: ["R", "L"] }), [5, 61, 80, 100]); const t = s.takesOf("a"); assert.equal(t.first!.accuracy, 60); assert.equal(t.last!.accuracy, 97); assert.deepEqual(t.last!.notes, [5, 61, 80, 100]);
+  s.addSession("a", res({ accuracy: 80, stars: 4 }), N); now += H; let p = s.addSession("a", res({ accuracy: 97, hands: ["R", "L"] }), [5, 61, 80, 100]); const t = s.takesOf("a"); assert.equal(t.first!.accuracy, 60); assert.equal(t.last!.accuracy, 97); assert.deepEqual(t.last!.notes, [5, 61, 80, 100]);
   assert.deepEqual(p.reviews.map((r) => [r.piece, r.step, r.due]), [["a", 0, at(2026, 1, 8, 0)]]); assert.deepEqual(p.log.map((l) => [l.accuracy, l.whole, l.hands]), [[97, true, "LR"], [80, true, "R"], [60, true, "R"], [10, false, "R"]]);
   assert.equal(s.addSession("st.five.1", res(), N).reviews.length, 1); now = at(2026, 1, 9); assert.equal(s.addSession("a", res()).reviews[0].step, 1);
   s.levelsSet({ overall: 2 }); p = s.levelsSet({ overall: 2.1 }); assert.deepEqual(p.levels, [{ day: "2026-01-09", levels: { overall: 2.1 } }]); now = at(2026, 3, 9); assert.equal(s.progress().log.length, 0, "the log looks back five weeks");
@@ -121,6 +121,6 @@ test("the store keeps the first and the latest whole pass, reviews and levels, a
 });
 test("data of the version before gain their reviews and lose nothing", () => {
   const f = path.join(dir, `${++n}.db`), s = new Store(f, () => at(2026, 1, 5)); s.addSession("a", res()); s.addSession("b", res({ stars: 1 })); s.addSession("st.five.1", res()); s.close();
-  const db = new DatabaseSync(f); db.exec("DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; PRAGMA user_version=2"); db.close();
+  const db = new DatabaseSync(f); db.exec("UPDATE pieces SET stars=3 WHERE stars=5; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; PRAGMA user_version=2"); db.close();
   const again = new Store(f, () => at(2026, 1, 9)), p = again.progress(); assert.deepEqual(p.reviews.map((r) => r.piece), ["a"]); assert.equal(p.pieces.length, 3); assert.equal(dueToday(p.reviews, at(2026, 1, 9)).length, 1); again.close();
 });

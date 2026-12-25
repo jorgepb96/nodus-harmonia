@@ -23,6 +23,8 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
     let x = questions?.[log.length] ?? draw.current(); for (let i = 0; !questions && i < 6 && JSON.stringify(x) === JSON.stringify(q); i++) x = draw.current();
     answered.current = false; hits.current = []; setTaps(null); setPick(null); setA(START_ANSWER); setQ(x);
   }, [log, n, onEnd, q, questions]);
+  // Right at the first try: the next question comes by itself, if they want it so.
+  useEffect(() => { if (!settings.autoNext || !a.done || !a.right) return; const id = setTimeout(next, 1500); return () => clearTimeout(id); }, [settings.autoNext, a.done, a.right, next]);
   // Rhythm: four beats of notice, then one's own turn, timed with the sound clock.
   const total = (q.rhythm ?? []).reduce((s, x) => s + x, 0);
   const begin = () => { hits.current = []; const t0 = out.now() + 0.2, bars = Math.ceil(total / 4) * 4; for (let k = 0; k < 4 + bars; k++) out.click(t0 + k * beatSec, k % 4 === 0); setTaps({ t0, on: true, beat: -4, res: null }); };

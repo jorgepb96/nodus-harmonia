@@ -46,6 +46,6 @@ test("reading is new with each number, the same with the same one, and harder wi
 });
 test("the programme has no repeats, covers the levels, and the next study follows the player", () => {
   const all = programme(); assert.equal(new Set(all).size, all.length); const l = all.map((id) => studyFound(id)!.version.level); console.log(all.length, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => l.filter((x) => x === n).length).join(" ")); for (const n of [2, 3, 4]) assert.ok(l.filter((x) => x === n).length >= 20, `level ${n}`); assert.ok(l.filter((x) => x > 4).length >= 10);
-  const next = (stars: [string, number][], level: number, day = 0) => nextStudy(new Map(stars), level, day); const a = next([], 1); assert.ok(studyFound(a)!.version.level <= 2); assert.notEqual(next([[a, 3]], 1), a); assert.equal(next([[a, 1]], 1), a); assert.ok(studyFound(next([], 5))!.version.level >= 4);
+  const next = (stars: [string, number][], level: number, day = 0) => nextStudy(new Map(stars), level, day); const a = next([], 1); assert.ok(studyFound(a)!.version.level <= 2); assert.notEqual(next([[a, 5]], 1), a); assert.equal(next([[a, 1]], 1), a); assert.ok(studyFound(next([], 5))!.version.level >= 4);
   for (const bad of ["st.", "st.scale", "st.scale.x.0.1.p.1", "st.scale.major.12.1.p.1", "st.scale.major.0.3.p.1", "st.read.9.1", "st.scale.constructor.0.1.p.1", "my-1"]) assert.equal(studyFound(bad), null, bad);
 });

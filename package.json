@@ -1,7 +1,7 @@
 {
   "name": "nodus-harmonia",
   "desktopName": "app.nodus.harmonia.desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Learn piano and music from zero, offline, with free scores. Free and open source.",
   "author": "Jorge Pérez Burgueño",
   "license": "AGPL-3.0-only",

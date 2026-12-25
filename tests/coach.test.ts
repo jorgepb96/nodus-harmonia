@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { adaptSpeed, exerciseLevel, pickPieces, planToday, profileOf, startFor, weakest, type CoachInput, type PieceFacts } from "../src/engine/coach";
 import type { PracticeResult } from "../src/engine/practice";
 
-const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R", "L"], speed: 1, from: 0, to: 7, total: 80, hit: 80, missed: 0, wrong: 0, accuracy: 100, rhythm: 95, dynamics: null, pedal: null, score: 98, stars: 3, biasMs: 0, bars: [], seconds: 60, ...o });
+const res = (o: Partial<PracticeResult> = {}): PracticeResult => ({ mode: "tempo", hands: ["R", "L"], speed: 1, from: 0, to: 7, total: 80, hit: 80, missed: 0, wrong: 0, accuracy: 100, rhythm: 95, dynamics: null, pedal: null, score: 98, stars: 5, biasMs: 0, bars: [], seconds: 60, ...o });
 const piece = (id: string, level: number, o: Partial<PieceFacts> = {}): PieceFacts & { rank: number } => ({ id, level, levelR: level, levelL: Math.max(1, level - 1), hands: 2, techniques: ["stepwise"], seconds: 60, rank: 0.5, ...o });
 const shelf = Array.from({ length: 100 }, (_, i) => piece(`p${i}`, 1 + (i % 10)));
 const input = (o: Partial<CoachInput> = {}): CoachInput => ({ experience: "none", sessions: [], exercises: [], lessonsDone: 0, lessonsTotal: 85, piece: (id) => shelf.find((p) => p.id === id), ...o });
@@ -34,7 +34,7 @@ test("suggested pieces are within reach and rise as the player does", () => {
   assert.ok(last >= 8);
 });
 test("pieces already mastered give way to new ones", () => {
-  const p = profileOf(input({ sessions: played(3, 20) })), first = pickPieces(shelf, p, new Map(), 3).map((x) => x.id), then = pickPieces(shelf, p, new Map(first.map((id) => [id, 3])), 3).map((x) => x.id);
+  const p = profileOf(input({ sessions: played(3, 20) })), first = pickPieces(shelf, p, new Map(), 3).map((x) => x.id), then = pickPieces(shelf, p, new Map(first.map((id) => [id, 5])), 3).map((x) => x.id);
   assert.ok(then.every((id) => !first.includes(id)));
 });
 test("a hard piece starts slow with one hand; an easy one straight at tempo", () => {
@@ -65,8 +65,8 @@ test("a simulated learner who improves reaches harder pieces month by month, and
     for (let day = 0; day < 120; day++) {
       const p = profileOf(input({ sessions: sessions.slice(0, 60) })), x = pickPieces(shelf, p, stars, 1)[0];
       const accuracy = Math.max(30, Math.min(100, 94 - 16 * (x.level - skill))), speed = Math.max(0.5, Math.min(1, 1 - 0.15 * (x.level - skill)));
-      sessions.unshift({ piece: x.id, at: day, result: res({ accuracy, rhythm: accuracy - 5, speed, stars: accuracy > 92 ? 3 : accuracy > 80 ? 2 : 1 }) });
-      if (accuracy > 92) stars.set(x.id, 3); if (stars.size > 60) stars.clear();
+      sessions.unshift({ piece: x.id, at: day, result: res({ accuracy, rhythm: accuracy - 5, speed, stars: accuracy > 92 ? 5 : accuracy > 80 ? 4 : 2 }) });
+      if (accuracy > 92) stars.set(x.id, 5); if (stars.size > 60) stars.clear();
       levels.push(x.level); skill += skillGrowth;
     }
     return { skill, first: levels.slice(0, 10).reduce((a, b) => a + b) / 10, last: levels.slice(-10).reduce((a, b) => a + b) / 10 };

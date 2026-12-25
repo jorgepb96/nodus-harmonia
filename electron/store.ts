@@ -6,7 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { AI_COLLECTION, DEFAULT_SETTINGS, STUDY_COLLECTION, type Collection, type ExerciseStat, type Generated, type ImportInput, type ImportedPiece, type Progress, type LevelDay, type LogEntry, type Session, type Settings, type Take, type Takes, type TutorSession } from "../shared/api";
 import type { PracticeResult } from "../src/engine/practice";
 
-const SCHEMA = 4;
+const SCHEMA = 5;
 /** Every lesson of the course; a test keeps it in step. */
 export const WHOLE_COURSE = 251;
 const DDL = `
@@ -24,6 +24,12 @@ CREATE TABLE imports(id TEXT PRIMARY KEY, title TEXT NOT NULL, composer TEXT NOT
 
 /** What each version of the data adds to the one before. */
 const STEPS: Record<number, string> = {
+  // From three stars to five. A piece keeps its best mark, so it can be told exactly; the rest is carried over.
+  5: `
+UPDATE pieces SET stars=max(CASE stars WHEN 3 THEN 5 WHEN 2 THEN 4 ELSE 2 END, CASE WHEN best>=93 THEN 5 WHEN best>=80 THEN 4 WHEN best>=70 THEN 3 ELSE 2 END) WHERE stars>0;
+UPDATE lessons SET stars=CASE stars WHEN 3 THEN 5 WHEN 2 THEN 3 ELSE 2 END WHERE stars>0;
+UPDATE sessions SET result=json_set(result,'$.stars',CASE json_extract(result,'$.stars') WHEN 3 THEN 5 WHEN 2 THEN 4 ELSE CASE WHEN json_extract(result,'$.score')>=70 THEN 3 ELSE 2 END END) WHERE json_extract(result,'$.stars')>0;
+UPDATE takes SET data=json_set(data,'$.stars',CASE json_extract(data,'$.stars') WHEN 3 THEN 5 WHEN 2 THEN 4 ELSE 2 END) WHERE json_extract(data,'$.stars')>0;`,
   4: `CREATE TABLE theory(id TEXT PRIMARY KEY, at INTEGER NOT NULL) STRICT;`,
   3: `
 CREATE TABLE reviews(piece TEXT PRIMARY KEY, step INTEGER NOT NULL, due INTEGER NOT NULL, seen INTEGER NOT NULL, was INTEGER NOT NULL, since INTEGER NOT NULL) STRICT;
@@ -203,7 +209,7 @@ export class Store {
   /** Achievements follow from the data, so they can never disagree with it. */
   private award() {
     const n = (sql: string) => Number((this.q(sql).get() as { n: number }).n ?? 0);
-    const lessons = n("SELECT count(*) n FROM lessons WHERE stars>0"), course = n("SELECT count(*) n FROM lessons"), stars = n("SELECT count(*) n FROM pieces WHERE stars>0"), three = n("SELECT count(*) n FROM pieces WHERE stars=3");
+    const lessons = n("SELECT count(*) n FROM lessons WHERE stars>0"), course = n("SELECT count(*) n FROM lessons"), stars = n("SELECT count(*) n FROM pieces WHERE stars>0"), three = n("SELECT count(*) n FROM pieces WHERE stars=5");
     const hours = n("SELECT coalesce(sum(seconds),0) n FROM days") / 3600, right = n("SELECT coalesce(sum(right),0) n FROM exercises"), streak = this.streak();
     const types = n("SELECT count(DISTINCT type) n FROM exercises"), perfect = n("SELECT count(*) n FROM exercises WHERE best=100 AND level=3");
     const got: [string, boolean][] = [
