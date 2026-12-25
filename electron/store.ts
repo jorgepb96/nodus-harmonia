@@ -8,7 +8,7 @@ import type { PracticeResult } from "../src/engine/practice";
 
 const SCHEMA = 5;
 /** Every lesson of the course; a test keeps it in step. */
-export const WHOLE_COURSE = 251;
+export const WHOLE_COURSE = 277;
 const DDL = `
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 CREATE TABLE pieces(piece TEXT PRIMARY KEY, favourite INTEGER NOT NULL DEFAULT 0, best REAL NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0,

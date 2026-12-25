@@ -5,8 +5,11 @@ const plain = (e: unknown) => new Error(String((e as Error)?.message ?? e).repla
 let leaving = false;
 ipcRenderer.on("harmonia:closing", () => { leaving = true; });
 window.addEventListener("pagehide", () => { leaving = true; });
+// Whose window this is. After a change of profile it is about to be replaced, and says nothing more.
+const profile: unknown = ipcRenderer.sendSync("harmonia:profile");
 const api: HarmoniaApi = {
-  call: (command, ...args) => ipcRenderer.invoke("harmonia:call", command, args[0]).catch((e) => {
+  call: (command, ...args) => ipcRenderer.invoke("harmonia:call", command, args[0], profile).catch((e) => {
+    if (/harmonia:other-profile/.test(String(e?.message ?? e))) return new Promise<never>(() => {});
     if (leaving && /reply was never sent/i.test(String(e?.message ?? e))) return new Promise<never>(() => {});
     throw plain(e);
   }),

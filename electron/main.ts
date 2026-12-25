@@ -15,6 +15,8 @@ import type { Command, Commands, ImportInput, Language } from "../shared/api";
 import { ScoreReader } from "./reader";
 import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
+import { Profiles } from "./profiles";
+import { PROFILE_COLOURS, PROFILE_ICONS, roomOf } from "../shared/profiles";
 import { PROVIDERS, type ApiProvider } from "../shared/ai/config";
 import { composePrompt, DRILL_TYPES, FOCUS, IMPOSSIBLE, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
 
@@ -25,7 +27,7 @@ app.commandLine.appendSwitch("enable-features", process.platform === "win32" ? "
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 protocol.registerSchemesAsPrivileged([{ scheme: "harmonia", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 const ORIGIN = DEV ?? "harmonia://app", ROOT = path.join(__dirname, "..", "dist");
-let win: BrowserWindow | null = null, store: Store, updates: Updates, notices: Announcements, ai: ApiProviders, reader: ScoreReader;
+let win: BrowserWindow | null = null, store: Store, updates: Updates, notices: Announcements, ai: ApiProviders, reader: ScoreReader, profiles: Profiles;
 
 const LINKS = new Set(["github.com", "paypal.me", "www.paypal.com", "ko-fi.com", "www.reddit.com", "reddit.com", "www.youtube.com", "youtube.com", "x.com",
   "commons.wikimedia.org", "creativecommons.org", "musescore.com", "zenodo.org", "archive.org", "www.verovio.org", "www.gnu.org"]);
@@ -85,8 +87,49 @@ const none = z.undefined().or(z.null()).transform(() => undefined);
 type Handler<K extends Command> = { schema: z.ZodType; run: (input: Commands[K]["in"]) => Commands[K]["out"] | Promise<Commands[K]["out"]> };
 
 const readerState = () => { const s = reader.state(); return { ...s, error: s.error && translate(store.settings().language, /^[A-ZÁÉ][^:]+\.$/.test(s.error) && PORTED_EN[s.error] ? s.error : "No se ha podido descargar el lector de partituras.") }; };
+const slug = (id: string) => profiles.person(id).name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase();
+const approved = new Set<string>();
+/** Each profile has its own keys, and what was authorised for one is not for another. */
+function openAi(id: string) {
+  approved.clear();
+  return new ApiProviders(new Secrets(profiles.secrets(id), {
+    available: () => safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"),
+    encrypt: (key) => safeStorage.encryptString(key), decrypt: (data) => safeStorage.decryptString(data),
+  }), fetch, async (name, base) => {
+    const entry = `${name}|${base}`; if (approved.has(entry) || TESTS) return true; if (!win) return false;
+    const r = await dialog.showMessageBox(win, { type: "question", title: speak("Autorizar destino de la clave", "Authorise where the key goes"), message: `${PROVIDERS[name].label}: ${base}`,
+      detail: speak("Este destino no es el oficial del proveedor. Se le enviará la clave guardada. Autorízalo solo si reconoces el servidor. Vale hasta que cierres la aplicación.", "This is not the provider’s official address. The saved key will be sent to it. Authorise it only if you recognise the server. It lasts until you close the app."),
+      buttons: [speak("Cancelar", "Cancel"), speak("Autorizar destino", "Authorise")], defaultId: 0, cancelId: 0 });
+    if (r.response === 1 && profiles.active === id) approved.add(entry); return r.response === 1 && profiles.active === id;
+  }, speak);
+}
+/** The new data are opened before the old ones are let go: if they cannot be, nothing changes. */
+function openProfile(id: string) {
+  profiles.person(id); if (id === profiles.active) return profiles.state();
+  const fresh = !fs.existsSync(profiles.data(id)), room = roomOf(store.settings()), next = new Store(profiles.data(id));
+  try { if (fresh) next.setSettings(room); next.settings(); next.progress(); profiles.use(id); } catch (e) { next.close(); throw e; }
+  for (const a of asking.values()) a.abort(); asking.clear();
+  store.close(); store = next; ai = openAi(id); nativeTheme.themeSource = store.settings().theme; menu();
+  setImmediate(() => { if (win && !win.isDestroyed()) win.webContents.reload(); });
+  return profiles.state();
+}
+/** A copy goes to the bin, so that a mistake can be undone; the keys are deleted for good. */
+async function removeProfile(id: string) {
+  const who = profiles.person(id); if (id === profiles.active) throw new Error("Cambia a otro perfil antes de borrar este.");
+  if (fs.existsSync(profiles.data(id))) {
+    const copy = path.join(app.getPath("userData"), "backups", `nodus-harmonia-${slug(id) || who.id}-${dayOf(Date.now())}-${Date.now()}.harmonia-backup`), old = new Store(profiles.data(id));
+    try { old.backup(copy); } finally { old.close(); }
+    // Where there is no bin, the copy stays with the other backups.
+    if (!TESTS) await shell.trashItem(copy).catch(() => {});
+  }
+  return profiles.remove(id);
+}
 const handlers: { [K in Command]: Handler<K> } = {
   appInfo: { schema: none, run: () => ({ version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron, chrome: process.versions.chrome, userData: app.getPath("userData"), tests: TESTS }) },
+  profiles: { schema: none, run: () => profiles.state() },
+  profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_ICONS), colour: z.enum(PROFILE_COLOURS) }), run: (x) => profiles.save(x) },
+  profileUse: { schema: z.object({ id }), run: (x) => openProfile(x.id) },
+  profileRemove: { schema: z.object({ id }), run: (x) => removeProfile(x.id) },
   settingsGet: { schema: none, run: () => store.settings() },
   settingsSet: { schema: settings, run: (s) => { const next = store.setSettings(s); nativeTheme.themeSource = next.theme; if (s.language) menu(); return next; } },
   progress: { schema: none, run: () => store.progress() },
@@ -150,7 +193,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   backupExport: {
     schema: none,
     run: async () => {
-      const name = `nodus-harmonia-${dayOf(Date.now())}.harmonia-backup`;
+      const who = slug(profiles.active), name = `nodus-harmonia-${who ? `${who}-` : ""}${dayOf(Date.now())}.harmonia-backup`;
       const file = TESTS && process.env.HARMONIA_E2E_BACKUP ? process.env.HARMONIA_E2E_BACKUP : (await dialog.showSaveDialog(win!, { defaultPath: path.join(app.getPath("documents"), name) })).filePath;
       return file ? store.backup(file) : null;
     },
@@ -178,9 +221,12 @@ const handlers: { [K in Command]: Handler<K> } = {
   announcementsRefresh: { schema: none, run: async () => { const refresh = await notices.refresh("manual"); return { ...notices.list(), refresh }; } },
 };
 
-ipcMain.handle("harmonia:call", async (event, command: unknown, input: unknown) => {
+// A window belongs to the profile it was opened with. What it still says after a change is not written in somebody else's data.
+ipcMain.on("harmonia:profile", (event) => { event.returnValue = profiles.active; });
+ipcMain.handle("harmonia:call", async (event, command: unknown, input: unknown, from: unknown) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith(ORIGIN)) throw new Error("Origen no permitido.");
   if (typeof command !== "string" || !Object.hasOwn(handlers, command)) throw new Error("Orden desconocida.");
+  if (from !== profiles.active) throw new Error("harmonia:other-profile");
   const h = handlers[command as Command] as Handler<Command>, parsed = h.schema.safeParse(input);
   if (!parsed.success) throw new Error(`Datos no válidos (${command}): ${parsed.error.issues[0]?.path.join(".")} ${parsed.error.issues[0]?.message}`);
   return h.run(parsed.data as never);
@@ -226,8 +272,11 @@ else {
     const ALLOWED = ["midi", "midiSysex", "clipboard-sanitized-write"];
     session.defaultSession.setPermissionRequestHandler((wc, permission, ok, d) => ok(ours(wc.getURL()) && (ALLOWED.includes(permission) || (permission === "media" && (d as { mediaTypes?: string[] }).mediaTypes?.every((x) => x === "audio") === true))));
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (ALLOWED.includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
-    try { store = new Store(path.join(userData, "harmonia.db")); }
-    catch (e) { dialog.showErrorBox("Nodus Harmonia", translate(firstLanguage(app.getLocale()), e instanceof Error ? e.message : String(e))); app.quit(); return; }
+    profiles = new Profiles(userData);
+    // If the data of the last one cannot be opened, the others must still be able to play.
+    let trouble: unknown; const order = [profiles.active, ...profiles.state().list.map((p) => p.id)];
+    for (const who of new Set(order)) try { store = new Store(profiles.data(who)); if (who !== profiles.active) profiles.use(who); break; } catch (e) { trouble ??= e; }
+    if (trouble) { const e = trouble; dialog.showErrorBox("Nodus Harmonia", translate(firstLanguage(app.getLocale()), e instanceof Error ? e.message : String(e))); if (!store) { app.quit(); return; } }
     nativeTheme.themeSource = store.settings().theme;
     const mod = await import("electron-updater"), autoUpdater = mod.default?.autoUpdater ?? mod.autoUpdater;
     updates = new Updates(autoUpdater as unknown as NativeUpdater, {
@@ -235,8 +284,11 @@ else {
       platform: process.platform, arch: process.arch, changed: () => changed("updates"),
       prepare: async () => {
         const dir = path.join(userData, "backups");
-        store.backup(path.join(dir, `before-update-${app.getVersion()}-${Date.now()}.harmonia-backup`));
-        for (const old of fs.readdirSync(dir).filter((f) => f.startsWith("before-update-")).map((f) => path.join(dir, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(5)) fs.rmSync(old);
+        store.backup(path.join(dir, `before-update-${app.getVersion()}-${Date.now()}.${profiles.active}.harmonia-backup`));
+        // The rest too: the new version may change their data when they open it.
+        for (const p of profiles.state().list) if (p.id !== profiles.active && fs.existsSync(profiles.data(p.id))) { const s = new Store(profiles.data(p.id)); try { s.backup(path.join(dir, `before-update-${app.getVersion()}-${Date.now()}.${p.id}.harmonia-backup`)); } finally { s.close(); } }
+        const whose = (f: string) => /\.(p-[0-9a-f-]+|main)\.harmonia-backup$/.exec(f)?.[1] ?? "", copies = fs.readdirSync(dir).filter((f) => f.startsWith("before-update-"));
+        for (const w of new Set(copies.map(whose))) for (const old of copies.filter((f) => whose(f) === w).map((f) => path.join(dir, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(5)) fs.rmSync(old);
       },
       finish: async (success) => { if (success) win?.webContents.send("harmonia:closing"); },
       canInstall: async () => {
@@ -245,17 +297,7 @@ else {
     });
     notices = new Announcements({ userData, version: app.getVersion(), fetch: net.fetch as unknown as typeof fetch, changed: () => changed("announcements"), url: TESTS ? process.env.HARMONIA_ANNOUNCEMENTS_URL : undefined, disabled: process.env.HARMONIA_DISABLE_ANNOUNCEMENTS === "1" });
     reader = new ScoreReader({ dir: path.join(userData, "reader"), fetch: net.fetch as unknown as typeof fetch, changed: () => changed("reader"), base: TESTS ? process.env.HARMONIA_READER_URL : undefined });
-    const approved = new Set<string>();
-    ai = new ApiProviders(new Secrets(path.join(userData, "secrets"), {
-      available: () => safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"),
-      encrypt: (key) => safeStorage.encryptString(key), decrypt: (data) => safeStorage.decryptString(data),
-    }), fetch, async (name, base) => {
-      const entry = `${name}|${base}`; if (approved.has(entry) || TESTS) return true; if (!win) return false;
-      const r = await dialog.showMessageBox(win, { type: "question", title: speak("Autorizar destino de la clave", "Authorise where the key goes"), message: `${PROVIDERS[name].label}: ${base}`,
-        detail: speak("Este destino no es el oficial del proveedor. Se le enviará la clave guardada. Autorízalo solo si reconoces el servidor. Vale hasta que cierres la aplicación.", "This is not the provider’s official address. The saved key will be sent to it. Authorise it only if you recognise the server. It lasts until you close the app."),
-        buttons: [speak("Cancelar", "Cancel"), speak("Autorizar destino", "Authorise")], defaultId: 0, cancelId: 0 });
-      if (r.response === 1) approved.add(entry); return r.response === 1;
-    }, speak);
+    ai = openAi(profiles.active);
     menu(); createWindow(); updates.start(); notices.start();
     app.on("activate", () => { if (!win) createWindow(); });
   });

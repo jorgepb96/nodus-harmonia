@@ -31,5 +31,5 @@ export const textOf = (t: Topic) => [t.title, ...t.blocks.map((b) => (b.is === "
 /** The lessons of the piano course that put a topic into practice: modules of the course by part of the theory. */
 export const MODULES: Record<string, string[]> = {
   sound: ["sound"], reading: ["seven-notes", "reading", "accidentals", "other-clefs"], rhythm: ["rhythm", "finer-rhythm", "polyrhythm"], scales: ["scales", "more-keys", "modes"], intervals: ["intervals"], chords: ["chords", "all-triads", "colour-chords", "sevenths", "dim-aug", "extended-chords", "altered-chords"],
-  harmony: ["harmony", "richer-harmony"], melody: ["two-voices"], form: ["stage2-pieces", "stage3-pieces"], expression: ["expression", "ornaments"], piano: ["both-hands", "pedal-art", "wider-technique", "octaves", "wide-arpeggios"], ear: ["creation", "accompany-style"], styles: ["styles", "stage4-pieces", "big-works"],
+  harmony: ["harmony", "richer-harmony"], melody: ["two-voices"], form: ["stage2-pieces", "stage3-pieces"], expression: ["expression", "ornaments"], piano: ["both-hands", "moving", "fingering", "pedal-art", "wider-technique", "octaves", "wide-arpeggios"], ear: ["creation", "accompany-style"], styles: ["styles", "stage4-pieces", "big-works"],
 };

@@ -22,6 +22,7 @@ scripts/library/ construcción de la biblioteca (no viaja con la app)
 | MIDI | Web MIDI | Chromium lo trae en macOS, Windows y Linux, con marca de tiempo por mensaje. `MidiHub` recibe el acceso desde fuera, así que se puede cambiar por uno nativo |
 | Sonido | Web Audio con muestras propias | Un solo reloj para sonido, metrónomo y evaluación |
 | Datos | `node:sqlite` | Va dentro de Electron: nada que compilar por plataforma |
+| Perfiles | Un archivo de datos y una carpeta de claves por persona | No hay consulta que pueda mezclar a dos personas. El primero sigue en `harmonia.db` y `secrets/`; los demás, en `profiles/<id>/`. Cada ventana dice de qué perfil es y el proceso principal no atiende a la de otro |
 
 ## Una nota, de la tecla a la pantalla
 
@@ -53,7 +54,7 @@ Ventana sin Node, con aislamiento, sandbox y política de contenido. Los canales
 | --- | --- |
 | `npm test` | Motor, curso, ejercicios, biblioteca, importación, datos, actualizaciones e idiomas |
 | `npm run test:scores` | Cada partitura, tocada entera por alumnos simulados: guiado, a tempo y con fallos |
-| `npm run test:e2e` | La app real: bienvenida, las 251 lecciones, la teoría, la prueba de nivel, los 12 ejercicios, práctica, MIDI, importación, copias, novedades, y todas las pantallas en español e inglés, dos temas y cuatro anchos |
+| `npm run test:e2e` | La app real: bienvenida, las 277 lecciones, la teoría, la prueba de nivel, los 12 ejercicios, práctica, MIDI, importación, copias, novedades, y todas las pantallas en español e inglés, dos temas y cuatro anchos |
 | `npm run test:scores:e2e` | Cada partitura, abierta y empezada en la app real |
 | `npm run test:web:e2e` | La edición para navegador en Chrome: uso, copias, sin conexión y todas las pantallas en francés y portugués |
 | `npm run test:updates:e2e` | El protocolo de actualización contra un servidor local |
