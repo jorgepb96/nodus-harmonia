@@ -47,8 +47,8 @@ export function drawPencil(root: Element, model: ScoreModel, notes: readonly Ann
     for (const [row, q] of rows) {
       const { under, over } = on(q.page);
       if (n.kind === "hard") { under.append(put("rect", { class: "hard", x: q.x - 20, y: q.y - 190, width: q.r - q.x + 40, height: q.b - q.y + 380, rx: 110, fill: "#F5C04A", "fill-opacity": 0.24, stroke: "#C98A00", "stroke-opacity": 0.75, "stroke-width": 20, "stroke-dasharray": "90 60" })); }
-      if (n.kind === "passage") { const y = q.y - 260; over.append(put("path", { class: "passage", d: `M${q.x} ${y + 110}V${y}H${q.r}V${y + 110}`, fill: "none", stroke: "#7C3AED", "stroke-width": 26, "stroke-linejoin": "round" })); if (first && n.text) label(row, q.page, q.x, q.right, y, q.b, n.text, "#5B21B6", "#F3EEFF"); }
-      if (n.kind === "text" && first && n.text) label(row, q.page, q.x, q.right, q.y - 260, q.b, n.text, "#8A5A00", "#FFF6DC");
+      if (n.kind === "passage") { const y = q.y - 260; over.append(put("path", { class: "passage", d: `M${q.x} ${y + 110}V${y}H${q.r}V${y + 110}`, fill: "none", stroke: "var(--paper-next)", "stroke-width": 26, "stroke-linejoin": "round" })); if (first && n.text) label(row, q.page, q.x, q.right, y, q.b, n.text, "var(--note-ink)", "var(--note-paper)"); }
+      if (n.kind === "text" && first && n.text) label(row, q.page, q.x, q.right, q.y - 260, q.b, n.text, "var(--word-ink)", "var(--word-paper)");
       first = false;
     }
   }

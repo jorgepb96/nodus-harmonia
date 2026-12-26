@@ -2,7 +2,7 @@ import type { ChordId } from "./chords.ts";
 import type { Example } from "./notation.ts";
 export type Text = [title: string, body: string];
 export type LessonKind = "theory" | "ear" | "keys" | "reading" | "rhythm";
-interface Base { es: Text; en: Text; staff?: Example; hear?: Example; /** Keys lit as a guide, with their names. */ mark?: number[]; keys?: [number, number]; /** A drawing of the hands with their numbers. */ fingers?: "R" | "L" | "both"; /** The movement, animated. */ demo?: "hand" | "relax" | "thumb" | "thumbL" | "pedal" }
+interface Base { es: Text; en: Text; staff?: Example; hear?: Example; /** Keys lit as a guide, with their names. */ mark?: number[]; /** The finger for each of those keys, on the key itself. */ digits?: Record<number, number>; /** Marked, but without their names. */ unnamed?: boolean; keys?: [number, number]; /** A drawing of the hands with their numbers. */ fingers?: "R" | "L" | "both"; /** The movement, animated. */ demo?: "hand" | "relax" | "thumb" | "thumbL" | "pedal" }
 export type LessonStep =
   | (Base & { do: "read" })
   /** Presses any key that answers: one pitch class in any octave, or exactly these keys. */

@@ -34,4 +34,4 @@ export function without(x: People, id: string): People {
   return { ...x, list: x.list.filter((p) => p.id !== id) };
 }
 /** The room, not the person: language, theme and the piano in front of them. Nothing of what one has done, nor any AI. */
-export const roomOf = (s: Settings): Partial<Settings> => ({ language: s.language, theme: s.theme, notes: s.notes, midi: s.midi, piano: s.piano, latencyMs: s.latencyMs });
+export const roomOf = (s: Settings): Partial<Settings> => ({ language: s.language, theme: s.theme, paper: s.paper, notes: s.notes, midi: s.midi, piano: s.piano, latencyMs: s.latencyMs });

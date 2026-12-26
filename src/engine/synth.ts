@@ -1,7 +1,7 @@
 /** Sampled piano for the computer's own sound, with one volume per kind of sound. */
 /** Apple’s tablets and phones open AAC and not Ogg: their edition carries the same recordings that way. */
 const SOUNDS = import.meta.env?.VITE_SOUNDS ?? "ogg";
-export type Bus = "performance" | "accompaniment" | "metronome";
+export type Bus = "performance" | "accompaniment" | "metronome" | "voice";
 export interface AudioOut {
   /** Seconds on the clock that everything is scheduled against. */
   now(): number;
@@ -18,7 +18,7 @@ export class Synth implements AudioOut {
   ctx!: AudioContext;
   private master!: GainNode;
   private buses!: Record<Bus, GainNode>;
-  private volumes: Record<Bus, number> = { performance: 1, accompaniment: 1, metronome: 1 };
+  private volumes: Record<Bus, number> = { performance: 1, accompaniment: 1, metronome: 1, voice: 1 };
   /** What this clock had already run before the sound had to be started afresh. */
   private before = 0;
   private buffers = new Map<string, AudioBuffer>();
@@ -38,7 +38,7 @@ export class Synth implements AudioOut {
     this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 2048;
     this.master.connect(limiter).connect(this.analyser).connect(this.ctx.destination);
     const bus = (b: Bus) => { const g = this.ctx.createGain(); g.gain.value = this.volumes[b]; g.connect(this.master); return g; };
-    this.buses = { performance: bus("performance"), accompaniment: bus("accompaniment"), metronome: bus("metronome") };
+    this.buses = { performance: bus("performance"), accompaniment: bus("accompaniment"), metronome: bus("metronome"), voice: bus("voice") };
   }
   /** A new way out for the sound, with the same recordings and a clock that goes on from where it was. */
   reopen() {
@@ -120,6 +120,13 @@ export class Synth implements AudioOut {
   sustain(down: boolean) {
     this.pedal = down;
     if (!down) { for (const v of this.sustained) this.kill(v, this.ctx.currentTime, 0.22); this.sustained.clear(); }
+  }
+  decode(b: ArrayBuffer) { return this.ctx.decodeAudioData(b); }
+  /** A recording from beginning to end. It also ends if the sound has to be opened again half way. */
+  speak(buffer: AudioBuffer) {
+    const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), { ctx } = this; src.buffer = buffer; src.connect(gain).connect(this.buses.voice);
+    let over = () => {}; const ended = new Promise<void>((ok) => { const id = setTimeout(ok, buffer.duration * 1000 + 1500); over = () => { clearTimeout(id); ok(); }; }); src.onended = () => { gain.disconnect(); over(); }; src.start();
+    return { ended, stop: () => { gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02); try { src.stop(ctx.currentTime + 0.1); } catch { /* it had ended */ } over(); } };
   }
   click(at: number, strong: boolean) {
     const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = Math.max(at - this.before, this.ctx.currentTime);

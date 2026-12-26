@@ -14,27 +14,37 @@ export function questions(b: Buffer): { name: string; type: number }[] {
   }
   return out;
 }
-export const addresses = () => Object.values(os.networkInterfaces()).flat().filter((x) => x && x.family === "IPv4" && !x.internal).map((x) => x!.address);
+/** Where others on the same network can reach this computer. The tunnels of a VPN have a single address and lead elsewhere; without any other, they are what there is. */
+export function addresses(all = os.networkInterfaces()) {
+  const l = Object.values(all).flat().filter((x) => x && x.family === "IPv4" && !x.internal && !x.address.startsWith("169.254.")).map((x) => x!), real = l.filter((x) => x.netmask !== "255.255.255.255");
+  return (real.length ? real : l).map((x) => x.address);
+}
 /** Everything a phone needs to find it: the service, its port and its addresses. With no time to live, that it has gone. */
 export function answer(id: string, port: number, ips: string[], label: string, ttl = 120): Buffer {
   const service = SERVICE.split("."), instance = name([label, ...service]), host = name([`harmonia-${id}`, "local"]), srv = Buffer.alloc(6); srv.writeUInt16BE(port, 4); const txt = Buffer.from(`id=${id}`);
   const list = [record(name(service), 12, instance, ttl, false), record(instance, 33, Buffer.concat([srv, host]), ttl, true), record(instance, 16, Buffer.concat([Buffer.from([txt.length]), txt]), ttl, true), ...ips.map((ip) => record(host, 1, Buffer.from(ip.split(".").map(Number)), ttl, true))];
   const head = Buffer.alloc(12); head.writeUInt16BE(0x8400, 2); head.writeUInt16BE(list.length, 6); return Buffer.concat([head, ...list]);
 }
+/** One socket for each network: with a single one, everything would leave by the network set last, which may be a VPN where no phone is listening. */
 export class Beacon {
-  private socket: dgram.Socket | null = null; private timer: ReturnType<typeof setInterval> | undefined; private joined = "";
-  constructor(private id: string, private label: string, private port: number, private failed: (e: Error) => void) {
-    const s = dgram.createSocket({ type: "udp4", reuseAddr: true }), mine = new Set([SERVICE, `${label}.${SERVICE}`.toLowerCase(), `harmonia-${id}.local`]); this.socket = s;
-    s.on("error", (e) => { this.failed(e); this.close(); });
-    s.on("message", (m) => { if (questions(m).some((q) => mine.has(q.name))) this.say(); });
-    s.bind(PORT, () => { try { s.setMulticastTTL(255); this.join(); this.say(); } catch (e) { this.failed(e as Error); } });
-    // Moving to another Wi-Fi changes the addresses.
-    this.timer = setInterval(() => { this.join(); }, 15000); this.timer.unref?.();
+  private sockets = new Map<string, dgram.Socket>(); private timer: ReturnType<typeof setInterval> | undefined; private again: ReturnType<typeof setTimeout>[] = []; private mine: Set<string>; private bad = false;
+  constructor(private id: string, private label: string, private port: number, private failed: (e: Error | null) => void, private at = { group: GROUP, port: PORT, addresses: () => addresses() }) {
+    this.mine = new Set([SERVICE, `${label}.${SERVICE}`.toLowerCase(), `harmonia-${id}.local`]); this.join();
+    // A packet may get lost on Wi-Fi: it is said again shortly after, and then now and then. Moving to another network changes the addresses.
+    this.again = [1000, 3000].map((ms) => { const x = setTimeout(() => this.say(), ms); x.unref?.(); return x; });
+    let n = 0; this.timer = setInterval(() => { this.join(); if (++n % 3 === 0) this.say(); }, 10000); this.timer.unref?.();
   }
-  private join() { const ips = addresses(), now = ips.join(); if (now === this.joined || !this.socket) return; for (const ip of ips) try { this.socket.addMembership(GROUP, ip); } catch { /* already in */ } this.joined = now; this.say(); }
-  private say(ttl = 120, then?: () => void) {
-    const ips = addresses(), s = this.socket; if (!s || !ips.length) { then?.(); return; } let left = ips.length; const m = answer(this.id, this.port, ips, this.label, ttl);
-    for (const ip of ips) try { s.setMulticastInterface(ip); s.send(m, PORT, GROUP, () => { if (--left === 0) then?.(); }); } catch { if (--left === 0) then?.(); }
+  private join() {
+    const ips = this.at.addresses(); for (const [ip, s] of this.sockets) if (!ips.includes(ip)) { this.sockets.delete(ip); try { s.close(); } catch { /* closed */ } }
+    for (const ip of ips) if (!this.sockets.has(ip)) {
+      const s = dgram.createSocket({ type: "udp4", reuseAddr: true }); this.sockets.set(ip, s);
+      const lost = (e: Error) => { if (this.sockets.get(ip) !== s) return; this.sockets.delete(ip); try { s.close(); } catch { /* closed */ } if (!this.sockets.size) this.failed(e); };
+      s.on("error", lost); s.on("message", (m) => { if (questions(m).some((q) => this.mine.has(q.name))) this.say(ip); });
+      s.bind(this.at.port, () => { try { s.setMulticastTTL(255); s.addMembership(this.at.group, ip); s.setMulticastInterface(ip); this.say(ip); } catch (e) { lost(e as Error); } });
+    }
   }
-  close() { clearInterval(this.timer); const s = this.socket; if (!s) return; this.say(0, () => { try { s.close(); } catch { /* closed */ } }); this.socket = null; }
+  private say(only?: string, ttl = 120, then?: (s: dgram.Socket) => void) {
+    for (const [ip, s] of this.sockets) if (!only || ip === only) try { s.send(answer(this.id, this.port, [ip], this.label, ttl), this.at.port, this.at.group, (e) => { if (ttl && Boolean(e) !== this.bad) { this.bad = Boolean(e); this.failed(e); } then?.(s); }); } catch { then?.(s); }
+  }
+  close() { clearInterval(this.timer); this.again.forEach(clearTimeout); this.say(undefined, 0, (s) => { try { s.close(); } catch { /* closed */ } }); this.sockets.clear(); }
 }

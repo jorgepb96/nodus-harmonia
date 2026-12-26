@@ -1,7 +1,7 @@
 {
   "name": "nodus-harmonia",
   "desktopName": "app.nodus.harmonia.desktop",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Learn piano and music from zero, offline, with free scores. Free and open source.",
   "author": "Jorge Pérez Burgueño",
   "license": "AGPL-3.0-only",
@@ -28,6 +28,8 @@
     "test:e2e": "node scripts/e2e.mjs",
     "build:ios": "node scripts/build-ios.mjs",
     "test:web:e2e": "npm run build:web && node scripts/web-e2e.mjs && node scripts/handheld-e2e.mjs",
+    "test:fit": "npm run build:web && node scripts/fit-lessons.mjs",
+    "voices": "node scripts/voices.mjs",
     "test:scores:e2e": "node scripts/scores-e2e.mjs",
     "test:updates:e2e": "node scripts/update-protocol-e2e.mjs",
     "test:desktop:all": "npm run test:e2e && npm run test:scores:e2e && npm run test:updates:e2e",

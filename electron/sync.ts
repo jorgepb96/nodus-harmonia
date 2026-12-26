@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, createPublicKey, diffieHe
 import net from "node:net";
 import fs from "node:fs";
 import path from "node:path";
-import { Beacon } from "./mdns";
+import { addresses, Beacon } from "./mdns";
 import type { Bundle } from "./merge";
 import type { SyncPeer, SyncState } from "../shared/api";
 
@@ -47,7 +47,7 @@ const b32 = (x: unknown) => { const b = Buffer.from(typeof x === "string" ? x : 
 /** Shown on screen: short, and only what can be read. */
 const label = (x: unknown) => (typeof x === "string" ? x : "").replace(/[\p{C}<>]/gu, "").trim().slice(0, 40) || "Harmonia";
 
-interface Saved { device: string; on: boolean; peers: (SyncPeer & { profile: string; key: string })[] }
+interface Saved { device: string; on: boolean; /** The same each time, so that an address written by hand keeps working. */ port?: number; peers: (SyncPeer & { profile: string; key: string })[] }
 interface Options {
   file: string; name: string; changed: () => void; profile: () => string; lock: { available: () => boolean; encrypt: (s: string) => Buffer; decrypt: (b: Buffer) => string };
   /** With the data of that profile, open or not. */ data: <T>(profile: string, f: (s: { bundle: (device: string, theirs?: readonly string[]) => Bundle; take: (device: string, x: Bundle) => unknown }) => T) => T;
@@ -60,10 +60,10 @@ export class Sync {
   private open = false; private asking: { name: string; code: string; answer: (ok: boolean) => void } | null = null; private error = ""; private closing: ReturnType<typeof setTimeout> | undefined;
   constructor(private o: Options) {
     let x: Partial<Saved> = {}; try { x = JSON.parse(fs.readFileSync(o.file, "utf8")) as Partial<Saved>; } catch { /* the first time */ }
-    this.saved = { device: isDevice(x.device) ? x.device : randomBytes(8).toString("hex"), on: x.on === true, peers: Array.isArray(x.peers) ? x.peers.filter((p) => isDevice(p.device)) : [] };
+    this.saved = { device: isDevice(x.device) ? x.device : randomBytes(8).toString("hex"), on: x.on === true, port: Number.isInteger(x.port) && x.port! > 1023 && x.port! < 65536 ? x.port : undefined, peers: Array.isArray(x.peers) ? x.peers.filter((p) => isDevice(p.device)) : [] };
     if (this.saved.on && this.saved.peers.length) void this.listen().catch(() => {});
   }
-  state(): SyncState { return { role: "host", on: this.saved.on, name: this.o.name, peers: this.saved.peers.filter((p) => p.profile === this.o.profile()).map(({ device, name, at }) => ({ device, name, at, near: this.near.has(`${this.o.profile()}|${device}`) })), open: this.open, asking: this.asking && { name: this.asking.name, code: this.asking.code }, found: [], busy: this.calling !== undefined, error: this.error }; }
+  state(): SyncState { return { role: "host", on: this.saved.on, name: this.o.name, peers: this.saved.peers.filter((p) => p.profile === this.o.profile()).map(({ device, name, at }) => ({ device, name, at, near: this.near.has(`${this.o.profile()}|${device}`) })), open: this.open, address: this.port ? addresses().map((a) => `${a}:${this.port}`)[0] : undefined, asking: this.asking && { name: this.asking.name, code: this.asking.code }, found: [], busy: this.calling !== undefined, error: this.error }; }
   /** Something has been played here: a little later, once it is quiet, whoever is waiting is told. */
   later() { clearTimeout(this.soon); this.soon = setTimeout(() => { this.poke(this.o.profile()); }, 4000); this.soon.unref?.(); }
   private poke(profile: string, except = "") { let n = 0; for (const [k, tell] of [...this.near]) if (k.startsWith(`${profile}|`) && k !== `${profile}|${except}`) { n++; tell(); } return n; }
@@ -76,9 +76,10 @@ export class Sync {
   private save() { const tmp = `${this.o.file}.tmp`; fs.writeFileSync(tmp, JSON.stringify(this.saved), { mode: 0o600 }); fs.renameSync(tmp, this.o.file); this.o.changed(); }
   private async listen() {
     if (this.server) return; const s = net.createServer((c) => { if (this.lines.size > 12) { c.destroy(); return; } this.lines.add(c); c.on("close", () => this.lines.delete(c)); void this.serve(new Line(c)).catch(() => {}).finally(() => c.end()); }); this.server = s;
-    try { await new Promise<void>((ok, no) => { s.once("error", no); s.listen(0, "0.0.0.0", ok); }); } catch (e) { this.server = null; this.error = "network"; this.o.changed(); throw e; }
-    s.on("error", () => {}); this.port = (s.address() as net.AddressInfo).port; this.error = "";
-    if (!this.o.quiet) this.beacon = new Beacon(this.saved.device, this.o.name, this.port, () => { this.error = "network"; this.o.changed(); });
+    const at = (port: number) => new Promise<void>((ok, no) => { const bad = (e: Error) => { s.off("listening", good); no(e); }, good = () => { s.off("error", bad); ok(); }; s.once("error", bad); s.once("listening", good); s.listen(port, "0.0.0.0"); });
+    try { await (this.saved.port ? at(this.saved.port).catch(() => at(0)) : at(0)); } catch (e) { this.server = null; this.error = "network"; this.o.changed(); throw e; }
+    s.on("error", () => {}); this.port = (s.address() as net.AddressInfo).port; this.error = ""; if (this.saved.port !== this.port) { this.saved.port = this.port; this.save(); }
+    if (!this.o.quiet) this.beacon = new Beacon(this.saved.device, this.o.name, this.port, (e) => { if (e) this.error = "network"; else if (this.error === "network") this.error = ""; this.o.changed(); });
   }
   /** Ready to be found by a new device, for five minutes. */
   async invite(open: boolean) {

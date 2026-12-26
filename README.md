@@ -77,6 +77,8 @@ In your first lesson you play a tune you already know: the *Ode to Joy*. From th
 
 You don't need to read music to start. Drawings of both hands show which finger is which, and the number of each finger appears on the keys. If you already know some music, a few **questions at the start** find your level and tick the lessons you can skip; you can untick any of them. A five-minute **level test** at the piano is also there whenever you want it.
 
+**A voice reads every step aloud** in British English and in Spanish from Spain. It gives way as soon as there is music to hear, and you can repeat it or turn it off from the lesson.
+
 Along the way you learn 35 kinds of chord in all twelve keys, by hand, by ear and from their symbols.
 
 The app hears which keys you play, but it cannot see your posture or your fingers. For the last two stages, a piano teacher's ear is still worth a great deal.
@@ -228,7 +230,7 @@ npm run test:web:e2e       # the browser edition, in the installed Chrome
 
 Harmonia is built with Electron, React, TypeScript, SQLite and Verovio. The automated tests use a simulated piano; the [roadmap](docs/hoja-de-ruta.md) lists what is still to be checked with real instruments and on each system.
 
-Documents, in Spanish: [research](docs/investigacion.md) · [architecture](docs/arquitectura.md) · [visual system](docs/sistema-visual.md) · [repertoire](docs/repertorio.md) · [repertoire packs](docs/paquetes.md) · [tests](docs/pruebas.md) · [languages](docs/idiomas.md)
+Documents, in Spanish: [research](docs/investigacion.md) · [architecture](docs/arquitectura.md) · [visual system](docs/sistema-visual.md) · [repertoire](docs/repertorio.md) · [repertoire packs](docs/paquetes.md) · [tests](docs/pruebas.md) · [languages](docs/idiomas.md) · [voices](docs/voces.md)
 
 ## Report a problem or contribute
 

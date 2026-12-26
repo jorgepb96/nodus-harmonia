@@ -12,7 +12,7 @@ const web: Plugin = {
   writeBundle(o) {
     const out = o.dir!, all = (d: string): string[] => readdirSync(path.join(out, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? all(`${d}${e.name}/`) : [`${d}${e.name}`]));
     for (const f of ["manifest.webmanifest", "icon-192.png", "icon-512.png"]) cpSync(path.join("web", f), path.join(out, f));
-    const files = all(""), media = files.filter((f) => /^(library\/(scores|art)|piano)\//.test(f)), shell = ["./", ...files.filter((f) => !media.includes(f) && !/^(pdf|sw\.js|media\.json|\.)/.test(f) && !/ort-wasm|pdf\.worker|omr\.worker/.test(f))];
+    const files = all(""), media = files.filter((f) => /^(library\/(scores|art)|piano|voice)\//.test(f)), shell = ["./", ...files.filter((f) => !media.includes(f) && !/^(pdf|sw\.js|media\.json|\.)/.test(f) && !/ort-wasm|pdf\.worker|omr\.worker/.test(f))];
     writeFileSync(path.join(out, "media.json"), JSON.stringify(media));
     writeFileSync(path.join(out, "sw.js"), readFileSync("web/sw.js", "utf8").replace("__BUILD__", createHash("sha256").update(shell.map((f) => (f === "./" ? "" : f + readFileSync(path.join(out, f)).length)).join()+readFileSync(path.join(out, "index.html"))).digest("hex").slice(0, 12)).replace("__SHELL__", JSON.stringify(shell)));
   },
