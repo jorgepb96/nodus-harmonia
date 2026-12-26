@@ -11,6 +11,7 @@ import { TabBar } from "./components/TabBar";
 import { PHONE, useMedia } from "./media";
 import { UpdateBanner, type UpdateInstallation } from "./components/UpdateBanner";
 import { WhatsNewModal } from "./components/WhatsNewModal";
+import { keepAwake } from "./web/midi";
 import { useLanguage, useT } from "./i18n";
 import type { FileIn } from "./music/importer";
 import { composing, tutoring, useJob } from "./ai";
@@ -41,6 +42,7 @@ export function App() {
   useEffect(() => { if (!settings.onboarded) return; if (!settings.seenVersion) setSettings({ seenVersion: info.version }); else if (settings.seenVersion !== info.version) setNews("startup"); }, [settings.onboarded]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNews = useCallback(() => { setNews(null); setSettings({ seenVersion: info.version }); }, [info.version, setSettings]);
   useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); if (route.at === "practice" || route.at === "placement" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { keepAwake(immersive || route.at === "exercises" || route.at === "technique"); }, [at, immersive]); // eslint-disable-line react-hooks/exhaustive-deps
   const lock = useRef(false), [asked, setAsked] = useState(false), installation = useMemo<UpdateInstallation>(() => ({ requested: asked, request: async () => {
     if (lock.current) return; lock.current = true; setAsked(true);
     // The installer can accept the request before the window has closed: only a failure opens it again.

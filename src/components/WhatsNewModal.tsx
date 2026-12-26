@@ -8,6 +8,7 @@ import { RELEASE_EMPTY_SECTION, RELEASE_SECTION_LABELS, releaseNoteSections } fr
 import { NODUS_SOCIAL_LINKS } from "../../shared/socialLinks";
 import { LanguageContext, useT } from "../i18n";
 import { HarmoniaMark } from "./HarmoniaMark";
+import { NATIVE } from "../device";
 import "./WhatsNewModal.css";
 
 const RELEASE_SCOPE_META: Record<ReleaseNoteScope, { icon: (size: number) => ReactNode; color: string; label: string }> = {
@@ -273,7 +274,7 @@ export function WhatsNewModal({
             ))}
           </section>
 
-          <aside className="whats-new-support" data-testid="whats-new-paypal-support">
+          {!NATIVE && <aside className="whats-new-support" data-testid="whats-new-paypal-support">
             <div className="whats-new-support-icons">
               <div className="whats-new-support-icon">
                 <BrandIcon name="paypal" size={22} />
@@ -289,7 +290,7 @@ export function WhatsNewModal({
                 {t("Si Nodus Harmonia te ayuda a aprender música y quieres contribuir voluntariamente a su desarrollo, puedes apoyar el proyecto mediante PayPal o Ko-fi. La donación es completamente opcional: no desbloquea funciones ni cambia el acceso a la aplicación.")}
               </p>
             </div>
-          </aside>
+          </aside>}
 
           <aside className="whats-new-social" data-testid="whats-new-social">
             <div className="whats-new-flex">
@@ -321,6 +322,7 @@ export function WhatsNewModal({
             <HarmoniaMark size={14} /> NODUS HARMONIA · v{current}
           </span>
           <div className="whats-new-footer-support-group">
+            {!NATIVE && <>
             <button className="whats-new-paypal-button whats-new-footer-support" data-testid="whats-new-footer-support-paypal" onClick={() => open("https://paypal.me/Jorgepb96")}>
               <BrandIcon name="paypal" size={16} /> {t("Apoyar")}
             </button>
@@ -328,6 +330,7 @@ export function WhatsNewModal({
               <BrandIcon name="kofi" size={16} /> Ko-fi
             </button>
             <span className="whats-new-footer-divider" aria-hidden="true" />
+            </>}
             {NODUS_SOCIAL_LINKS.map((link) => (
               <button
                 key={link.id}

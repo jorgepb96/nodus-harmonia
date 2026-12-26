@@ -39,4 +39,5 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: "Harmonia looks for your computer on your Wi-Fi to join your progress with it."
         NSBonjourServices: [_nodusharmonia._tcp]
+        NSBluetoothAlwaysUsageDescription: "Harmonia connects to pianos that work over Bluetooth."
         NSMicrophoneUsageDescription: "Harmonia listens to your acoustic piano to follow what you play. The sound never leaves this device."

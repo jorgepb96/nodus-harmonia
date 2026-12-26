@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { Settings } from "../shared/api";
 import { keys, out } from "./audio";
 import { Ear, EAR_RATE } from "./engine/ear";
+import { audioSession } from "./web/midi";
 
 export interface MicState { on: boolean; starting: boolean; error: "" | "denied" | "missing" | "failed"; name: string; devices: { id: string; name: string }[] }
 class Mic {
@@ -19,13 +20,14 @@ class Mic {
   }
   retry(s: Settings["mic"]) { this.want = "off"; this.configure(s); }
   private stop() {
-    this.turn++; for (const t of this.stream?.getTracks() ?? []) t.stop(); void this.ctx?.close().catch(() => {}); this.stream = null; this.ctx = null; this.ear = null; out.listening = false; out.onSound = null; keys.onExpect = null;
+    this.turn++; for (const t of this.stream?.getTracks() ?? []) t.stop(); void this.ctx?.close().catch(() => {}); this.stream = null; this.ctx = null; this.ear = null; out.listening = false; out.onSound = null; keys.onExpect = null; audioSession(false);
     this.set({ on: false, starting: false, error: "", name: "" });
   }
   private async start(s: Settings["mic"]) {
     this.stop(); const turn = this.turn; this.set({ starting: true });
     try {
       if (!(await window.harmonia.call("micAccess"))) throw new DOMException("denied", "NotAllowedError");
+      audioSession(true);
       // The clean-up meant for voices would eat the piano's long notes.
       const clean = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
       const stream = await navigator.mediaDevices.getUserMedia({ audio: s.device ? { ...clean, deviceId: { exact: s.device } } : clean }).catch((e: DOMException) => { if (s.device && ["OverconstrainedError", "NotFoundError"].includes(e.name)) return navigator.mediaDevices.getUserMedia({ audio: clean }); throw e; });
