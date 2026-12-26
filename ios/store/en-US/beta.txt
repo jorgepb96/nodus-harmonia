@@ -1,0 +1,7 @@
+Nodus Harmonia is a free, open source app for learning piano on iPhone and iPad: 277 lessons from zero, 1,154 pieces inside the app, theory, technique, and exercises for the ear and for reading.
+
+It listens to what you play. Connect a digital piano over USB or Bluetooth, use the microphone with an acoustic one, or play on the screen.
+
+It works offline, with no account, ads, subscriptions or tracking. In English, Spanish, French and Portuguese.
+
+This is the first beta for iPhone and iPad. Please tell us through TestFlight which device and piano you use, and anything that gets in your way.

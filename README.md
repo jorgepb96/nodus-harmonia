@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/jorgepb96/nodus-harmonia/releases/latest"><img alt="Download Nodus Harmonia" src="https://img.shields.io/badge/Download_Nodus_Harmonia-4f46e5?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
+  <a href="#iphone-and-ipad"><img alt="Nodus Harmonia for iPhone and iPad: private beta on TestFlight" src="https://img.shields.io/badge/TestFlight-Private_beta-0d96f6?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
   <a href="https://github.com/jorgepb96/nodus-research"><img alt="Part of the Nodus family" src="https://img.shields.io/badge/Part_of_the_Nodus_family-6d28d9?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
   <a href="https://github.com/jorgepb96/nodus-harmonia/releases"><img alt="Total Nodus Harmonia downloads" src="https://raw.githubusercontent.com/jorgepb96/nodus-harmonia/download-stats/badges/downloads.svg"></a>
 </p>
@@ -55,6 +56,7 @@ Download the installer for your computer and open it. There is nothing to config
 
 - **macOS:** the app is signed and notarized by Apple, so it opens like any other app. Choose Apple silicon for M-series Macs and Intel for older ones.
 - **Windows:** the installer is not yet signed with a code-signing certificate. If Windows SmartScreen shows a warning, choose **More info › Run anyway**.
+- **iPhone and iPad:** in private testing on TestFlight. See [iPhone and iPad](#iphone-and-ipad).
 - **Linux:** the DEB and RPM packages install from your system's package tools. For the AppImage, allow it to run as a program (`chmod +x`) and open it.
 
 Harmonia checks for new versions and installs them when you choose to. Every version, with its notes and all files, is on the [releases page](https://github.com/jorgepb96/nodus-harmonia/releases). You can also [run it from source](#development).
@@ -202,7 +204,15 @@ Details are in [PRIVACY.md](PRIVACY.md).
 
 There is also an edition for the browser that installs on a phone or tablet, works offline and shares its backups with the desktop app. It is not published yet: build it with `npm run build:web` and serve `dist-web/` from any static host. It has no AI and does not read printed scores. It has been tested in Chrome only.
 
-An app for iPhone and iPad is being prepared from the same code. It is not published yet: on a Mac with Xcode, `npm run build:ios` prepares the project in `ios/`.
+## iPhone and iPad
+
+<img alt="TestFlight: private beta" src="https://img.shields.io/badge/TestFlight-Private_beta-0d96f6?logo=apple&amp;logoColor=white">
+
+Harmonia for iPhone and iPad is in private testing on [TestFlight](https://developer.apple.com/testflight/), Apple's app for trying versions before they are published. It has the same course, library and exercises as the desktop app, works offline and can join its progress with your computer over your own Wi-Fi. It takes pianos over USB and Bluetooth, and an acoustic one through the microphone.
+
+It needs iOS 18 or iPadOS 18. There is no public invitation yet and it is not on the App Store; when testing opens to everyone, the link will be here. AI and reading printed scores are only in the desktop app.
+
+To build it yourself, on a Mac with Xcode, `npm run build:ios` prepares the project in `ios/`.
 
 ## Development
 

@@ -27,8 +27,12 @@ struct WebScreen: UIViewRepresentable {
     #endif
     let sync = SyncBridge()
     settings.userContentController.addScriptMessageHandler(sync, contentWorld: .page, name: SyncBridge.name)
+    let midi = MidiBridge()
+    settings.userContentController.addScriptMessageHandler(midi, contentWorld: .page, name: MidiBridge.name)
     let view = WKWebView(frame: .zero, configuration: settings)
     sync.view = view
+    midi.view = view
+    view.uiDelegate = context.coordinator
     view.navigationDelegate = context.coordinator
     view.isOpaque = false
     view.backgroundColor = UIColor(named: "Launch")
@@ -46,7 +50,17 @@ struct WebScreen: UIViewRepresentable {
 }
 
 /// The app's own pages stay here; any other address opens in the browser.
-final class Links: NSObject, WKNavigationDelegate {
+final class Links: NSObject, WKNavigationDelegate, WKUIDelegate {
+  /// The system has already asked about the microphone; the page does not ask again.
+  func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
+    decisionHandler(origin.protocol == Files.scheme && type == .microphone ? .grant : .deny)
+  }
+
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    if let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+    return nil
+  }
+
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
     guard let url = action.request.url, url.scheme != Files.scheme, url.scheme != "about", url.scheme != "blob" else { return decisionHandler(.allow) }
     if url.scheme == "https" || url.scheme == "mailto" { UIApplication.shared.open(url) }

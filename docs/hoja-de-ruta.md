@@ -19,6 +19,7 @@ Curso en cinco etapas, prueba de nivel, teoría musical y del piano en 107 temas
 | Etapas 4 y 5 del curso | Todas las lecciones, con un alumno simulado | Pendiente la revisión de un profesor de piano |
 | Teoría | Los 107 temas en los cuatro idiomas: misma estructura y ejemplos comprobados | Pendiente la revisión de un profesor |
 | Edición para navegador | Chrome en macOS | Pendiente en Safari, Firefox, iPad y Android |
+| App de iPhone y iPad | En simulador: MIDI de ida y vuelta con un piano virtual, micrófono, copias y biblioteca | Pendiente: aparato, piano USB y piano Bluetooth reales |
 | Francés y portugués | Textos completos | Pendiente la revisión por hablantes nativos |
 | Windows y Linux | En CI, al publicarse | Pendiente |
 

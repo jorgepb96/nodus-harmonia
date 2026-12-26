@@ -1,0 +1,11 @@
+First beta for iPhone and iPad. What helps us most:
+
+• Your piano. Connect it over USB (an adapter may be needed), or by Bluetooth in Settings > Piano > Look for a Bluetooth piano. Does it appear? Do all the keys and the pedal arrive? Unplug it in the middle of a piece and plug it back in.
+• The microphone, with an acoustic piano: Settings > Piano.
+• Delay. If the app marks you late when you are on time, measure it in Settings > Piano.
+• A new piece: open one from the Library and press “Learn it step by step”.
+• The library: the new Styles and Filters balloons.
+• The layout on your device, upright and on its side.
+• Sync with Harmonia on a computer, on the same Wi-Fi: Settings > Your data.
+
+Please include your device and the model of your piano.
