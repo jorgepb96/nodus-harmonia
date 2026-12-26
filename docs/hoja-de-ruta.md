@@ -32,6 +32,10 @@ Curso en cinco etapas, prueba de nivel, teoría musical y del piano en 107 temas
 5. Salida «Tu piano»: que no suene doble ni quede ninguna nota.
 6. Desenchufar a mitad de pieza y volver a enchufar.
 
+## 0.3
+
+Sugerencias de un profesor de piano: modo partitura, evaluación más fina, interpretación libre con grabación, anotaciones con PDF e improvisación por nivel. Todo está probado con un piano simulado; falta probarlo con uno real, sobre todo el pedal y los pedales de pasar página.
+
 ## Después
 
 - Más idiomas: portugués de Portugal, alemán, chino tradicional y simplificado, japonés y coreano.

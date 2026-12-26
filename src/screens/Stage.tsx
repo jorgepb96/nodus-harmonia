@@ -118,7 +118,7 @@ export function Stage({ route }: { route: Extract<Route, { at: "stage" }> }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]") || (e.target as HTMLElement).closest("input,select,textarea")) return;
-      if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key)) { e.preventDefault(); turn(1); } else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); turn(-1); }
+      if (/^(ArrowRight|ArrowDown|PageDown)$/.test(e.key)) { e.preventDefault(); turn(1); } else if (/^(ArrowLeft|ArrowUp|PageUp)$/.test(e.key)) { e.preventDefault(); turn(-1); }
       else if (e.code === "Space") { e.preventDefault(); if (e.repeat) return; if (phase === "playing") turn(1); else void start(); }
       else if (e.key === "Escape") { if (phase === "playing") stop(); else if (options) setOptions(false); else leave(); }
     };
@@ -135,7 +135,7 @@ export function Stage({ route }: { route: Extract<Route, { at: "stage" }> }) {
         <p><b>{title}</b><span>{authorOf(found.work, lang)}</span></p><span className="stage-page-n" aria-label={t(`Página ${shownPages} de ${n}`, `Page ${shownPages} of ${n}`)}>{n > 0 && `${shownPages} / ${n}`}</span>{!HANDHELD && !playing && <Button icon aria-label={full ? t("Salir de pantalla completa", "Leave full screen") : t("Pantalla completa", "Full screen")} title={full ? t("Salir de pantalla completa", "Leave full screen") : t("Pantalla completa", "Full screen")} onClick={() => spread(!full)}>{full ? <Shrink size={18} /> : <Expand size={18} />}</Button>}</header>
       <div className="stage-area" ref={scroller}><div className="stage-pages" ref={area}><div className="sheet" ref={root} /></div>
         {failed ? <div className="empty" role="alert"><h2>{t("No se pudo abrir la partitura", "The score could not be opened")}</h2><p>{failed}</p></div> : !n && <p className="pr-loading muted" aria-live="polite">{t("Abriendo la partitura…", "Opening the score…")}</p>}
-        {n > 1 && <><button type="button" className="stage-turn prev" disabled={Math.min(...seen) === 0} aria-label={t("Página anterior", "Previous page")} onClick={() => turn(-1)}><ChevronLeft size={26} /></button><button type="button" className="stage-turn next" disabled={Math.max(...seen) >= n - 1} aria-label={t("Página siguiente", "Next page")} onClick={() => turn(1)}><ChevronRight size={26} /></button></>}
+        {n > 1 && !options && <><button type="button" className="stage-turn prev" disabled={Math.min(...seen) === 0} aria-label={t("Página anterior", "Previous page")} onClick={() => turn(-1)}><ChevronLeft size={26} /></button><button type="button" className="stage-turn next" disabled={Math.max(...seen) >= n - 1} aria-label={t("Página siguiente", "Next page")} onClick={() => turn(1)}><ChevronRight size={26} /></button></>}
         {count > 0 && <strong className="count" aria-live="assertive">{((beats - count) % beats + beats) % beats + 1}</strong>}</div>
       {phase === "ready" && model && <section className="stage-bar" aria-label={t("Antes de tocar", "Before you play")}>
         {options && <div className="stage-options card"><Switch label={t("Pasar la página sola", "Turn the page by itself")} hint={t("Con dos páginas a la vista, la siguiente ocupa el sitio de la que ya has tocado.", "With two pages in view, the next one takes the place of the one you have played.")} checked={auto} onChange={(v) => { setAuto(v); keep("auto", v ? "1" : "0"); }} />

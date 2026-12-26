@@ -10,6 +10,19 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.3.0",
+    date: "2026-12-26",
+    highlights: [
+      { category: "new", scope: "practice", es: "Modo partitura: la obra a pantalla completa y con páginas fijas, sin cursor ni colores mientras tocas. Los errores aparecen al terminar, sobre la propia partitura.", en: "Score mode: the piece full screen on fixed pages, with no cursor or colours while you play. Mistakes appear when you finish, on the score itself." },
+      { category: "new", scope: "practice", es: "Interpretación libre: toca con tu rubato y tus cambios de tempo sin penalizaciones. Se graba sola, y después puedes escucharte, ver tu tempo compás a compás y guardarla como MIDI.", en: "Free performance: play with your own rubato and tempo changes, without penalties. It is recorded by itself, and afterwards you can hear yourself, see your tempo bar by bar and save it as MIDI." },
+      { category: "new", scope: "practice", es: "Un lápiz para la partitura: marca compases difíciles, cambia dedos, escribe recordatorios y guarda pasajes. Los difíciles vuelven a tu sesión de hoy cuando toca repasarlos.", en: "A pencil for the score: mark hard bars, change fingers, write reminders and save passages. The hard ones come back to today’s session when they are due." },
+      { category: "new", scope: "library", es: "Partituras en PDF para practicar con papel, con tus anotaciones si quieres, cuando los derechos de la edición lo permiten.", en: "Scores as PDF to practise on paper, with your notes if you like, when the rights of the edition allow it." },
+      { category: "new", scope: "practice", es: "Improvisar: quince acompañamientos propios, ordenados por nivel. La app toca los acordes, ilumina las notas que encajan y te graba.", en: "Improvise: fifteen accompaniments of our own, ordered by level. The app plays the chords, lights up the notes that fit and records you." },
+      { category: "enhancement", scope: "practice", es: "El ritmo ya cuenta para dominar una pieza, no solo las notas y la velocidad. El margen se ajusta al tempo: más amplio en una obra lenta, más justo en una rápida.", en: "Rhythm now counts towards mastering a piece, not only notes and speed. The margin follows the tempo: wider in a slow piece, tighter in a fast one." },
+      { category: "enhancement", scope: "practice", es: "El resultado distingue entre no haber usado el pedal cuando tocaba y no haberlo podido evaluar.", en: "The result tells apart not having used the pedal when it was due from not having been able to judge it." },
+    ],
+  },
+  {
     version: "0.2.1",
     date: "2026-12-26",
     highlights: [

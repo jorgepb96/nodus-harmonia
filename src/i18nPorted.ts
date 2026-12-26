@@ -83,6 +83,8 @@ export const PORTED_EN: Record<string, string> = {
   "Datos no válidos": "Invalid data",
   "El archivo no es una copia válida de Nodus Harmonia.": "That file is not a valid Nodus Harmonia backup.",
   "Esa partitura ya no está en tu biblioteca.": "That score is no longer in your library.",
+  "Esa grabación ya no está.": "That recording is no longer there.",
+  "Ese tipo de archivo no se puede guardar.": "That kind of file cannot be saved.",
   "Enlace no permitido.": "That link is not allowed.",
   "Comprueba primero si hay una actualización compatible.": "Check first whether there is a compatible update.",
   "La instalación ya está en curso.": "The installation is already under way.",
