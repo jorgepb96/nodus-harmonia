@@ -26,13 +26,21 @@ type Handlers = { midi?: { postMessage: Post } };
 const handler = () => (window as { webkit?: { messageHandlers?: Handlers } }).webkit?.messageHandlers?.midi;
 /** Shows the system's list of Bluetooth pianos. */
 export const bluetoothPianos = (done: string) => void handler()?.postMessage({ do: "bluetooth", done }).catch(() => {});
+/**
+ * A piano with a USB cable is also a sound card, and the system sends it everything that sounds.
+ * When the person wants to hear this device, it has to be asked for.
+ */
+export const throughSpeaker = (on: boolean) => void handler()?.postMessage({ do: "speaker", on }).catch(() => {});
+let routed = () => {};
+/** The sound has changed its way out. */
+export const onRoute = (f: () => void) => { routed = f; };
 /** While playing a real piano nobody touches the screen, and it must not go dark. */
 export const keepAwake = (on: boolean) => void handler()?.postMessage({ do: "awake", on }).catch(() => {});
 
 const native = typeof window === "undefined" ? undefined : handler();
 if (native) {
   const bridge = midiAccess((m) => native.postMessage(m)); let asked: Promise<unknown> | null = null;
-  Object.assign(window, { __midi: { ports: bridge.ports, notes: bridge.notes } });
+  Object.assign(window, { __midi: { ports: bridge.ports, notes: bridge.notes, route: () => routed() } });
   Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: () => (asked ??= native.postMessage({ do: "start" }).then((x) => { bridge.ports(x as Ports); return bridge.access; }, (e) => { asked = null; throw e; })) });
 }
 /** Music sounds even with the ringer off; the microphone needs its own kind of session. */

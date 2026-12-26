@@ -13,6 +13,7 @@ import { collectionName } from "./Collections";
 import { useMic } from "../mic";
 import { HarmoniaMark } from "./HarmoniaMark";
 import { Profiles } from "./Profiles";
+import { SyncButton } from "./SyncCard";
 import { Button } from "./ui";
 
 let snap = hub.state();
@@ -29,6 +30,7 @@ export function Header({ unread, onBell, collapsed, onCollapse }: { unread: numb
         <Button icon title={t("Buscar", "Search")} aria-label={t("Buscar", "Search")} onClick={() => { if (route.at !== "library") go({ at: "library" }); setTimeout(() => document.querySelector<HTMLInputElement>(".search input")?.focus(), 80); }}><Search size={18} /></Button>
         <Button icon className={midi.input || ear ? "piano-on" : ""} title={midi.input ? hub.inputName ?? "" : ear ? t("Escuchando por el micrófono", "Listening through the microphone") : t("Conectar piano", "Connect piano")} aria-label={midi.input ? `${t("Piano conectado", "Piano connected")}: ${hub.inputName}` : ear ? t("Escuchando por el micrófono", "Listening through the microphone") : t("Conectar piano", "Connect piano")} onClick={() => go({ at: "settings", tab: "piano" })}><Piano size={18} /></Button>
         <Button icon className="theme" title={dark ? t("Tema claro", "Light theme") : t("Tema oscuro", "Dark theme")} aria-label={dark ? t("Tema claro", "Light theme") : t("Tema oscuro", "Dark theme")} onClick={() => setSettings({ theme: dark ? "light" : "dark" })}>{dark ? <Sun size={18} /> : <Moon size={18} />}</Button>
+        <SyncButton />
         <Button icon data-notifications-trigger="" title={t("Notificaciones", "Notifications")} aria-label={unread ? `${t("Notificaciones", "Notifications")}: ${unread}` : t("Notificaciones", "Notifications")} onClick={onBell} className="bell"><Bell size={18} />{unread > 0 && <em>{unread}</em>}</Button>
         <i className="divider" /><Button icon title={t("Ajustes", "Settings")} aria-label={t("Ajustes", "Settings")} onClick={() => go({ at: "settings" })}><Settings size={18} /></Button>
       </div>

@@ -39,6 +39,21 @@ test("the piano is found by itself, ignoring the system's loopback ports", async
   const { hub } = await setup({}, [new Port("a", "IAC Driver Bus 1", "input"), new Port("b", "Midi Through Port-0", "input"), new Port("c", "Yamaha P-125", "input"), new Port("d", "IAC Driver Bus 1", "output")]);
   assert.equal(hub.inputName, "Yamaha P-125"); assert.equal(hub.canSend, false);
 });
+test("a network session with nobody behind is never taken for the piano, as happens on an iPhone", async () => {
+  const { hub } = await setup({}, [new Port("n", "Red Session 1", "input"), new Port("c", "Digital Keyboard", "input"), new Port("m", "Red Session 1", "output"), new Port("d", "Digital Keyboard", "output")]);
+  assert.equal(hub.inputName, "Digital Keyboard"); assert.equal(hub.state().output, "d");
+  const alone = await setup({}, [new Port("n", "Network Session 1", "input"), new Port("m", "Network Session 1", "output")]);
+  assert.equal(alone.hub.connected, false); assert.equal(alone.hub.canSend, false, "or the app would send it the music and stay silent");
+});
+test("the piano keeps quiet when only the app is to be heard, and always gets its sound back", async () => {
+  const o = new Port("o", "Piano", "output"), { access, hub } = await setup({}, [new Port("i", "Piano", "input"), o]), told = () => { const x = o.sent.filter((s) => s.bytes[1] === 122); o.sent = []; assert.ok(x.length === 0 || (x.length === 16 && new Set(x.map((s) => s.bytes[2])).size === 1 && x.every((s, c) => s.bytes[0] === 0xb0 + c)), "every channel, once"); return x[0]?.bytes[2]; };
+  hub.local(true); assert.equal(told(), undefined, "a piano nobody has silenced is left alone");
+  hub.local(false); assert.equal(told(), 0); hub.local(false); assert.equal(told(), undefined);
+  hub.rest(true); assert.equal(told(), 127, "the app goes away"); hub.rest(false); assert.equal(told(), 0);
+  access.unplug(o); access.plug(o); assert.equal(told(), 0, "a piano that has been switched off and on has forgotten");
+  hub.configure({ ...AUTO, output: "none" }); assert.equal(told(), 127); hub.configure(AUTO); assert.equal(told(), 0);
+  hub.local(true); assert.equal(told(), 127);
+});
 test("a piano connected later is picked up, and one that comes back too", async () => {
   const { access, hub, got, play } = await setup({}, []);
   assert.equal(hub.connected, false);

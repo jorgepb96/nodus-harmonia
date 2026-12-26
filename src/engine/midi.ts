@@ -30,8 +30,8 @@ export function parseMidi(data: ArrayLike<number>, time: number): MidiMessage | 
   }
 }
 
-/** Virtual ports of the system that would send back what they receive. */
-const LOOP = /through|loopback|iac driver|iac bus|virtual raw/i;
+/** Ports of the system with no piano behind: they send back what they receive, or wait for another computer on the network. */
+const LOOP = /through|loopback|iac driver|iac bus|virtual raw|\bsession \d+$/i;
 const ECHO_MS = 60;
 
 export class MidiHub {
@@ -44,6 +44,9 @@ export class MidiHub {
   private sent = new Map<number, { at: number; vel: number }[]>();
   private sounding = new Set<number>();
   private sustainOut = false;
+  /** The piano whose keys have been told not to sound by themselves. */
+  private hushed: MIDIOutput | null = null;
+  private hush = false; private resting = false;
   private listeners = new Set<(m: MidiMessage) => void>();
   private watchers = new Set<() => void>();
   private error: string | null = null;
@@ -94,7 +97,19 @@ export class MidiHub {
       if (this.outPort?.state === "connected") this.silence();
       this.outPort = o; this.sounding.clear(); this.sustainOut = false;
     }
+    this.tune();
     for (const f of this.watchers) f();
+  }
+  /** Whether the keys of the piano sound in the piano itself ("Local Control"). When it is quiet, only the app is heard. */
+  local(on: boolean) { this.hush = !on; this.tune(); }
+  /** While the app is away or closing, the piano gets its own sound back. */
+  rest(on: boolean) { this.resting = on; this.tune(); }
+  private tune() {
+    const o = this.hush && !this.resting ? this.outPort : null, was = this.hushed;
+    if (o === was) return; this.hushed = o;
+    const tell = (p: MIDIOutput, value: number) => { for (let c = 0; c < 16; c++) try { p.send([0xb0 + c, 122, value]); } catch { return; /* It was unplugged this instant. */ } };
+    if (was?.state === "connected") tell(was, 127);
+    if (o) tell(o, 0);
   }
   /** The cable went out with keys down: nothing may keep sounding. */
   private releaseHeld() {

@@ -34,6 +34,18 @@ test("sync: nobody gets in without being accepted, nor with another key, nor by 
   // Someone who says a lot before proving anything.
   const loud = await dial(h.sync.port); const b = Buffer.alloc(4); b.writeUInt32BE(5e7); loud.socket.write(b); await assert.rejects(loud.read(2000)); h.sync.close(); h.store.close(); p.close();
 });
+/** What the phone does while it is awake: proves who it is and stays on the line. */
+async function wait(port: number, device: string, key: Buffer) {
+  const line = await dial(port), which = createHash("sha256").update(key.toString("base64")).digest("hex").slice(0, 16); line.json({ v: 1, do: "wait", device, which, n: "abc" }); const h = await line.ask(); if (h.error) throw new Error(String(h.error)); const about = `abc|${String(h.n)}`; line.send(seal(key, "hello", `hello|${about}`)); assert.equal(unseal(key, await line.read(), `welcome|${about}`).toString(), "hello");
+  return { line, told: line.read(5000).then((b) => unseal(key, b, `poke|${about}`).toString()) };
+}
+test("sync: asked for on the computer, the phone that is awake is told and comes; asleep, it is said", async () => {
+  const h = host(), phone = new Store(path.join(dir, `${++n}.db`)); await h.sync.invite(true); const j = await join(h.sync.port, ID); await until(() => h.sync.state().asking?.code); const end = j.finish!(); h.sync.answer(true); await end; await until(() => h.sync.state().peers.length);
+  assert.equal(h.sync.now().error, "asleep"); assert.equal(h.sync.state().busy, false); await assert.rejects(wait(h.sync.port, ID, randomBytes(32)), /unknown/); assert.equal(h.sync.state().peers[0].near, false);
+  const a = await wait(h.sync.port, ID, j.key!); await until(() => h.sync.state().peers[0].near); h.store.addActivity(30); const s = h.sync.now(); assert.equal(s.busy, true); assert.equal(s.error, ""); assert.equal(await a.told, "now"); await swap(h.sync.port, ID, j.key!, phone); assert.equal(phone.progress().days[0].seconds, 30); await until(() => !h.sync.state().busy); assert.equal(h.sync.state().peers[0].near, false);
+  const b = await wait(h.sync.port, ID, j.key!); await until(() => h.sync.state().peers[0].near); h.sync.later(); assert.equal(await b.told, "now", "and by itself, a little after playing");
+  const c = await wait(h.sync.port, ID, j.key!); await until(() => h.sync.state().peers[0].near); c.told.catch(() => {}); c.line.socket.destroy(); await until(() => !h.sync.state().peers[0].near); h.sync.close(); h.store.close(); phone.close();
+});
 test("sync: how it is announced can be read back", () => {
   const ask = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), ...SERVICE.split(".").map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l)])), Buffer.from([0, 0, 12, 0, 1])]); assert.deepEqual(questions(ask), [{ name: SERVICE, type: 12 }]);
   assert.deepEqual(questions(answer(ID, 5000, ["10.0.0.2"], "Mac")), [], "an answer is not a question"); for (let i = 0; i < 300; i++) questions(randomBytes(12 + (i % 60))); questions(Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0xc0, 12]));

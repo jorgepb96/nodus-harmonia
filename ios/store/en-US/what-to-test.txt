@@ -1,11 +1,9 @@
-First beta for iPhone and iPad. What helps us most:
+Build 2. It fixes what failed in the first one:
 
-• Your piano. Connect it over USB (an adapter may be needed), or by Bluetooth in Settings > Piano > Look for a Bluetooth piano. Does it appear? Do all the keys and the pedal arrive? Unplug it in the middle of a piece and plug it back in.
-• The microphone, with an acoustic piano: Settings > Piano.
-• Delay. If the app marks you late when you are on time, measure it in Settings > Piano.
-• A new piece: open one from the Library and press “Learn it step by step”.
-• The library: the new Styles and Filters balloons.
-• The layout on your device, upright and on its side.
-• Sync with Harmonia on a computer, on the same Wi-Fi: Settings > Your data.
+• Your piano over USB. The app was choosing a network connection instead of your piano. Plug it in, switched on: does its name appear in Settings > Piano?
+• The sound. Try Keyboard, Phone and Both in Settings > Sound. With Phone, the piano should stay quiet and only the device should sound.
+• The screens, upright and on their side. Is anything cut off?
+• Connecting to Harmonia on your Mac or PC from the start, without repeating the questions. Both on the same Wi-Fi.
+• The sync button, at the top. The one on the computer comes with the next desktop version.
 
-Please include your device and the model of your piano.
+Please tell us your device and the model of your piano.
