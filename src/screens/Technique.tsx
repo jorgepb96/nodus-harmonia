@@ -14,6 +14,7 @@ import { fitsIn } from "../engine/fit";
 import { CHORD_NAMES, COORD_NAMES, FAMILIES, FAMILY_NAMES, FAMILY_WHY, FIVE_NAMES, isMinorLoop, keyName, KEY_ORDER, LOOP_NAMES, nextStudy, OCTAVES, programme, READ_LEVELS, RHYTHM_LEVELS, SCALE_NAMES, studyFound, STYLE_NAMES, type ChordKind, type Family, type FiveKind, type LoopKind, type ScaleKind, type StyleKind } from "../music/studies";
 import { durationText } from "../music/theory";
 import { useApp } from "../state";
+import { Demos } from "../components/Demo";
 
 type Pair = [string, string];
 const ICON: Record<Family, typeof Hand> = { five: Hand, scale: TrendingUp, arp: Mountain, chord: Layers, prog: ListMusic, coord: Split, rhythm: Timer, read: Eye };
@@ -71,6 +72,7 @@ export function Technique({ family }: { family?: Family }) {
           <p className="muted">{t(...FAMILY_WHY[f])}</p>
         </section>
         {mine.length > 0 && <section><div className="section-head"><h2>{t("Por orden", "Step by step")}</h2><span className="muted">{t("De lo más sencillo a lo más exigente", "From the simplest to the most demanding")}</span></div><ol className="tech-list">{mine.map((x) => { const g = studyFound(x)!; return <li key={x}><button type="button" aria-current={x === id || undefined} onClick={() => { show(x); document.querySelector(".tech-card")?.scrollIntoView({ block: "start" }); }}><span><b>{titleOf(g.work, lang)}</b><small>{originOf(g.work, lang)}</small></span><Level n={g.version.level} /><Stars n={stars.get(x) ?? 0} size={14} /><ArrowRight size={16} aria-hidden="true" /></button></li>; })}</ol></section>}</div></div>
+      <Demos first={f === "scale" || f === "arp" ? "thumb" : f === "chord" ? "relax" : f === "prog" ? "pedal" : "hand"} key={f} />
     </main>
   );
 }

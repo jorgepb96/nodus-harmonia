@@ -267,6 +267,32 @@ async function inTime(h, o) {
 part("in time well", async (h) => { const r = await inTime(h, {}); assert.ok(r.accuracy >= 97 && r.rhythm >= 90 && r.stars === 5 && Math.abs(r.biasMs) < 30, JSON.stringify({ ...r, bars: 0 })); });
 part("in time with holes", async (h) => { const r = await inTime(h, { skip: 3 }); assert.ok(r.missed > 5 && r.stars < 5 && r.accuracy < 80, JSON.stringify({ ...r, bars: 0 })); });
 part("in time but late", async (h) => { const r = await inTime(h, { off: 110 }); assert.ok(r.biasMs > 70 && r.rhythm < 80, JSON.stringify({ ...r, bars: 0 })); });
+// A piece from nothing: the way into it advances by itself with what is played.
+part("step by step", async (h) => {
+  const { page } = h, id = "721d9c271afdda9c", at = () => data(page, ".practice", "path"), play = async (f) => { await page.getByTestId("play").click(); await until("running", async () => (await data(page, ".practice", "running")) === "true"); await f(page); await page.waitForSelector(".result", { timeout: 20000 * SLACK }); };
+  await nav(page, "Biblioteca"); await page.locator("[data-starter=hands]").click(); await page.waitForSelector(".starter"); assert.equal(await page.locator(".starter-list li").count(), 10); await page.locator(`[data-version="${id}"]`).click();
+  await page.getByTestId("learn").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); assert.deepEqual([await at(), await data(page, ".practice", "mode")], ["listen", "listen"]); await page.getByTestId("path-go").click(); assert.equal(await at(), "0r");
+  await play(playGuided); assert.equal((await call(page, "pathOf", { piece: id }))[0].hands, "R"); await page.locator("[data-suggestion=step]").click(); assert.equal(await at(), "0l"); await page.getByTestId("path-skip").click(); assert.equal(await at(), "0b");
+  await group(page, "Manos", "Derecha"); await page.getByTestId("path-back").click(); await until("both again", async () => (await page.getByRole("group", { name: "Manos", exact: true }).getByRole("button", { name: "Ambas" }).getAttribute("aria-pressed")) === "true");
+  await play((p) => playGuided(p, { wrongEvery: 2 })); await page.locator("[data-suggestion=retry]").waitFor(); assert.equal(await page.locator("[data-suggestion=step]").count(), 0); await page.getByRole("button", { name: "Salir", exact: true }).click(); await page.waitForSelector(".path"); assert.equal(await data(page, ".path", "path-done"), "2");
+  await page.locator(".path-all").click(); await page.locator("[data-step=alone]").click(); await page.waitForSelector(".practice[data-ready=true][data-alone=true]", { timeout: 30000 }); assert.equal(await page.locator(".pr-keys .hint, .pr-keys .guide").count(), 0);
+  await play(playInTime); const r = (await call(page, "sessionsOf", { piece: id }))[0].result; assert.equal(r.alone, true); assert.ok(r.accuracy >= 95, String(r.accuracy)); assert.ok(r.length >= 90, String(r.length)); await page.locator("[data-dim=length]").waitFor(); await page.getByRole("button", { name: "Salir", exact: true }).click();
+  await page.waitForSelector(".path"); await until("the way is done", async () => (await data(page, ".path", "path-done")) === "12"); assert.match(await page.locator("[data-mark=alone] b").innerText(), /\d/);
+});
+part("sight-reading", async (h) => {
+  const { page } = h; await nav(page, "Ejercicios"); await page.getByTestId("sight-open").click(); await until("the exam", async () => (await data(page, ".sight", "sight-next")) === "1"); const seen = new Set();
+  for (let i = 1; i <= 3; i++) {
+    await page.getByTestId("sight-start").click(); await page.waitForSelector(".practice[data-ready=true][data-alone=true]", { timeout: 30000 }); seen.add(await data(page, ".practice", "version")); assert.equal(await page.getByRole("group", { name: "Modo", exact: true }).count(), 0);
+    await page.getByTestId("play").click(); await until("running", async () => (await data(page, ".practice", "running")) === "true"); await playInTime(page, i === 2 ? { skip: 3 } : {}); await page.waitForSelector(".result", { timeout: 20000 * SLACK }); assert.equal(await page.getByTestId("again").count(), 0, "one try");
+    await page.getByTestId("exam-next").click(); await until("the next one", async () => (await data(page, ".sight", "sight-next")) === (i < 3 ? String(i + 1) : "done"));
+  }
+  assert.equal(seen.size, 3); const log = await call(page, "sightLog"); assert.deepEqual(log.map((x) => x.n), [1, 2, 3]); assert.ok(log[1].score < log[0].score); assert.equal(await page.locator(".sight-weeks li").count(), 1);
+});
+part("movements", async (h) => {
+  const { page } = h; await nav(page, "Técnica"); const demo = page.locator(".demo"); await demo.scrollIntoViewIfNeeded(); const drawn = () => demo.locator("svg[role=img]").innerHTML(), a = await drawn(); await until("it moves", async () => (await drawn()) !== a);
+  for (const [n, name] of [["La forma de la mano", "hand"], ["Soltar el peso", "relax"], ["El paso del pulgar", "thumb"], ["El pedal", "pedal"]]) { await group(page, "Movimiento", n); await page.waitForSelector(`[data-demo=${name}]`); await page.locator(".demo .dot").nth(1).click(); assert.equal(await data(page, ".demo", "part"), "1"); const still = await drawn(); await page.waitForTimeout(150); assert.equal(await drawn(), still); }
+  await page.evaluate(() => window.__go({ at: "lesson", id: "sitting", step: 1 })); await page.waitForSelector(".lesson [data-demo=hand]");
+});
 part("practice options", async (h) => {
   const { page } = h; await practise(page, "estrellita"); const speed = async () => Number(await data(page, ".practice", "speed"));
   await group(page, "Modo", "A tempo"); for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowUp"); await until("the written tempo", async () => (await speed()) >= 0.99); const a = await speed(); await page.getByLabel("Más lento").click(); await until("slower", async () => (await speed()) < a); await page.keyboard.press("ArrowUp"); await page.keyboard.press("ArrowUp"); await until("faster", async () => (await speed()) > a - 0.01);

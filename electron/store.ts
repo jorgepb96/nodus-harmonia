@@ -6,6 +6,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { AI_COLLECTION, DEFAULT_SETTINGS, STUDY_COLLECTION, type Collection, type ExerciseStat, type Generated, type ImportInput, type ImportedPiece, type Progress, type LevelDay, type LogEntry, type Session, type Settings, type Take, type Takes, type TutorSession } from "../shared/api";
 import { forget, Merge, SHARED, TABLES, type Bundle, type Value } from "./merge";
 import type { PracticeResult } from "../src/engine/practice";
+import type { Attempt } from "../src/engine/path";
+import type { SightEntry } from "../src/engine/sight";
 
 const SCHEMA = 6;
 /** Every lesson of the course; a test keeps it in step. */
@@ -144,6 +146,16 @@ export class Store {
     return (this.q(sql).all(...a) as { id: number; piece: string; at: number; result: string }[]).map((r) => ({ ...r, result: JSON.parse(r.result) }));
   }
   sessionsOf(piece: string) { return this.sessions("SELECT * FROM sessions WHERE piece=? ORDER BY at DESC, id DESC LIMIT 30", piece); }
+  /** Every time at a piece, in short: enough to tell which steps of its path are done. The oldest results did not say which bars they went through unless it was all of them. */
+  pathOf(piece: string): Attempt[] {
+    return (this.q(`SELECT at, json_extract(result,'$.mode') mode, json_extract(result,'$.hands') hands, json_extract(result,'$.accuracy') accuracy, json_extract(result,'$.speed') speed, coalesce(json_extract(result,'$.alone'),0) alone,
+      CASE WHEN json_extract(result,'$.whole')=1 THEN 0 ELSE json_extract(result,'$.span.from') END "from", CASE WHEN json_extract(result,'$.whole')=1 THEN 100000 ELSE json_extract(result,'$.span.to') END "to"
+      FROM sessions WHERE piece=? ORDER BY at`).all(piece) as (Omit<Attempt, "alone"> & { alone: number })[]).filter((r) => r.from !== null && r.to !== null).map((r) => ({ ...r, hands: (JSON.parse(r.hands) as string[]).join(""), alone: r.alone === 1 }));
+  }
+  sightLog(): SightEntry[] {
+    return this.q(`SELECT piece, at, json_extract(result,'$.score') score, json_extract(result,'$.accuracy') accuracy, json_extract(result,'$.rhythm') rhythm, json_extract(result,'$.sight.week') week, json_extract(result,'$.sight.n') n, json_extract(result,'$.sight.level') level,
+      json_extract(result,'$.span.from') "from", json_extract(result,'$.span.to') "to" FROM sessions WHERE json_extract(result,'$.sight.n') IS NOT NULL ORDER BY at`).all().map((r) => ({ ...(r as object) })) as SightEntry[];
+  }
   takesOf(piece: string): Takes {
     const get = (slot: string) => { const r = this.q("SELECT data FROM takes WHERE piece=? AND slot=?").get(piece, slot) as { data: string } | undefined; return r ? (JSON.parse(r.data) as Take) : null; };
     return { first: get("first"), last: get("last") };

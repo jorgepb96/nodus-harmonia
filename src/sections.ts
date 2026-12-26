@@ -21,4 +21,4 @@ export function moved(order: readonly SectionId[], id: SectionId, to: SectionId)
   const next = order.filter((x) => x !== id); next.splice(at, 0, id); return next;
 }
 /** Which section a screen belongs to. */
-export const sectionOf = (at: Route["at"]): SectionId => (at === "piece" || at === "practice" ? "library" : at === "lesson" || at === "placement" ? "course" : at);
+export const sectionOf = (at: Route["at"]): SectionId => (at === "piece" || at === "practice" || at === "starter" ? "library" : at === "sight" ? "exercises" : at === "lesson" || at === "placement" ? "course" : at);

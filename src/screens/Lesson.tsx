@@ -8,6 +8,7 @@ import { AutoNext } from "../components/AutoNext";
 import { AutoSwitch } from "../components/AutoSwitch";
 import { SoundPick } from "../components/SoundPick";
 import { Hands } from "../components/Hands";
+import { DemoFigure } from "../components/Demo";
 import { Drill } from "../components/Drill";
 import { Button, Stars } from "../components/ui";
 import { Cover, titleOf } from "../components/Cover";
@@ -51,7 +52,7 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
           {pieces.length > 0 && <div className="module-pieces"><small>{t("Ya puedes probar con", "You can now try")}</small>{pieces.map((w) => <button type="button" key={w.id} onClick={() => go({ at: "piece", work: w.id })}><Cover work={w} size="s" />{titleOf(w, lang)}</button>)}</div>}</div>
           : <section key={i} className={`step step-${step.do}`} data-step={i} data-do={step.do} data-done={isDone}>
             {step.do !== "drill" && <><h1 ref={top} tabIndex={-1}>{t(step.es[0], step.en[0])}</h1>{step.es[1] && <p className="lead">{t(step.es[1], step.en[1])}</p>}</>}
-            {step.fingers && <Hands show={step.fingers} small={step.do !== "read"} />}
+            {step.fingers && <Hands show={step.fingers} small={step.do !== "read"} />}{step.demo && <DemoFigure id={step.demo} />}
             {step.do === "read" && <ReadStep step={step} done={isDone} finish={finish} />}
             {step.do === "press" && <PressStep step={step} done={isDone} finish={finish} />}
             {step.do === "play" && <PlayStaff example={step.staff!} mode={step.mode ?? "wait"} guide={step.guide} hands={step.hands} goal={step.goal} onDone={(r, ok) => { if (ok) finish(r.accuracy >= 70 || step.mode === "tap", r.hit === r.total && r.wrong === 0); }} />}

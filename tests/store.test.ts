@@ -100,3 +100,8 @@ test("sound starts on the keyboard, also for whoever had the old first choice sa
   const db = new DatabaseSync(file), old = JSON.parse((db.prepare("SELECT value FROM meta WHERE key='settings'").get() as { value: string }).value); delete old.outputSet; db.prepare("UPDATE meta SET value=? WHERE key='settings'").run(JSON.stringify({ ...old, output: "computer" })); db.close();
   s = new Store(file); assert.equal(s.settings().output, "piano"); s.setSettings({ output: "computer" }); s.close(); s = new Store(file); assert.equal(s.settings().output, "computer"); s.setSettings({ goalMinutes: 30 }); assert.equal(s.settings().output, "computer"); s.close();
 });
+test("the way into a piece and the reading exam are read back from the results", () => {
+  let at = 1000; const s = open(() => at++); s.addSession("a", res({ mode: "wait", span: { from: 0, to: 3 }, accuracy: 96 })); s.addSession("a", res({ hands: ["R", "L"], whole: true, alone: true, speed: 0.8 })); s.addSession("a", res()); s.addSession("b", res({ span: { from: 4, to: 11 }, sight: { week: "2026-W52", n: 2, level: 3.5 }, score: 81 }));
+  assert.deepEqual(s.pathOf("a"), [{ at: 1001, mode: "wait", hands: "R", accuracy: 96, speed: 1, from: 0, to: 3, alone: false }, { at: s.pathOf("a")[1].at, mode: "tempo", hands: "RL", accuracy: 100, speed: 0.8, from: 0, to: 100000, alone: true }].map((x, i) => ({ ...x, at: s.pathOf("a")[i].at })));
+  const l = s.sightLog(); assert.equal(l.length, 1); assert.deepEqual({ ...l[0], at: 0 }, { piece: "b", at: 0, score: 81, accuracy: 100, rhythm: 90, week: "2026-W52", n: 2, level: 3.5, from: 4, to: 11 }); s.close();
+});

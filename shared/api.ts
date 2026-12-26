@@ -2,6 +2,8 @@
 import type { UpdatePreferences, UpdateStatus } from "./updates";
 import type { AnnouncementRefreshResult, AnnouncementsState } from "./announcements";
 import type { PracticeResult } from "../src/engine/practice";
+import type { Attempt } from "../src/engine/path";
+import type { SightEntry } from "../src/engine/sight";
 import type { Analysis } from "../src/engine/difficulty";
 import { DEFAULT_AI, type AiSettings, type AiStatus, type ApiProvider, type ModelChoice, type ProviderModel } from "./ai/config";
 import type { ComposeRequest, Retry, Step, TutorRequest } from "./ai/music";
@@ -85,6 +87,8 @@ export interface Commands {
   /** The first whole pass of a piece and the latest one. */
   takesOf: { in: { piece: string }; out: Takes };
   levelsSet: { in: { levels: Record<string, number> }; out: Progress };
+  pathOf: { in: { piece: string }; out: Attempt[] };
+  sightLog: { in: void; out: SightEntry[] };
   sessionsOf: { in: { piece: string }; out: Session[] };
   pieceSet: { in: { piece: string; favourite?: boolean; speed?: number; bar?: number }; out: Progress };
   lessonDone: { in: { id: string; stars: number }; out: Progress };

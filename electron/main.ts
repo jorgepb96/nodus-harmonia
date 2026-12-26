@@ -48,8 +48,8 @@ const id = z.string().min(1).max(120), pct = z.number().min(0).max(100).nullable
 const hands = z.array(z.enum(["R", "L"])).min(1).max(2);
 const result = z.object({
   mode: z.enum(["wait", "tempo"]), hands, speed: z.number().min(0.1).max(3), from: count, to: count, total: count, hit: count, missed: count, wrong: count,
-  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
-  span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number() })).max(5000), seconds: z.number().min(0).max(86400),
+  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, length: pct.optional(), joined: pct.optional(), short: pct.optional(), alone: z.boolean().optional(), sight: z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/), n: z.number().int().min(1).max(3), level: z.number().min(1).max(10) }).optional(), score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
+  span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number(), off: count.optional() })).max(5000), seconds: z.number().min(0).max(86400),
 });
 const vol = z.number().min(0).max(1);
 /* AI: keys stay here, encrypted; the window only ever learns whether there is one. */
@@ -140,6 +140,8 @@ const handlers: { [K in Command]: Handler<K> } = {
   sessionAdd: { schema: z.object({ piece: id, result, notes: z.array(z.number().int().min(0).max(1e8)).max(80000).refine((n) => n.length % 4 === 0).optional() }), run: (x) => store.addSession(x.piece, x.result, x.notes) },
   takesOf: { schema: z.object({ piece: id }), run: (x) => store.takesOf(x.piece) },
   levelsSet: { schema: z.object({ levels: z.record(z.string().max(20), z.number().min(0).max(10)) }), run: (x) => store.levelsSet(x.levels) },
+  pathOf: { schema: z.object({ piece: id }), run: (x) => store.pathOf(x.piece) },
+  sightLog: { schema: none, run: () => store.sightLog() },
   sessionsOf: { schema: z.object({ piece: id }), run: (x) => store.sessionsOf(x.piece) },
   pieceSet: { schema: z.object({ piece: id, favourite: z.boolean().optional(), speed: z.number().min(0.1).max(3).optional(), bar: count.optional() }), run: (x) => store.setPiece(x) },
   lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(5) }), run: (x) => store.lessonDone(x.id, x.stars) },

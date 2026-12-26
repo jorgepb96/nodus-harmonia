@@ -65,7 +65,7 @@ export async function playInTime(page, { off = 0, skip = 0, vel = 80, seconds = 
         if (wait > 12) break;
         done.add(x); n++;
         if (skip && n % skip === 0) continue;
-        window.__piano.on(x.midi, vel); setTimeout(() => window.__piano.off(x.midi), Math.min(120, Math.max(25, x.dms * 0.5)));
+        window.__piano.on(x.midi, vel); setTimeout(() => window.__piano.off(x.midi), Math.max(25, (x.dms * (x.art === "short" ? 0.45 : 0.9)) / s.options.speed));
       }
       await new Promise((r) => setTimeout(r, 4));
     }

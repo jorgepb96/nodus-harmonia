@@ -175,7 +175,7 @@ export class PracticeSession {
     if (e.state === "wrong") this.block.wrong++;
     return e;
   }
-  noteOff(midi: number, age = 0) { for (const e of this.early) if (e.midi === midi) e.up = true; this.rec.off(this.seconds * 1000 - age, midi); }
+  noteOff(midi: number, age = 0) { if (this.running && this.options.mode === "tempo") { const ms = this.player.position - age * this.options.speed; this.closing?.judge.noteOff(midi, this.player.endMs + (ms - this.player.startMs)); this.judge?.noteOff(midi, ms); } for (const e of this.early) if (e.midi === midi) e.up = true; this.rec.off(this.seconds * 1000 - age, midi); }
   pedal(down: boolean, age = 0) { if (this.running) this.rec.pedal(this.seconds * 1000 - age, down); if (this.running) this.judge?.pedal(down, this.player.position - age * this.options.speed); }
   /** Passes over what cannot be found, in guided practice. */
   skip() {

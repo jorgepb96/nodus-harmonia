@@ -41,7 +41,7 @@ export class Bench implements AudioOut {
   tick() { for (const f of [...this.timers]) f(); }
 }
 export interface Rig { bench: Bench; session: PracticeSession; events: JudgeEvent[]; passes: PracticeResult[]; missed: ScoreNote[]; speeds: number[]; takes: number[][]; run(seconds: number, keys?: Key[]): void }
-export interface Key { at: number; midi: number; vel?: number; age?: number }
+export interface Key { /** Lets the key go instead. */ up?: boolean; at: number; midi: number; vel?: number; age?: number }
 export function rig(model: ScoreModel, options: Partial<SessionOptions> = {}, hooks: SessionHooks = {}): Rig {
   const bench = new Bench(), events: JudgeEvent[] = [], passes: PracticeResult[] = [], missed: ScoreNote[] = [], speeds: number[] = [], takes: number[][] = [];
   bench.t = 10;
@@ -55,7 +55,7 @@ export function rig(model: ScoreModel, options: Partial<SessionOptions> = {}, ho
       const from = bench.t, q = [...keys].sort((a, b) => a.at - b.at);
       for (let i = 1; from + i * 0.004 <= from + seconds + 1e-9; i++) {
         const t = from + i * 0.004;
-        while (q.length && from + q[0].at <= t) { const k = q.shift()!; bench.t = from + k.at; session.noteOn(k.midi, k.vel ?? 80, k.age ?? 0); }
+        while (q.length && from + q[0].at <= t) { const k = q.shift()!; bench.t = from + k.at; if (k.up) session.noteOff(k.midi); else session.noteOn(k.midi, k.vel ?? 80, k.age ?? 0); }
         bench.t = t;
         if (i % 6 === 0) bench.tick();
         if (i % 4 === 0) session.frame();
@@ -68,3 +68,5 @@ export const START = 0.06;
 export const perform = (model: ScoreModel, hands: Hand[], speed: number, f: (n: ScoreNote, i: number) => { off?: number; skip?: boolean; midi?: number; vel?: number } = () => ({})): Key[] =>
   model.notes.filter((n) => hands.includes(n.hand)).flatMap((n, i) => { const x = f(n, i); return x.skip ? [] : [{ at: START + n.ms / 1000 / speed + (x.off ?? 0) / 1000, midi: x.midi ?? n.midi, vel: x.vel ?? n.vel }]; });
 export function random(seed: number) { let a = seed; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** The same, letting each key go after a part of what is written. */
+export const letGo = (model: ScoreModel, hands: Hand[], speed: number, part: (n: ScoreNote) => number): Key[] => [...perform(model, hands, speed), ...model.notes.filter((n) => hands.includes(n.hand)).map((n) => ({ up: true, at: START + (n.ms + n.dms * part(n)) / 1000 / speed, midi: n.midi }))];

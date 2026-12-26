@@ -12,13 +12,19 @@ export type NoteState = "pending" | "good" | "early" | "late" | "missed" | "wron
 export interface PracticeRange { from: number; to: number } // played bars, inclusive
 export interface PracticeOptions { mode: PracticeMode; hands: Hand[]; range?: PracticeRange; speed: number; latencyMs?: number; /** How much later than played a note may be known: a microphone needs a moment to be sure. */ graceMs?: number }
 
-export interface BarScore { written: number; hit: number; total: number; wrong: number; offMs: number }
+export interface BarScore { written: number; hit: number; total: number; wrong: number; /** Mean signed error, and how many came off the beat. */ offMs: number; off?: number }
 export interface PracticeResult {
   mode: PracticeMode; hands: Hand[]; speed: number; from: number; to: number;
   total: number; hit: number; missed: number; wrong: number;
   /** 0–100. */
   accuracy: number; rhythm: number | null; dynamics: number | null; pedal: number | null; score: number;
   stars: StarCount;
+  /** Whether each note was held for as long as written, joined where it says so and short where it says so. 0–100, or null when it cannot be told. */
+  length?: number | null; joined?: number | null; short?: number | null;
+  /** With no key lit, no fingers and no names. */
+  alone?: boolean;
+  /** Read at first sight, in the exam of the week. */
+  sight?: { week: string; n: number; level: number };
   /** From the first bar to the last, not a passage. */
   whole?: boolean;
   /** The bars that were gone through, numbered as on the page: `from` and `to` count repeats, these do not. */
@@ -41,6 +47,10 @@ export class Judge {
   readonly states = new Map<ScoreNote, NoteState>();
   stepIndex = 0;
   private offs: number[] = [];
+  private offByBar = new Map<number, number[]>();
+  /** The keys that are down, with the note each was taken for. */
+  private down = new Map<number, { note: ScoreNote; ms: number }>();
+  private touches: { art: ScoreNote["art"]; v: number }[] = [];
   private wrongByBar = new Map<number, number>();
   private played: { note: ScoreNote; vel: number }[] = [];
   private pedalSeen: { ms: number; down: boolean }[] = [];
@@ -142,7 +152,8 @@ export class Judge {
     }
     if (!best) return null;
     const state: NoteState = Math.abs(gap) <= GOOD ? "good" : gap < 0 ? "early" : "late";
-    this.states.set(best, state); this.offs.push(gap); this.played.push({ note: best, vel }); this.lastMeasure = best.m;
+    this.states.set(best, state); this.offs.push(gap); { const l = this.offByBar.get(best.m); if (l) l.push(gap); else this.offByBar.set(best.m, [gap]); }
+    this.down.set(midi, { note: best, ms: scoreMs }); this.played.push({ note: best, vel }); this.lastMeasure = best.m;
     return { note: best, midi, state, deltaMs: gap };
   }
   /** Marks as missed what can no longer be played in time. Returns the notes that just went by. */
@@ -156,6 +167,12 @@ export class Judge {
     return out;
   }
   pedal(down: boolean, ms: number) { this.pedalSeen.push({ ms, down }); }
+  /** A key comes up. A microphone cannot tell when, and with the pedal down the note goes on by itself. */
+  noteOff(midi: number, scoreMs: number) {
+    const d = this.down.get(midi); if (!d) return; this.down.delete(midi);
+    if (this.options.graceMs || this.pedalSeen[this.pedalSeen.length - 1]?.down) return;
+    const { note: n } = d, { speed } = this.options, v = held(n.art, scoreMs - d.ms, n.dms, speed); if (v !== null && !n.orn) this.touches.push({ art: n.art, v });
+  }
   /** Moves past a step without playing it. */
   skip() {
     const s = this.current;
@@ -186,18 +203,23 @@ export class Judge {
     };
     for (const n of considered) { const b = bar(n.m); b.total++; if (["good", "early", "late"].includes(this.states.get(n)!)) b.hit++; }
     for (const [m, k] of this.wrongByBar) bar(m).wrong += k;
+    const gaps = new Map<BarScore, number[]>(); for (const [m, l] of this.offByBar) { const b = bar(m); gaps.set(b, [...(gaps.get(b) ?? []), ...l]); }
+    for (const [b, l] of gaps) { b.offMs = Math.round(l.reduce((x, y) => x + y, 0) / l.length); b.off = l.filter((x) => Math.abs(x) > GOOD).length; }
     const accuracy = total ? Math.max(0, (100 * hit) / (total + this.wrong * 0.75)) : 0;
     const biasMs = this.offs.length ? this.offs.reduce((a, b) => a + b, 0) / this.offs.length : 0;
     // Full marks inside 35 ms of the player's own steady offset, none at the edge of the window.
     const steady = Math.max(-60, Math.min(60, biasMs));
     const rhythm = mode === "tempo" && this.offs.length ? (100 * this.offs.reduce((s, d) => s + Math.max(0, Math.min(1, 1 - (Math.abs(d - steady * 0.5) - 35) / (WINDOW - 35))), 0)) / this.offs.length : null;
     const dynamics = this.dynamicsScore(), pedal = this.pedalScore(range);
-    const score = accuracy * (rhythm === null ? 1 : 0.72) + (rhythm ?? 0) * (rhythm === null ? 0 : 0.28);
+    const mean = (l: { v: number }[], least: number) => (l.length < least ? null : round((100 * l.reduce((s, x) => s + x.v, 0)) / l.length));
+    const length = mean(this.touches, 8), joined = mean(this.touches.filter((x) => x.art === "joined"), 4), short = mean(this.touches.filter((x) => x.art === "short"), 4);
+    // The right notes in time are most of it; letting them go too soon also shows.
+    const notes = accuracy * (rhythm === null ? 1 : 0.72) + (rhythm ?? 0) * (rhythm === null ? 0 : 0.28), score = length === null ? notes : notes * 0.9 + Math.min(length, accuracy) * 0.1;
     const whole = total >= this.expected.length * 0.98;
     const stars = !whole || !total ? 0 : starsOf(score);
     return {
       mode, hands, speed, from: range.from, to: range.to, total, hit, missed, wrong: this.wrong,
-      accuracy: round(accuracy), rhythm: rhythm === null ? null : round(rhythm), dynamics, pedal, score: round(score), stars, whole: whole && total > 0 && range.from === 0 && range.to === this.model.measures.length - 1, span,
+      accuracy: round(accuracy), rhythm: rhythm === null ? null : round(rhythm), dynamics, pedal, length, joined, short, score: round(score), stars, whole: whole && total > 0 && range.from === 0 && range.to === this.model.measures.length - 1, span,
       biasMs: Math.round(biasMs), bars: [...bars.values()].sort((a, b) => a.written - b.written), seconds: Math.round(seconds),
     };
   }
@@ -216,9 +238,21 @@ export class Judge {
     if (marks.length < 3 || !this.pedalSeen.some((p) => p.down) || this.options.mode === "wait") return null;
     const ms = (q: number) => { const t = this.model.tempo; let i = 0; while (i + 1 < t.length && t[i + 1].q <= q) i++; return t[i].ms + ((q - t[i].q) * 60000) / t[i].bpm; };
     const downs = this.pedalSeen.filter((p) => p.down);
-    const ok = marks.filter((p) => downs.some((d) => Math.abs(d.ms - ms(p.q)) / this.options.speed < 350)).length;
-    return round((100 * ok) / marks.length);
+    const near = (list: { ms: number }[], q: number) => list.some((d) => Math.abs(d.ms - ms(q)) / this.options.speed < 350);
+    // Letting it go matters as much as pressing it: that is what keeps one harmony from running into the next.
+    const lifts = this.model.pedal.filter((p) => !p.down && p.q > a && p.q <= b), ups = this.pedalSeen.filter((p) => !p.down);
+    const ok = marks.filter((p) => near(downs, p.q)).length + lifts.filter((p) => near(ups, p.q)).length;
+    return round((100 * ok) / (marks.length + lifts.length));
   }
+}
+/** How well a note was held, from 0 to 1, for what the page asks. Null when it is too short to tell. */
+export function held(art: ScoreNote["art"], ms: number, written: number, speed: number): number | null {
+  const real = written / speed, part = ms / written, ramp = (x: number, none: number, all: number) => Math.max(0, Math.min(1, (x - none) / (all - none)));
+  if (art === "short") return real < 220 ? null : ramp(part, 1, 0.65);
+  if (real < 180) return null;
+  const enough = art === "joined" ? ramp(part, 0.45, 0.85) : art === "held" ? ramp(part, 0.4, 0.8) : ramp(part, 0.2, 0.6);
+  // Left down well into what follows, it blurs.
+  return part > 1 && (ms - written) / speed > 220 ? Math.min(enough, ramp(part, 2.6, 1.4)) : enough;
 }
 const round = (x: number) => Math.round(x * 10) / 10;
 function correlation(a: number[], b: number[]) {
@@ -242,7 +276,7 @@ export function recommend(results: PracticeResult[], writtenMeasures: number, ha
   const out: Suggestion[] = [], err = new Array<number>(writtenMeasures).fill(0), seen = new Array<number>(writtenMeasures).fill(0);
   results.slice(0, 6).forEach((r, age) => {
     const w = 0.65 ** age;
-    for (const b of r.bars) if (b.written < writtenMeasures && b.total + b.wrong > 0) { err[b.written] += w * Math.min(1, (b.total - b.hit + b.wrong) / Math.max(1, b.total)); seen[b.written] += w; }
+    for (const b of r.bars) if (b.written < writtenMeasures && b.total + b.wrong > 0) { err[b.written] += w * Math.min(1, (b.total - b.hit + b.wrong + 0.35 * (b.off ?? 0)) / Math.max(1, b.total)); seen[b.written] += w; }
   });
   const rate = err.map((e, i) => (seen[i] ? e / seen[i] : 0));
   let best = { from: 0, to: 0, v: 0 };

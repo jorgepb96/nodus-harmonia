@@ -19,6 +19,8 @@ export interface ScoreNote {
   /** 1 to 5: the printed finger, or the one worked out. */
   finger?: number;
   grace?: boolean;
+  /** How it is to be touched, when the page says so: short, held in full, or joined to the next under a slur. */
+  art?: "short" | "held" | "joined";
   /** An ornament written on it, and how many semitones away its neighbours are in the key. */
   orn?: { kind: "trill" | "mordent" | "upper" | "turn"; up: number; down: number };
   /** Keys that belong to it besides its own: those of its ornament and its grace notes. Playing them is never a mistake. */
@@ -81,7 +83,8 @@ export function readMei(mei: string) {
   let natural = 0, noteId: string | undefined;
   const measures: { id: string; label: string; beats: number; unit: number; dyn: [number, number, number][]; ped: [number, boolean][]; hair: { from: number; bars: number; to: number; up: boolean }[]; pace: [number, Pace][] }[] = [];
   const orn = new Map<string, NonNullable<ScoreNote["orn"]>["kind"]>(), holds = new Set<string>(), place = new Map<string, { step: number; key: number }>(); let keyNow = 0;
-  const staves = new Set<number>();
+  const staves = new Set<number>(), art = new Map<string, "short" | "held">(), slurs: [string, string][] = []; let chordNotes: string[] | undefined, chordArt: "short" | "held" | undefined;
+  const artOf = (s: string | undefined) => (s === undefined ? undefined : /stacc|spicc/.test(s) ? "short" as const : /ten/.test(s) ? "held" as const : undefined);
   let staff = 0, beats = 4, unit = 4, key: number | undefined, chordGrace = false, chordStaff: number | undefined;
   let cur: (typeof measures)[number] | undefined;
   const re = /<(\/?)([\w:]+)((?:\s[^<>]*?)?)(\/?)>([^<]*)/g;
@@ -91,7 +94,7 @@ export function readMei(mei: string) {
     const [, close, name, tag, empty, text] = m;
     if (close) {
       if (name === "note") noteId = undefined;
-      if (name === "chord") { chordGrace = false; chordStaff = undefined; }
+      if (name === "chord") { chordGrace = false; chordStaff = undefined; chordNotes = undefined; chordArt = undefined; }
       if (name === "dynam" && inDynam && cur) {
         const word = inDynam.text.trim().split(/\s+/)[0]?.toLowerCase();
         if (word in DYNAMICS) cur.dyn.push([inDynam.t, inDynam.staff, DYNAMICS[word]]);
@@ -123,12 +126,13 @@ export function readMei(mei: string) {
         measures.push(cur);
         break;
       case "staff": staff = Number(attr(tag, "n")); break;
-      case "chord": chordGrace = attr(tag, "grace") !== undefined; chordStaff = Number(attr(tag, "staff")) || undefined; break;
+      case "chord": chordGrace = attr(tag, "grace") !== undefined; chordStaff = Number(attr(tag, "staff")) || undefined; chordNotes = empty ? undefined : []; chordArt = artOf(attr(tag, "artic")); break;
       case "note": {
         const id = attr(tag, "xml:id");
         if (!id) break;
         staffOf.set(id, Number(attr(tag, "staff")) || chordStaff || staff);
         if (chordGrace || attr(tag, "grace") !== undefined) grace.add(id);
+        chordNotes?.push(id); { const a = artOf(attr(tag, "artic")) ?? chordArt; if (a) art.set(id, a); }
         const step = STEP[attr(tag, "pname") ?? ""], oct = Number(attr(tag, "oct.ges") ?? attr(tag, "oct"));
         noteId = undefined;
         if (step === undefined || !Number.isFinite(oct)) break;
@@ -142,6 +146,8 @@ export function readMei(mei: string) {
         if (noteId && a !== undefined) pitchOf.set(noteId, natural + (ACCID[a] ?? 0));
         break;
       }
+      case "artic": { const a = artOf(attr(tag, "artic")); if (!a) break; if (noteId) art.set(noteId, a); else if (chordNotes) { chordArt = a; for (const id of chordNotes) art.set(id, a); } break; }
+      case "slur": { const a = attr(tag, "startid")?.slice(1), b = attr(tag, "endid")?.slice(1); if (a && b) slurs.push([a, b]); break; }
       case "dynam":
         inDynam = { t: Number(attr(tag, "tstamp") ?? 1), staff: Number(attr(tag, "staff") ?? 1), text };
         break;
@@ -160,7 +166,7 @@ export function readMei(mei: string) {
       }
     }
   }
-  return { orn, holds, place, performed: /<persName[^>]*role="performance"/.test(mei), staffOf, grace, pitchOf: /\strans\.(semi|diat)="(?!0")/.test(mei) ? new Map<string, number>() : pitchOf, measures, staves: [...staves].filter(Boolean).sort((a, b) => a - b), key: key ?? 0 };
+  return { art, slurs, orn, holds, place, performed: /<persName[^>]*role="performance"/.test(mei), staffOf, grace, pitchOf: /\strans\.(semi|diat)="(?!0")/.test(mei) ? new Map<string, number>() : pitchOf, measures, staves: [...staves].filter(Boolean).sort((a, b) => a - b), key: key ?? 0 };
 }
 
 type Pace = "slower" | "faster" | "back";
@@ -206,6 +212,7 @@ export function buildModel(timemap: TimemapEntry[], mei: string, pitch: (id: str
       if (!Number.isFinite(p) || p < 21 || p > 108) continue;
       const n: ScoreNote = { id: b, q: e.qstamp, dq: 0, ms: e.tstamp, dms: 0, midi: p, hand: handOf(info.staffOf.get(b) ?? 1), m: Math.max(0, measures.length - 1), vel: 74 };
       if (info.grace.has(b)) n.grace = true;
+      const touch = info.art.get(b); if (touch) n.art = touch;
       const kind = info.orn.get(b), at = info.place.get(b); if (kind && at) n.orn = { kind, ...neighbours(at, p) };
       notes.push(n); open.set(id, n);
     }
@@ -219,6 +226,7 @@ export function buildModel(timemap: TimemapEntry[], mei: string, pitch: (id: str
     while (k < dyn.length && dyn[k].q <= n.q + 1e-6) v = dyn[k++].v;
     n.vel = Math.min(124, v + (n.hand === "R" ? 4 : -4));
   }
+  joined(notes, info.slurs);
   adorned(notes);
   const playable = dedupe(notes.filter((n) => n.dq > 0 || n.grace));
   trueMeter(measures, total(notes, timemap));
@@ -241,6 +249,15 @@ function hairpins(written: Written["measures"], played: ScoreMeasure[], dyn: { q
     for (let q = a + 0.5; q <= b + 1e-6; q += 0.5) if (!next || q < next.q - 1e-6) steps.push({ q, staff: 0, v: from + ((to - from) * (q - a)) / (b - a) });
   } });
   dyn.push(...steps); dyn.sort((x, y) => x.q - y.q);
+}
+/** Under a slur each note reaches the next; the last one may be let go. */
+function joined(notes: ScoreNote[], slurs: [string, string][]) {
+  if (!slurs.length) return;
+  const at = new Map<string, ScoreNote[]>(); for (const n of notes) { const l = at.get(n.id); if (l) l.push(n); else at.set(n.id, [n]); }
+  for (const [a, b] of slurs) for (const from of at.get(a) ?? []) {
+    const to = at.get(b)?.find((n) => n.q > from.q && n.q - from.q < 40); if (!to) continue;
+    for (let i = notes.indexOf(from); i < notes.length && notes[i].q < to.q - 1e-6; i++) if (notes[i].hand === from.hand && !notes[i].art && !notes[i].grace) notes[i].art = "joined";
+  }
 }
 /** The keys that go with a note: its ornament and the small notes before it. */
 function adorned(notes: ScoreNote[]) {
