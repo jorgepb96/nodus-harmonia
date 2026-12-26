@@ -46,6 +46,16 @@ scripts/library/ construcción de la biblioteca (no viaja con la app)
 - **Sincronización** (`electron/sync.ts`, `merge.ts`, `mdns.ts`): Bonjour para encontrarse, X25519 con un código de seis cifras para emparejarse y AES-256-GCM para lo demás. Se unen datos, no copias: gana el cambio más reciente y los minutos se suman por dispositivo. El móvil despierto se queda en la línea (`wait`): cuando algo cambia en el ordenador, o al pulsar el botón de sincronizar, este le avisa y el móvil viene. Se puede emparejar desde la bienvenida.
 - **iPhone y iPad** (`ios/`): la edición web dentro de una app nativa, con el mismo almacén. WebKit no tiene Web MIDI: `Midi.swift` lleva CoreMIDI (USB y Bluetooth) a la página y `src/web/midi.ts` lo ofrece con la misma forma que el navegador, así que `MidiHub` no cambia. Los textos de la ficha y de TestFlight están en `ios/store/`. Cada subida a Apple necesita un número de compilación nuevo en `ios/project.yml`. iOS manda el sonido a un piano USB en cuanto se enchufa y ofrece además una sesión MIDI de red que no es ningún piano: `Midi.swift` descarta la segunda y, si el sonido se pide en el dispositivo, lo devuelve al altavoz. Cada cambio de salida puede parar el reloj del `AudioContext` sin decirlo; `Synth.mend` lo nota y lo reabre.
 
+## Interpretar, anotar e improvisar
+
+- **Modo partitura** (`src/screens/Stage.tsx`): páginas grabadas una vez y fijas. Los fallos se guardan mientras se toca y se dibujan al final.
+- **Interpretación libre** (`src/engine/follow.ts`): `Follower` sigue por dónde va quien toca para pasar la página, sin juzgar. Al acabar, `readPerformance` compara las notas y calcula el tempo de cada compás. No hay margen de tiempo: el rubato no cuenta como fallo.
+- **Margen de ritmo**: depende del tempo y de la figura. El ritmo es un requisito para dominar una pieza. El pedal tiene tres estados: usado, no usado y sin poder evaluarse, este último cuando nunca ha llegado una señal de pedal de ese piano.
+- **Anotaciones** (`shared/annotations.ts`, `src/engine/pencil.ts`): se atan a compases y notas de la obra, no a su posición en pantalla, y se sincronizan como el resto. Los compases difíciles vuelven con intervalos crecientes.
+- **PDF** (`src/paper.ts`, `src/engine/pdf.ts`): se genera en el dispositivo. `src/music/rights.ts` decide según la licencia de la edición: permitido, preguntar o no. La procedencia y la licencia van al pie.
+- **Grabaciones** (`shared/performances.ts`): notas y pedal, no sonido. Se conservan las 20 últimas de cada pieza y salen como archivo MIDI.
+- **Improvisar** (`src/music/jams.ts`, `src/engine/jam.ts`): los acompañamientos son recetas propias (acordes, ritmo y escala) que se transportan a cualquier tono. El reproductor programa tiempo a tiempo para cambiar de tono o de tempo sin perder el pulso.
+
 ## MIDI
 
 Con el sonido solo en el dispositivo, `MidiHub.local(false)` manda Local Control (CC 122) a 0 para que el piano no suene por su cuenta, y a 127 al cambiar de salida, soltar el puerto o cerrar la app.
@@ -72,3 +82,5 @@ Ventana sin Node, con aislamiento, sandbox y política de contenido. Los canales
 Más detalle en [pruebas](pruebas.md).
 
 **El piano de todas estas pruebas es simulado.** No dicen nada de un cable, un controlador o un teclado reales; eso se anota aparte en la [hoja de ruta](hoja-de-ruta.md).
+
+En cada PR, siete máquinas de Linux se reparten todos los recorridos (`SHARD=k/n`) y cada sistema ejecuta, con la app instalada, los que dependen de él: ventanas, archivos, MIDI, micrófono y sonido. Al publicar solo se comprueba que cada paquete firmado se instala, arranca, deja practicar y suena, porque el código ya ha pasado. Una vez por semana todos los recorridos se ejecutan en todos los sistemas.

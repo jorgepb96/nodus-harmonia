@@ -5,7 +5,7 @@ import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { build } from "esbuild";
 const root = path.resolve(import.meta.dirname, ".."), dir = path.join(root, "public/library"), catalog = JSON.parse(fs.readFileSync(path.join(dir, "catalog.json"), "utf8")), only = process.argv.slice(2);
-const all = catalog.works.flatMap((work) => work.versions.map((version) => ({ work, version }))), items = only.length ? all.filter((x) => only.some((w) => x.work.id.includes(w) || x.version.id === w)) : all, failures = [];
+const all = catalog.works.flatMap((work) => work.versions.map((version) => ({ work, version }))), [part, parts] = (process.env.SHARD ?? "1/1").split("/").map(Number), chosen = only.length ? all.filter((x) => only.some((w) => x.work.id.includes(w) || x.version.id === w)) : all, items = [...chosen].sort((a, b) => b.version.notes - a.version.notes).filter((_, i) => i % parts === part - 1), failures = [];
 const files = fs.readdirSync(path.join(dir, "scores")), ids = new Set(all.map((x) => x.version.id));
 if (ids.size !== all.length) failures.push("the catalogue repeats a score"); if (new Set(catalog.works.map((w) => w.id)).size !== catalog.works.length) failures.push("the catalogue repeats a work");
 for (const f of files) if (!ids.has(f.replace(/\.mxl$/, ""))) failures.push(`${f} is not in the catalogue`);

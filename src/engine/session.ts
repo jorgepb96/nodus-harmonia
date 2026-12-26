@@ -20,6 +20,8 @@ export interface SessionOptions {
   /** The tempo follows how it is going. */
   adaptive: boolean;
   latencyMs: number; graceMs: number;
+  /** This piano has been heard to have a pedal. */
+  hasPedal: boolean;
 }
 export interface SessionHooks {
   onJudge?(e: JudgeEvent): void;
@@ -29,7 +31,7 @@ export interface SessionHooks {
   onSpeed?(speed: number): void;
   onState?(): void;
 }
-export const DEFAULT_SESSION: SessionOptions = { mode: "wait", hands: ["R", "L"], speed: 1, range: null, accompany: true, metronome: false, loop: false, countIn: true, adaptive: true, latencyMs: 0, graceMs: 0 };
+export const DEFAULT_SESSION: SessionOptions = { mode: "wait", hands: ["R", "L"], speed: 1, range: null, accompany: true, metronome: false, loop: false, countIn: true, adaptive: true, latencyMs: 0, graceMs: 0, hasPedal: false };
 
 export class PracticeSession {
   readonly player: Player;
@@ -73,13 +75,14 @@ export class PracticeSession {
     if (o.speed !== undefined && this.judge) this.judge.options.speed = o.speed;
     if (o.latencyMs !== undefined && this.judge) this.judge.options.latencyMs = o.latencyMs;
     if (o.graceMs !== undefined && this.judge) this.judge.options.graceMs = o.graceMs;
+    if (o.hasPedal !== undefined && this.judge) this.judge.options.hasPedal = o.hasPedal;
     this.configure();
     if (fresh && was) this.start();
     this.hooks.onState?.();
   }
   private newJudge() {
     const o = this.options;
-    return new Judge(this.model, { mode: o.mode === "wait" ? "wait" : "tempo", hands: o.hands, range: o.range ?? undefined, speed: o.speed, latencyMs: o.latencyMs, graceMs: o.graceMs });
+    return new Judge(this.model, { mode: o.mode === "wait" ? "wait" : "tempo", hands: o.hands, range: o.range ?? undefined, speed: o.speed, latencyMs: o.latencyMs, graceMs: o.graceMs, hasPedal: o.hasPedal });
   }
   start() {
     if (this.running) return;
@@ -262,10 +265,10 @@ export class PracticeSession {
     this.block.bars++; this.block.bar = bar;
     if (this.block.bars < 2) return;
     const upTo = m[bar].ms, from = m[Math.max(0, bar - this.block.bars)].ms;
-    let hit = 0, total = 0;
-    for (const n of j.expected) if (n.ms >= from && n.ms < upTo - WINDOW * this.options.speed) { total++; if (["good", "early", "late"].includes(j.states.get(n)!)) hit++; }
+    let hit = 0, total = 0, off = 0;
+    for (const n of j.expected) if (n.ms >= from && n.ms < upTo - WINDOW * this.options.speed) { const s = j.states.get(n)!; total++; if (["good", "early", "late"].includes(s)) hit++; if (s === "early" || s === "late") off++; }
     if (total < 6) return;
-    const next = adaptSpeed(this.options.speed, { hit, total, wrong: this.block.wrong }, this.target);
+    const next = adaptSpeed(this.options.speed, { hit, total, wrong: this.block.wrong, off }, this.target);
     this.block = { hit: 0, total: 0, wrong: 0, bars: 0, bar };
     if (next !== this.options.speed) {
       this.options.speed = next; j.options.speed = next; this.player.set({ speed: next }); this.hooks.onSpeed?.(next);
@@ -296,7 +299,7 @@ export class PracticeSession {
     const j = this.judge, o = this.options; if (!j || !this.running || o.mode === "listen") return { now: [], soon: [] };
     if (o.mode === "wait") return { now: j.waiting.map((n) => n.midi), soon: j.steps[j.stepIndex + 1]?.notes.map((n) => n.midi) ?? [] };
     const pos = this.player.position, now: number[] = [], soon: number[] = [];
-    for (const n of j.expected) { const d = (n.ms - pos) / o.speed; if (d < -WINDOW - o.graceMs) continue; if (d > 600) break; if (j.states.get(n) !== "pending") soon.push(n.midi); else (d < WINDOW * 0.6 ? now : soon).push(n.midi); }
+    for (const n of j.expected) { const d = (n.ms - pos) / o.speed; if (d < -WINDOW - o.graceMs || d < -j.margin(n).window - o.graceMs) continue; if (d > 600) break; if (j.states.get(n) !== "pending") soon.push(n.midi); else (d < WINDOW * 0.6 ? now : soon).push(n.midi); }
     return { now, soon };
   }
   dispose() { this.reset(); this.hooks = {}; }

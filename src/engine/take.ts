@@ -14,10 +14,10 @@ export class Recorder {
   off(t: number, midi: number) { const n = this.open.get(midi); if (!n) return; this.open.delete(midi); if (this.down) this.held.add(n); else n[3] = t - n[0]; }
   pedal(t: number, down: boolean) { this.down = down; if (down) return; for (const n of this.held) n[3] = t - n[0]; this.held.clear(); }
   /** Start, key, force and length of each note in one flat list; a long silence, such as looking for a note, is cut short. */
-  end(t: number): number[] {
+  end(t: number, silence = SILENCE): number[] {
     this.pedal(t, false); for (const m of [...this.open.keys()]) this.off(t, m);
     const all = [...this.notes].sort((a, b) => a[0] - b[0]), out: number[] = []; let cut = all[0]?.[0] ?? 0, until = cut;
-    for (const [at, midi, vel, ms] of all) { if (at - until > SILENCE) cut += at - until - SILENCE; const len = Math.max(40, ms); until = Math.max(until, at + len); out.push(Math.round(at - cut), midi, Math.round(vel), Math.round(len)); }
+    for (const [at, midi, vel, ms] of all) { if (at - until > silence) cut += at - until - silence; const len = Math.max(40, ms); until = Math.max(until, at + len); out.push(Math.round(at - cut), midi, Math.round(vel), Math.round(len)); }
     return out;
   }
 }

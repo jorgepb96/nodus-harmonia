@@ -10,6 +10,8 @@ import type { ComposeRequest, Retry, Step, TutorRequest } from "./ai/music";
 import type { ModelInfo } from "./ai/reasoning";
 import type { CustomSession } from "../src/music/custom";
 import type { Review } from "./review";
+import type { Annotation, NewAnnotation } from "./annotations";
+import type { Performance } from "./performances";
 import type { People, Person } from "./profiles";
 
 export type Language = "es" | "en" | "fr" | "pt";
@@ -59,7 +61,7 @@ export interface TutorSession { id: number; at: number; model: string; goal: str
 export const AI_COLLECTION = "ai", STUDY_COLLECTION = "studies";
 export interface Progress {
   pieces: PieceState[]; lessons: LessonState[]; /** Topics of the theory already read. */ theory: { id: string; at: number }[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
-  days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
+  days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[]; notes: Annotation[];
 }
 export interface SyncPeer { device: string; name: string; /** Last time their data were joined; 0, never. */ at: number; /** Awake and on the line right now; only the computer knows. */ near?: boolean }
 /** The computer waits to be found and the phone looks for it; a browser can do neither. */
@@ -86,6 +88,16 @@ export interface Commands {
   sessionAdd: { in: { piece: string; result: PracticeResult; notes?: number[] }; out: Progress };
   /** The first whole pass of a piece and the latest one. */
   takesOf: { in: { piece: string }; out: Takes };
+  /** Pencil marks on a score. With an id, that one is changed. */
+  noteSave: { in: NewAnnotation; out: { id: string; progress: Progress } };
+  noteRemove: { in: { id: string }; out: Progress };
+  performanceAdd: { in: Pick<Performance, "piece" | "kind" | "facts"> & { notes: number[] }; out: Performance[] };
+  /** The newest first. */
+  performancesOf: { in: { piece: string }; out: Performance[] };
+  performanceRead: { in: { id: string }; out: number[] };
+  performanceRemove: { in: { id: string }; out: Performance[] };
+  /** Hands a file to the player, who says where it goes. Null when they think better of it. */
+  fileSave: { in: { name: string; data: Uint8Array }; out: string | null };
   levelsSet: { in: { levels: Record<string, number> }; out: Progress };
   pathOf: { in: { piece: string }; out: Attempt[] };
   sightLog: { in: void; out: SightEntry[] };

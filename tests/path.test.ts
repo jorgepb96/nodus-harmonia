@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { doneSteps, mastered, masteryOf, nextStep, pathOf, sectionsOf, type Attempt } from "../src/engine/path";
+import { doneSteps, mastered, meets, masteryOf, nextStep, pathOf, sectionsOf, type Attempt } from "../src/engine/path";
 import { STARTERS } from "../src/music/starters";
 import { pickSight, sightNow, stepFor, weekOf, weeksOf, type SightEntry } from "../src/engine/sight";
 
@@ -24,9 +24,14 @@ test("one hand has no steps of its own, and playing it all in time needs nothing
   const p = pathOf(8, 1); assert.deepEqual(p.map((s) => s.id), ["listen", "0b", "1b", "1j", "w60", "w80", "w100", "alone"]);
   assert.equal(nextStep(p, doneSteps(p, [did({ hands: "L", to: 7, mode: "tempo" })], 1))?.id, "alone");
 });
+test("the steps in time also ask for the rhythm", () => {
+  const path = pathOf(16, 2), w = path.find((s) => s.id === "w80")!, last = path.at(-1)!, it = did({ mode: "tempo", speed: 1, accuracy: 96, goodMs: 65, alone: true });
+  assert.ok(!meets(w, { ...it, rhythm: 60 }, 2)); assert.ok(meets(w, { ...it, rhythm: 75 }, 2)); assert.ok(!meets(last, { ...it, rhythm: 75 }, 2)); assert.ok(meets(last, { ...it, rhythm: 88 }, 2));
+});
 test("guided, in time and alone are three different things", () => {
   const m = masteryOf([did({ accuracy: 99 }), did({ hands: "R", accuracy: 100 }), did({ mode: "tempo", speed: 0.7, accuracy: 96 }), did({ mode: "tempo", speed: 1, accuracy: 88 }), did({ mode: "tempo", from: 2, accuracy: 100 })], 16, 2);
   assert.deepEqual(m, { guided: 99, tempo: { accuracy: 88, speed: 1 }, alone: null }); assert.equal(mastered(m.tempo), false); assert.ok(mastered({ accuracy: 92, speed: 1 })); assert.ok(!mastered({ accuracy: 100, speed: 0.8 }));
+  assert.ok(!mastered({ accuracy: 100, speed: 1, rhythm: 60, goodMs: 65 }), "without the beat it is not mastered"); assert.ok(mastered({ accuracy: 95, speed: 1, rhythm: 90, goodMs: 65 })); assert.ok(mastered({ accuracy: 95, speed: 1, rhythm: 60 }), "saved before the rhythm counted");
 });
 const day = (s: string) => new Date(`${s}T12:00:00`).getTime(), entry = (week: string, n: number, score: number, level = 3): SightEntry => ({ piece: `p${n}`, at: n, score, accuracy: score, rhythm: score, week, n, level, from: 0, to: 7 });
 test("weeks are counted from Monday, across the turn of the year", () => { assert.equal(weekOf(day("2026-12-27")), "2026-W52"); assert.equal(weekOf(day("2026-12-28")), "2026-W53"); assert.equal(weekOf(day("2027-01-03")), "2026-W53"); assert.equal(weekOf(day("2027-01-04")), "2027-W01"); });

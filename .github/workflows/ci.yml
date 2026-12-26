@@ -5,6 +5,9 @@ name: CI
 # run appears beside a release.
 on:
   pull_request:
+  # Once a week every flow runs on every system. It blocks nothing.
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -25,7 +28,7 @@ concurrency:
   group: ci-${{ inputs.ref || github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Typecheck, lint and the scores read only the sources: once is enough.
+  # Typecheck and lint read only the sources: once is enough.
   static:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -37,8 +40,52 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run lint
-      # Every score of the library, opened and played whole by a simulated pupil.
+  # Every score of the library, opened and played whole by a simulated pupil.
+  scores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts
       - run: npm run test:scores
+        env:
+          SHARD: ${{ matrix.shard }}
+          WORKERS: "4"
+  # Every desktop flow, shared among several machines. Most of them, such as
+  # the lessons, do the same on any system; what does not runs in «desktop».
+  flows:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/7, 2/7, 3/7, 4/7, 5/7, 6/7, 7/7]
+    env:
+      HARMONIA_DISABLE_UPDATES: "1"
+      WORKERS: "2"
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: ./.github/actions/install-dependencies
+        with: { os: ubuntu-22.04 }
+      - run: npm run build
+      - run: xvfb-run -a npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: flows-${{ strategy.job-index }}-${{ github.sha }}
+          path: test-results/e2e/FAIL-*.png
+          if-no-files-found: ignore
   desktop:
     timeout-minutes: 90
     strategy:
@@ -59,16 +106,19 @@ jobs:
         with: { os: "${{ matrix.os }}" }
       - run: npm test
       - run: npm run build
-      # On pull requests, and as a release's quality gate (inputs.ref), every
-      # desktop flow runs once, on the installed package below. Started by
-      # hand, they also run from source first and on every package format.
-      - if: github.event_name != 'pull_request' && !inputs.ref
+      # On pull requests, and as a release's quality gate (inputs.ref), the
+      # installed package runs what depends on the system; Intel shares its
+      # code with Apple silicon and only has to start and work. Once a week it
+      # runs every flow. Started by hand, they also run from source first and
+      # on every package format.
+      - if: github.event_name == 'workflow_dispatch' && !inputs.ref
         run: ${{ matrix.target == 'linux' && 'xvfb-run -a ' || '' }}npm run test:desktop:all
       - run: npx electron-builder --${{ matrix.target }} --${{ matrix.arch }} --config build/electron-builder.cjs --publish never
       - name: Install and exercise current packages
         run: ${{ matrix.target == 'linux' && 'xvfb-run -a ' || '' }}node scripts/packaged-e2e.mjs
         env:
-          HARMONIA_PACKAGED_SMOKE: ${{ (github.event_name == 'pull_request' || inputs.ref) && '1' || '0' }}
+          HARMONIA_PACKAGED_SMOKE: ${{ (github.event_name != 'workflow_dispatch' || inputs.ref) && '1' || '0' }}
+          HARMONIA_PACKAGED_PRIMARY: ${{ (github.event_name == 'pull_request' || inputs.ref) && (matrix.os == 'macos-15-intel' && 'launch' || 'system') || 'all' }}
       - run: node scripts/artifact-manifest.mjs release
       - uses: actions/upload-artifact@v7
         if: always()
@@ -92,7 +142,7 @@ jobs:
   # and the repository automation (CLA and PR checks) still behaves.
   test:
     if: always()
-    needs: [static, desktop]
+    needs: [static, scores, flows, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -105,4 +155,6 @@ jobs:
       - name: Every platform passed
         run: |
           test "${{ needs.static.result }}" = success
+          test "${{ needs.scores.result }}" = success
+          test "${{ needs.flows.result }}" = success
           test "${{ needs.desktop.result }}" = success

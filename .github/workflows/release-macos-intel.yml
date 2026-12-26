@@ -168,6 +168,7 @@ jobs:
         run: node scripts/packaged-e2e.mjs
         env:
           HARMONIA_PACKAGED_SMOKE: "1"
+          HARMONIA_PACKAGED_PRIMARY: launch
       # The release says whether a pull request's CI, which includes Intel,
       # already passed on these exact files. If not, or when started any other
       # way, the source checks run here.

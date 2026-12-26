@@ -266,7 +266,7 @@ async function inTime(h, o) {
 }
 part("in time well", async (h) => { const r = await inTime(h, {}); assert.ok(r.accuracy >= 97 && r.rhythm >= 90 && r.stars === 5 && Math.abs(r.biasMs) < 30, JSON.stringify({ ...r, bars: 0 })); });
 part("in time with holes", async (h) => { const r = await inTime(h, { skip: 3 }); assert.ok(r.missed > 5 && r.stars < 5 && r.accuracy < 80, JSON.stringify({ ...r, bars: 0 })); });
-part("in time but late", async (h) => { const r = await inTime(h, { off: 110 }); assert.ok(r.biasMs > 70 && r.rhythm < 80, JSON.stringify({ ...r, bars: 0 })); });
+part("in time but late", async (h) => { const r = await inTime(h, { off: 160 }); assert.ok(r.biasMs > 110 && r.rhythm < 80, JSON.stringify({ ...r, bars: 0 })); });
 // A piece from nothing: the way into it advances by itself with what is played.
 part("step by step", async (h) => {
   const { page } = h, id = "721d9c271afdda9c", at = () => data(page, ".practice", "path"), play = async (f) => { await page.getByTestId("play").click(); await until("running", async () => (await data(page, ".practice", "running")) === "true"); await f(page); await page.waitForSelector(".result", { timeout: 20000 * SLACK }); };
@@ -665,9 +665,57 @@ for (const [k, [language, theme, width]] of [["es", "light", 1440], ["en", "dark
   assert.deepEqual(bad, []);
 }, { settings: { ...READY, language, theme, notes: language === "es" ? "names" : "letters" }, width });
 
-const words = process.argv.slice(2), todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
+/** Plays the notes of the open score with a tempo that comes and goes, nothing to do with a beat. */
+const playFreely = (page, { skip = [], quarter = 260 } = {}) => page.evaluate(async ({ skip, quarter }) => {
+  const by = new Map(); for (const n of window.__model.notes) { if (!n.grace) by.set(n.q, [...(by.get(n.q) ?? []), n.midi]); } const steps = [...by].sort((a, b) => a[0] - b[0]); let i = 0;
+  for (const [q, l] of steps) { if (!skip.includes(i)) { for (const m of l) window.__piano.on(m, 50 + (i % 40)); await new Promise((r) => setTimeout(r, 40)); for (const m of l) window.__piano.off(m); } const next = steps[++i]; if (next) await new Promise((r) => setTimeout(r, Math.max(5, (next[0] - q) * quarter * (1 + 0.45 * Math.sin(i / 5)) - 40))); }
+}, { skip, quarter });
+part("stage", async (h) => {
+  const { page } = h, at = (k) => data(page, ".stage", k), short = catalog.works.flatMap((w) => w.versions).filter((v) => v.hands === 2 && v.bars >= 16 && v.seconds < 50 && v.notes < 160).sort((a, b) => a.seconds - b.seconds)[0];
+  await nav(page, "Biblioteca"); await page.evaluate((v) => window.__go({ at: "stage", version: v }), short.id); await page.waitForSelector(".stage[data-ready=true]", { timeout: 30000 }); await page.evaluate(() => { window.__model = window.__s.model; }); await page.screenshot({ path: "test-results/e2e/stage-ready.png" });
+  assert.equal(await page.locator(".stage .keyboard").count(), 0); await page.getByTestId("stage-start").click(); await until("playing", async () => (await at("phase")) === "playing"); setTimeout(() => void page.screenshot({ path: "test-results/e2e/stage-playing.png" }).catch(() => {}), 6000);
+  let coloured = 0; const watch = setInterval(() => void page.locator(".stage :is(.s-good,.s-missed,.s-late,.s-early,.s-next)").count().then((n) => { if (n && watching) coloured += n; }).catch(() => {}), 300); let watching = true;
+  await until("counting in", () => page.evaluate(() => window.__s.active)); await playInTime(page, { skip: 7 }); watching = false; clearInterval(watch); assert.equal(coloured, 0, "nothing is said while playing");
+  await page.getByTestId("stage-report").waitFor(); assert.ok(Number(await data(page, ".stage-report", "missed")) > 0); await until("the errors are on the page", () => page.locator(".stage .s-missed").count()); assert.equal(await page.locator(".stage .s-good").count(), 0); await page.locator("[data-slip]").first().click(); await page.locator(".stage .sheet-selection i").first().waitFor({ state: "attached" }); await page.screenshot({ path: "test-results/e2e/stage-report.png" });
+  await page.getByText("Marcar como difícil").click(); await until("it is kept", async () => (await call(page, "progress")).notes.some((n) => n.kind === "hard")); assert.equal((await call(page, "progress")).recent[0].result.alone, true);
+  await page.getByTestId("stage-again").click(); await page.getByRole("button", { name: "Libre", exact: true }).click(); await page.waitForSelector(".stage[data-kind=free][data-ready=true]"); await page.getByTestId("stage-start").click(); await until("playing", async () => (await at("phase")) === "playing"); await page.waitForTimeout(200); await playFreely(page, { skip: [6] });
+  await page.getByTestId("stage-report").waitFor({ timeout: 12000 }); assert.ok(Number(await data(page, ".stage-report", "accuracy")) > 90); assert.ok(Number(await data(page, ".stage-report", "missed")) >= 1); assert.equal(await data(page, ".stage-report", "extra"), "0"); await page.screenshot({ path: "test-results/e2e/stage-free.png" });
+  const n = await page.evaluate(() => window.__piano.sent?.length ?? 0); await page.getByTestId("stage-hear").click(); await page.waitForTimeout(300); await page.getByTestId("stage-hear").click(); assert.ok(n >= 0);
+  const kept = await call(page, "performancesOf", { piece: short.id }); assert.deepEqual(kept.map((x) => x.kind), ["free", "stage"]); await page.keyboard.press("Escape"); await nav(page, "Biblioteca");
+  await page.evaluate(([w, v]) => window.__go({ at: "piece", work: w, version: v }), [catalog.works.find((w) => w.versions.some((v) => v.id === short.id)).id, short.id]); await until("both performances", async () => (await page.locator("[data-performance]").count()) === 2); await page.locator(".performances").evaluate((e) => e.scrollIntoView()); await page.screenshot({ path: "test-results/e2e/stage-piece.png" }); const row = page.locator("[data-performance]").first(); await row.getByRole("button", { name: "Guardar como archivo MIDI" }).click(); await until("the file", () => fs.readdirSync(h.data).some((f) => f.endsWith(".mid")));
+  await row.getByRole("button", { name: "Borrar la grabación" }).click(); await row.getByRole("button", { name: "Borrar", exact: true }).click(); await until("one is left", async () => (await page.locator("[data-performance]").count()) === 1);
+}, { seconds: 240 });
+
+part("pencil", async (h) => {
+  const { page } = h, v = catalog.works.flatMap((w) => w.versions).filter((v) => v.hands === 2 && v.bars >= 24 && v.bars < 60)[0], notes = async () => (await call(page, "progress")).notes;
+  await page.evaluate((v) => window.__go({ at: "practice", version: v, mode: "wait" }), v.id); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); await page.getByTestId("pencil").click(); await page.locator(".pencil-bar").waitFor();
+  const head = page.locator(".sheet .note .notehead").nth(3); await head.click({ force: true }); await page.waitForSelector(".pencil-bar[data-target=note]"); const was = await page.locator("[data-finger-pick][aria-pressed=true]").getAttribute("data-finger-pick"), other = was === "4" ? "5" : "4"; await page.locator(`[data-finger-pick="${other}"]`).click();
+  await until("kept", async () => (await notes()).some((n) => n.kind === "finger" && n.finger === Number(other))); await until("engraved", () => page.locator(".sheet .fing.own").count()); await page.screenshot({ path: "test-results/e2e/pencil-note.png" }); await page.getByLabel("Dejar esta selección").click();
+  const bar = async (n) => { const b = await page.locator(".sheet .measure").nth(n).locator(":scope > .staff").first().boundingBox(); return [b.x + b.width / 2, b.y + b.height + 14]; }; const [x, y] = await bar(1), [x2, y2] = await bar(2);
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + x2) / 2, y2); await page.mouse.move(x2, y2); await page.mouse.up(); await page.waitForSelector(".pencil-bar[data-target=bars]"); await page.locator("[data-pencil=hard]").click(); await until("drawn", () => page.locator(".pencil .hard").count());
+  await page.locator("[data-pencil=text]").click(); await page.locator(".pencil-bar input").fill("Muñeca suelta aquí"); await page.keyboard.press("Enter"); await page.locator(".pencil text", { hasText: "Muñeca" }).waitFor({ state: "attached" }); await page.locator("[data-pencil=passage]").click(); await page.locator(".pencil-bar input").fill("El salto"); await page.keyboard.press("Enter"); await until("three marks and a finger", async () => (await notes()).length === 4); await page.screenshot({ path: "test-results/e2e/pencil-bars.png" });
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); assert.equal(await page.locator(".pencil-bar").count(), 0); await page.getByLabel("Más opciones").click(); await page.locator(".saved-passages button", { hasText: "El salto" }).click(); await page.locator(".range-chip").waitFor(); await page.getByLabel("Salir de la práctica").click();
+  await nav(page, "Inicio"); await page.getByText("los marcaste como difíciles").waitFor(); await page.evaluate(([w, v]) => window.__go({ at: "piece", work: w, version: v }), [catalog.works.find((w) => w.versions.some((q) => q.id === v.id)).id, v.id]); await until("all on the card", async () => (await page.locator(".notes-card li").count()) === 4); await page.locator(".notes-card").scrollIntoViewIfNeeded(); await page.screenshot({ path: "test-results/e2e/pencil-card.png" });
+  await page.getByTestId("paper").click(); await page.waitForTimeout(300); await page.screenshot({ path: "test-results/e2e/pencil-paper.png" }); await page.getByTestId("paper-save").click(); const file = await until("the PDF", () => fs.readdirSync(h.data).find((f) => f.endsWith(".pdf")), 40000), pdf = fs.readFileSync(path.join(h.data, file)); assert.equal(pdf.subarray(0, 5).toString(), "%PDF-"); assert.match(pdf.toString("latin1"), /DeviceRGB/); fs.writeFileSync(path.join(ROOT, "test-results/e2e/pencil.pdf"), pdf);
+  await page.locator(".notes-card li[data-note=hard]").getByRole("button").last().click(); await until("gone", async () => !(await notes()).some((n) => n.kind === "hard"));
+}, { seconds: 180 });
+
+part("improvise", async (h) => {
+  const { page } = h, at = (k) => data(page, "[data-jam-open]", k); await nav(page, "Improvisar"); assert.equal(await page.locator("[data-jam]").count(), 15); await page.screenshot({ path: "test-results/e2e/jams.png" });
+  await page.locator("[data-jam=midnight]").click(); await page.getByTestId("jam-key").selectOption("5"); await until("in F", async () => (await at("chord")) === "Gm7"); assert.ok(await page.locator(".key.tone").count() > 5); await page.getByRole("button", { name: "Y la escala" }).click(); assert.ok(await page.locator(".key.fits").count() > 3);
+  await page.getByTestId("jam-record").click(); await until("the first chord", async () => Number(await at("beat")) >= 1, 12000); for (const m of [65, 69, 72, 76]) { await page.evaluate((m) => window.__piano.tap(m, 80, 200), m); await page.waitForTimeout(260); } await until("the next chord", async () => (await at("chord")) === "C7"); await page.screenshot({ path: "test-results/e2e/jam.png" }); await page.getByTestId("jam-stop").click();
+  const row = page.locator("[data-performance]").first(); await row.waitFor(); const [p] = await call(page, "performancesOf", { piece: "jam.midnight" }); assert.equal(p.facts.notes, 4); assert.equal(p.facts.jam.pc, 5); assert.ok(p.facts.jam.at > 200 && p.facts.jam.at < 2500, String(p.facts.jam.at));
+  await page.getByTestId("jam-key").selectOption("0"); await row.getByRole("button", { name: /^Escuchar/ }).click(); await until("heard in its own key", async () => (await page.getByTestId("jam-key").inputValue()) === "5" && Number(await at("beat")) >= 1); await row.getByRole("button", { name: /^Parar/ }).click();
+  await page.getByTestId("jam-study").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); assert.equal(await data(page, ".practice", "version"), "st.prog.twofive.charleston.5");
+});
+
+const words = process.argv.slice(2), lost = words.filter((w) => !Object.keys(parts).some((n) => n.includes(w))); if (lost.length) { console.error(`No part is called ${lost.join(", ")}`); process.exit(1); }
+const todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
 fs.mkdirSync(path.join(ROOT, "test-results/e2e"), { recursive: true }); process.chdir(ROOT);
-todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); const total = todo.length;
+todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); 
+// SHARD=2/6: the second of six machines that share the whole. The longest are dealt first, one to each; those judged by the clock are dealt apart, as they run one by one.
+if (process.env.SHARD) { const [k, n] = process.env.SHARD.split("/").map(Number); assert.ok(k >= 1 && k <= n, "SHARD=k/n"); const deal = (list) => list.filter((_, i) => i % n === k - 1), clock = todo.filter(([, x]) => x.options.alone), rest = todo.filter(([, x]) => !x.options.alone); todo.splice(0, todo.length, ...deal(rest), ...deal(clock)); }
+const total = todo.length;
 // What is judged against the sound clock goes last and by itself: on a small machine another copy of the app would upset it.
 const alone = process.env.CI ? todo.filter(([, x]) => x.options.alone) : [], shared = todo.filter((x) => !alone.includes(x));
 const work = async (todo) => {

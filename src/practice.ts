@@ -77,7 +77,7 @@ export function usePractice(model: ScoreModel | null, asked: Partial<SessionOpti
     s.set({ ...diff, latencyMs: lat.current() });
   }, [key, latency]); // eslint-disable-line react-hooks/exhaustive-deps
   const wipe = useCallback(() => { shown.current.clear(); parts.sheet.current?.clear(); parts.board.current?.clear(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const start = useCallback(async () => { const s = session.current; if (!s || s.running) return; await synth.resume(); if (!s.active) wipe(); s.options.latencyMs = lat.current(); s.start(); }, [wipe]);
+  const start = useCallback(async () => { const s = session.current; if (!s || s.running) return; await synth.resume(); if (!s.active) wipe(); s.options.latencyMs = lat.current(); s.options.hasPedal = keys.hasPedal; s.start(); }, [wipe]);
   return useMemo(() => ({ live, session, start, wipe, pause: () => session.current?.pause(), toggle: () => (session.current?.running ? session.current.pause() : void start()), reset: () => { session.current?.reset(); wipe(); }, finish: () => session.current?.finish() ?? null, skip: () => session.current?.skip(),
     /** After a new layout the marks are put back. */
     repaint: () => { for (const [n, st] of shown.current) parts.sheet.current?.mark(n.id, st); } }), [live, start, wipe]); // eslint-disable-line react-hooks/exhaustive-deps

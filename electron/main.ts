@@ -13,6 +13,7 @@ import { Announcements } from "./announcements";
 import { updatePreferencesSchema } from "../shared/updates";
 import { firstLanguage, LANGUAGE_CODES, say } from "../shared/i18n";
 import type { Command, Commands, ImportInput, Language } from "../shared/api";
+import { NOTE_LENGTH } from "../shared/annotations";
 import { ScoreReader } from "./reader";
 import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
@@ -48,9 +49,10 @@ const id = z.string().min(1).max(120), pct = z.number().min(0).max(100).nullable
 const hands = z.array(z.enum(["R", "L"])).min(1).max(2);
 const result = z.object({
   mode: z.enum(["wait", "tempo"]), hands, speed: z.number().min(0.1).max(3), from: count, to: count, total: count, hit: count, missed: count, wrong: count,
-  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, length: pct.optional(), joined: pct.optional(), short: pct.optional(), alone: z.boolean().optional(), sight: z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/), n: z.number().int().min(1).max(3), level: z.number().min(1).max(10) }).optional(), score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
+  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, pedalState: z.enum(["judged", "unused", "silent", "guided", "few", "none"]).optional(), goodMs: z.number().min(0).max(1000).optional(), length: pct.optional(), joined: pct.optional(), short: pct.optional(), alone: z.boolean().optional(), sight: z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/), n: z.number().int().min(1).max(3), level: z.number().min(1).max(10) }).optional(), score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
   span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number(), off: count.optional() })).max(5000), seconds: z.number().min(0).max(86400),
 });
+const played = z.array(z.number().int().min(0).max(1e8)).max(80000).refine((n) => n.length % 4 === 0);
 const vol = z.number().min(0).max(1);
 /* AI: keys stay here, encrypted; the window only ever learns whether there is one. */
 const provider = z.enum(Object.keys(PROVIDERS) as [ApiProvider, ...ApiProvider[]]), modelId = z.string().min(1).max(200);
@@ -137,8 +139,22 @@ const handlers: { [K in Command]: Handler<K> } = {
   settingsGet: { schema: none, run: () => store.settings() },
   settingsSet: { schema: settings, run: (s) => { const next = store.setSettings(s); nativeTheme.themeSource = next.theme; if (s.language) menu(); return next; } },
   progress: { schema: none, run: () => store.progress() },
-  sessionAdd: { schema: z.object({ piece: id, result, notes: z.array(z.number().int().min(0).max(1e8)).max(80000).refine((n) => n.length % 4 === 0).optional() }), run: (x) => store.addSession(x.piece, x.result, x.notes) },
+  sessionAdd: { schema: z.object({ piece: id, result, notes: played.optional() }), run: (x) => store.addSession(x.piece, x.result, x.notes) },
   takesOf: { schema: z.object({ piece: id }), run: (x) => store.takesOf(x.piece) },
+  noteSave: { schema: z.object({ id: id.optional(), piece: id, kind: z.enum(["hard", "text", "passage", "finger"]), from: count, to: count, text: z.string().trim().min(1).max(NOTE_LENGTH).optional(), note: z.string().max(60).optional(), finger: z.number().int().min(1).max(5).optional() }).refine((x) => x.from <= x.to), run: (x) => store.noteSave(x) },
+  noteRemove: { schema: z.object({ id }), run: (x) => store.noteRemove(x.id) },
+  performanceAdd: { schema: z.object({ piece: id, kind: z.enum(["free", "stage", "jam"]), notes: played, facts: z.object({ seconds: z.number().min(0).max(86400), notes: count, accuracy: z.number().min(0).max(100).optional(), bpm: z.number().min(0).max(2000).optional(), jam: z.object({ id: z.string().max(60), pc: z.number().int().min(0).max(11), bpm: z.number().min(20).max(400), part: z.string().max(20), at: z.number() }).optional() }) }), run: (x) => store.performanceAdd(x) },
+  performancesOf: { schema: z.object({ piece: id }), run: (x) => store.performancesOf(x.piece) },
+  performanceRead: { schema: z.object({ id }), run: (x) => store.performanceRead(x.id) },
+  performanceRemove: { schema: z.object({ id }), run: (x) => store.performanceRemove(x.id) },
+  fileSave: {
+    schema: z.object({ name: z.string().min(1).max(200), data: z.instanceof(Uint8Array).refine((b) => b.length > 0 && b.length <= 200e6) }),
+    run: async ({ name, data }) => {
+      const base = path.basename(name), ext = /\.(pdf|mid)$/i.exec(base)?.[1].toLowerCase(); if (!ext) throw new Error("Ese tipo de archivo no se puede guardar.");
+      const file = TESTS && process.env.HARMONIA_E2E_SAVE ? path.join(process.env.HARMONIA_E2E_SAVE, base) : (await dialog.showSaveDialog(win!, { defaultPath: path.join(app.getPath("documents"), base), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })).filePath;
+      if (!file) return null; fs.writeFileSync(file, data); return file;
+    },
+  },
   levelsSet: { schema: z.object({ levels: z.record(z.string().max(20), z.number().min(0).max(10)) }), run: (x) => store.levelsSet(x.levels) },
   pathOf: { schema: z.object({ piece: id }), run: (x) => store.pathOf(x.piece) },
   sightLog: { schema: none, run: () => store.sightLog() },
@@ -230,7 +246,7 @@ const handlers: { [K in Command]: Handler<K> } = {
 // A window belongs to the profile it was opened with. What it still says after a change is not written in somebody else's data.
 ipcMain.on("harmonia:profile", (event) => { event.returnValue = profiles.active; });
 /** What changes the data that a linked phone or tablet also has. */
-const PLAYED = new Set<Command>(["settingsSet", "sessionAdd", "levelsSet", "pieceSet", "lessonDone", "theoryRead", "lessonsKnown", "exerciseDone", "importAdd", "importRemove", "collectionSave", "collectionRemove", "collectionPut", "tutorAdd", "tutorSet", "tutorRemove"]);
+const PLAYED = new Set<Command>(["settingsSet", "sessionAdd", "levelsSet", "pieceSet", "lessonDone", "theoryRead", "lessonsKnown", "exerciseDone", "importAdd", "importRemove", "collectionSave", "collectionRemove", "collectionPut", "tutorAdd", "tutorSet", "tutorRemove", "noteSave", "noteRemove", "performanceAdd", "performanceRemove"]);
 ipcMain.handle("harmonia:call", async (event, command: unknown, input: unknown, from: unknown) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith(ORIGIN)) throw new Error("Origen no permitido.");
   if (typeof command !== "string" || !Object.hasOwn(handlers, command)) throw new Error("Orden desconocida.");
@@ -277,7 +293,7 @@ else {
     });
     const ours = (url: string) => url.startsWith(ORIGIN);
     // Electron asks for "midiSysex" even when the page only wants plain MIDI: without it no piano connects.
-    const ALLOWED = ["midi", "midiSysex", "clipboard-sanitized-write"];
+    const ALLOWED = ["fullscreen", "midi", "midiSysex", "clipboard-sanitized-write"];
     session.defaultSession.setPermissionRequestHandler((wc, permission, ok, d) => ok(ours(wc.getURL()) && (ALLOWED.includes(permission) || (permission === "media" && (d as { mediaTypes?: string[] }).mediaTypes?.every((x) => x === "audio") === true))));
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (ALLOWED.includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
     profiles = new Profiles(userData);

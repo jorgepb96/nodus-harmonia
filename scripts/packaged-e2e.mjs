@@ -22,22 +22,28 @@ const pick = (extension) => {
   return path.join(output, matches[0]);
 };
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), "harmonia-installed-"));
-const exercise = (executable) =>
-  run(process.execPath, ["scripts/e2e.mjs"], {
+// It starts, a piece can be practised, it is heard and a piano is found.
+const LAUNCH = ["welcome", "practice guided", "listening"];
+// What can change from one system to another: windows, files, keys kept by the
+// system, MIDI, microphone, sound and the clock it is judged against.
+const SYSTEM = [...LAUNCH, "in time well", "piano", "microphone", "latency", "import and backup", "profiles", "sections", "ai without a vault", "news and donations", "look es light 1440", "stage", "pencil", "improvise"];
+// HARMONIA_PACKAGED_PRIMARY: what the primary package of each platform (DMG,
+// NSIS, AppImage) runs. "system" on pull requests, where Linux machines share
+// every flow; "launch" on releases, whose code has already passed; unset, all.
+const primary = { launch: [...LAUNCH, "piano"], system: SYSTEM }[process.env.HARMONIA_PACKAGED_PRIMARY] ?? [];
+const done = primary.length ? `${process.env.HARMONIA_PACKAGED_PRIMARY} flows` : "all desktop flows";
+const exercise = (executable, flows = primary) =>
+  run(process.execPath, ["scripts/e2e.mjs", ...flows], {
     ...process.env,
     HARMONIA_E2E_EXECUTABLE: executable,
   });
-// HARMONIA_PACKAGED_SMOKE=1 (pull requests and releases): the primary package of
-// each platform (DMG, NSIS, AppImage) runs every desktop flow; the others
-// carry the same files and only need to start and work. Unset, every format
-// runs every flow (CI started by hand, or this script run locally).
+// HARMONIA_PACKAGED_SMOKE=1: the other formats carry the same files and only
+// need to start and work. Unset, every format runs every flow (CI started by
+// hand, or this script run locally).
 const smoke = process.env.HARMONIA_PACKAGED_SMOKE === "1";
 const verifyPackage = async (executable, label) => {
   if (smoke) {
-    await run(process.execPath, ["scripts/e2e.mjs", "welcome", "practice guided", "listening"], {
-      ...process.env,
-      HARMONIA_E2E_EXECUTABLE: executable,
-    });
+    await exercise(executable, LAUNCH);
     evidence.push(`${label}: launch check`);
   } else {
     await exercise(executable);
@@ -84,7 +90,7 @@ if (process.platform === "darwin") {
     await exercise(
       path.join(mount, "Nodus Harmonia.app", "Contents", "MacOS", "Nodus Harmonia"),
     );
-    evidence.push("DMG mounted read-only: all desktop flows");
+    evidence.push(`DMG mounted read-only: ${done}`);
   } finally {
     await detach(mount);
   }
@@ -99,7 +105,7 @@ if (process.platform === "darwin") {
   const installed = path.join(temporary, "installed");
   await run(pick(".exe"), ["/S", "/D=" + installed]);
   await exercise(path.join(installed, "Nodus Harmonia.exe"));
-  evidence.push("NSIS installed: all desktop flows");
+  evidence.push(`NSIS installed: ${done}`);
 } else {
   const appImage = pick(".AppImage"),
     extract = path.join(temporary, "appimage");
@@ -116,7 +122,7 @@ if (process.platform === "darwin") {
     );
   });
   await exercise(path.join(extract, "squashfs-root", "AppRun"));
-  evidence.push("AppImage extracted: all desktop flows");
+  evidence.push(`AppImage extracted: ${done}`);
   await run("sudo", ["apt-get", "install", "-y", pick(".deb")]);
   await verifyPackage("/opt/Nodus Harmonia/nodus-harmonia", "DEB installed");
   const rpm = path.join(temporary, "rpm");

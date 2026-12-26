@@ -18,7 +18,8 @@ export type Route =
   | { at: "home" } | { at: "course"; stage?: Stage; module?: string } | { at: "theory"; topic?: string } | { at: "lesson"; id: string; /** Where one was, on coming back from a piece. */ step?: number; done?: Record<number, boolean> } | { at: "placement" } | { at: "exercises"; type?: string; level?: 1 | 2 | 3 } | { at: "technique"; family?: Family } | { at: "progress" }
   | { at: "library"; genre?: string; text?: string; only?: string; collection?: string } | { at: "piece"; work: string; version?: string }
   | { at: "practice"; version: string; from?: number; to?: number; hands?: ("R" | "L")[]; mode?: "listen" | "wait" | "tempo"; speed?: number; loop?: boolean; /** Opened from a lesson, to which it goes back. */ lesson?: boolean; /** Step of the way into the piece. */ path?: string; /** No keys lit, no fingers, no accompaniment. */ alone?: boolean; /** Part of the reading exam of the week. */ sight?: { week: string; n: number; level: number } }
-  | { at: "sight" } | { at: "starter"; id: string }
+  | { at: "stage"; version: string; /** With the beat and judged, or as one feels it. */ kind?: "tempo" | "free" }
+  | { at: "sight" } | { at: "improvise"; id?: string } | { at: "starter"; id: string }
   | { at: "settings"; tab?: string } | { at: "composer"; preset?: Partial<ComposeRequest>; collection?: string } | { at: "tutor"; session?: number };
 export interface AppState {
   info: AppInfo; settings: Settings; setSettings: (p: Partial<Settings>) => void;
@@ -31,7 +32,7 @@ export interface AppState {
 }
 const Ctx = createContext<AppState | null>(null);
 export const useApp = () => useContext(Ctx)!;
-export const EMPTY: Progress = { pieces: [], lessons: [], theory: [], exercises: [], days: [], imports: [], achievements: [], recent: [], collections: [], tutor: [], reviews: [], log: [], levels: [] };
+export const EMPTY: Progress = { pieces: [], lessons: [], theory: [], exercises: [], days: [], imports: [], achievements: [], recent: [], collections: [], tutor: [], reviews: [], log: [], levels: [], notes: [] };
 
 export function AppProvider({ children, loading }: { children: ReactNode; loading: ReactNode }) {
   const [base, setBase] = useState<{ info: AppInfo; works: Work[]; art: Map<string, Art> } | null>(null);
@@ -79,7 +80,7 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
   const go = useCallback((r: Route) => setStack((s) => [...s.slice(-30), r]), []), stay = useCallback((r: Route) => setStack((s) => [...s.slice(0, -1), r]), []), back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
   useEffect(() => (window as { __router?: (f: typeof go) => void }).__router?.(go), [go]); // Only the tests listen here.
   const shelf = useMemo(() => new Shelf(shelve(base?.works ?? [], progress.imports), (id) => exampleFound(id) ?? studyFound(id)), [base?.works, progress.imports]);
-  const marks = useMemo<Marks>(() => ({ favourite: new Set(progress.pieces.filter((p) => p.favourite).map((p) => p.piece)), stars: new Map(progress.pieces.filter((p) => p.plays).map((p) => [p.piece, p.stars])), last: new Map(progress.pieces.map((p) => [p.piece, p.last])), collections: new Map(progress.collections.map((c) => [c.id, new Set(c.pieces)])) }), [progress.pieces, progress.collections]);
+  const marks = useMemo<Marks>(() => ({ favourite: new Set(progress.pieces.filter((p) => p.favourite).map((p) => p.piece)), stars: new Map(progress.pieces.filter((p) => p.plays).map((p) => [p.piece, p.stars])), last: new Map(progress.pieces.map((p) => [p.piece, p.last])), collections: new Map(progress.collections.map((c) => [c.id, new Set(c.pieces)])), mastered: new Set(progress.reviews.map((r) => r.piece)) }), [progress.pieces, progress.collections, progress.reviews]);
   const coach = useMemo<CoachInput>(() => ({ experience: settings.experience, sessions: progress.recent, exercises: progress.exercises, lessonsDone: progress.lessons.length, lessonsTotal: LESSON_COUNT, ...(settings.placed.lesson ? { placed: settings.placed.level, reached: Math.max(progress.lessons.length, (lessonOf(settings.placed.lesson)?.index ?? 0) + progress.lessons.filter((l) => (lessonOf(l.id)?.index ?? 0) >= (lessonOf(settings.placed.lesson)?.index ?? 0)).length) } : {}), piece: shelf.facts }), [settings.experience, settings.placed, progress, shelf]);
   const profile = useMemo(() => profileOf(coach), [coach]);
   // The level of each day is kept, to be able to look back at it.

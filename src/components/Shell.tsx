@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { Bell, BookOpenText, ChartColumn, ChevronLeft, ChevronRight, Clock3, Dumbbell, Folder, FolderHeart, GraduationCap, Heart, House, LibraryBig, Moon, Music2, Piano, Plus, Search, Settings, Sparkles, Sun, UserRound, WandSparkles, Hand } from "lucide-react";
+import { AudioLines, Bell, BookOpenText, ChartColumn, ChevronLeft, ChevronRight, Clock3, Dumbbell, Folder, FolderHeart, GraduationCap, Heart, House, LibraryBig, Moon, Music2, Piano, Plus, Search, Settings, Sparkles, Sun, UserRound, WandSparkles, Hand } from "lucide-react";
 import { hub } from "../audio";
 import { useLanguage, useT } from "../i18n";
 import { grouped } from "../music/theory";
@@ -50,6 +50,7 @@ export function Sidebar({ onImport }: { onImport: () => void }) {
         {item({ at: "theory" }, <BookOpenText size={18} />, t("Teoría", "Theory"), route.at === "theory", `${progress.theory.length}/${THEORY_COUNT}`)}
         {item({ at: "exercises" }, <Dumbbell size={18} />, t("Ejercicios", "Exercises"), route.at === "exercises")}
         {item({ at: "technique" }, <Hand size={18} />, t("Técnica", "Technique"), route.at === "technique")}
+        {item({ at: "improvise" }, <AudioLines size={18} />, t("Improvisar", "Improvise"), route.at === "improvise")}
         {ai && item({ at: "tutor" }, <Sparkles size={18} />, t("Tutor IA", "AI Tutor"), route.at === "tutor", undefined, false, true)}
         {ai && item({ at: "composer" }, <WandSparkles size={18} />, t("Compositor IA", "AI Composer"), route.at === "composer", undefined, false, true)}
         {item({ at: "progress" }, <ChartColumn size={18} />, t("Progreso", "Progress"), route.at === "progress")}

@@ -4,7 +4,9 @@ export interface Review { piece: string; /** Good returns so far. */ step: numbe
 export const INTERVALS = [3, 7, 16, 35, 75, 150];
 const later = (now: number, days: number) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + days); return d.getTime(); };
 /** What a whole pass changes. Undefined: nothing, because it was not mastered or not its turn yet. */
-export function reviewed(old: Review | undefined, piece: string, stars: number, now: number): Review | undefined {
+/** With `guided` the app waited for the player: that keeps a piece in its place, but does not say it is mastered. */
+export function reviewed(old: Review | undefined, piece: string, got: number, now: number, guided = false): Review | undefined {
+  const stars = guided ? Math.min(got, GOOD_STARS) : got;
   if (!old) return stars === MAX_STARS ? { piece, step: 0, due: later(now, INTERVALS[0]), seen: now, was: 0, since: now } : undefined;
   if (now < old.due) return undefined;
   const step = stars === MAX_STARS ? Math.min(INTERVALS.length - 1, old.step + 1) : stars >= GOOD_STARS ? old.step : 0;

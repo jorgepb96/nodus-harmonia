@@ -38,6 +38,10 @@ const chordKey = (k: ChordKind, pc: number) => (k === "7" ? majorKey(pc + 5) : k
 const ES: Record<string, string> = { C: "do", D: "re", E: "mi", F: "fa", G: "sol", A: "la", B: "si" };
 const letters = (pc: number, key: number) => nameIn(60 + mod(pc), key).replace(/-?\d+$/, "");
 const tonic = (pc: number, key: number): Pair => { const n = letters(pc, key), a = n.slice(1).replace(/#/g, "♯").replace(/b/g, "♭"); return [ES[n[0]] + a, n[0] + a]; };
+/* What other screens need to speak of the same chords and scales. */
+export const CHORD_TONES = CHORD, SCALE_TONES = SCALE, keyOf = (pc: number, minor = false) => (minor ? minorKey(pc) : majorKey(pc));
+/** A chord as it is written over a score: letters, whatever the language. */
+export const symbolOf = (pc: number, kind: ChordKind, key: number) => `${letters(pc, key).replace(/#/g, "♯").replace(/(?<=.)b/g, "♭")}${kind.replace("b5", "♭5")}`;
 export const keyName = (pc: number, minor = false): Pair => tonic(pc, minor ? minorKey(pc) : majorKey(pc));
 
 /* Fingers of the scales as every method prints them. One for each degree inside the scale, and the one it starts with below. */

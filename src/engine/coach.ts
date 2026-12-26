@@ -3,10 +3,12 @@
  * they play and answer, and decides what comes next. Pure functions over the
  * saved progress, so the plan is always explained by the data.
  */
+import { hardDue, type Annotation } from "../../shared/annotations.ts";
 import { MAX_STARS } from "../../shared/stars.ts";
 import type { Hand } from "./model.ts";
 import type { PracticeResult } from "./practice.ts";
 import type { Technique } from "./difficulty.ts";
+import { inTime, RHYTHM_TO_PASS } from "./tolerance.ts";
 
 export const SKILLS = ["reading", "rhythm", "right", "left", "together", "chords", "speed", "ear", "theory"] as const;
 export type Skill = (typeof SKILLS)[number];
@@ -35,7 +37,9 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 export function shownLevel(level: number, r: PracticeResult): number {
   const speed = r.mode === "wait" ? 0.6 : clamp(r.speed, 0.4, 1.2);
   const good = (r.accuracy - 85) / 15; // 1 at 100 %, 0 at 85 %, −1 at 70 %
-  return clamp(level * (0.55 + 0.45 * speed) + (r.mode === "wait" ? 0.35 : 0.9) * clamp(good, -2.5, 1), 0.8, 10);
+  // Right notes with no beat show less than they seem to.
+  const loose = r.mode === "tempo" && !inTime(r, RHYTHM_TO_PASS) ? (RHYTHM_TO_PASS - (r.rhythm ?? 0)) / 70 : 0;
+  return clamp(level * (0.55 + 0.45 * speed) + (r.mode === "wait" ? 0.35 : 0.9) * clamp(good - loose, -2.5, 1), 0.8, 10);
 }
 
 export function profileOf(x: CoachInput): Profile {
@@ -101,8 +105,9 @@ export function startFor(p: Profile, x: PieceFacts, before?: PracticeResult): { 
   if (before) {
     const both: Hand[] = x.hands > 1 ? ["R", "L"] : before.hands;
     if (before.mode === "wait") return before.accuracy >= 90 ? { mode: "tempo", hands: before.hands, speed: 0.7 } : { mode: "wait", hands: before.hands, speed: before.speed };
-    if (before.accuracy >= 92 && before.speed >= 0.85 && before.hands.length < x.hands) return { mode: "wait", hands: both, speed: 0.7 };
-    const speed = before.accuracy >= 92 ? before.speed + 0.1 : before.accuracy < 72 ? before.speed - 0.15 : before.speed;
+    const steady = inTime(before, RHYTHM_TO_PASS);
+    if (steady && before.accuracy >= 92 && before.speed >= 0.85 && before.hands.length < x.hands) return { mode: "wait", hands: both, speed: 0.7 };
+    const speed = before.accuracy >= 92 && steady ? before.speed + 0.1 : before.accuracy < 72 ? before.speed - 0.15 : before.speed;
     return { mode: "tempo", hands: before.hands, speed: clamp(Math.round(speed * 20) / 20, 0.4, 1) };
   }
   const gap = x.level - p.overall;
@@ -115,15 +120,21 @@ export function startFor(p: Profile, x: PieceFacts, before?: PracticeResult): { 
  * Live tempo: after each stretch of a few bars the speed moves with the
  * player's own accuracy, never by more than one small step.
  */
-export function adaptSpeed(speed: number, recent: { hit: number; total: number; wrong: number }, target = 1): number {
+export function adaptSpeed(speed: number, recent: { hit: number; total: number; wrong: number; /** Of those, how many came off the beat. */ off?: number }, target = 1): number {
   if (recent.total < 6) return speed;
   const good = recent.hit / (recent.total + recent.wrong * 0.75);
-  const next = good >= 0.95 ? speed + 0.05 : good < 0.6 ? speed - 0.1 : good < 0.75 ? speed - 0.05 : speed;
+  const next = good >= 0.95 && (recent.off ?? 0) > recent.total * 0.4 ? speed : good >= 0.95 ? speed + 0.05 : good < 0.6 ? speed - 0.1 : good < 0.75 ? speed - 0.05 : speed;
   return clamp(Math.round(next * 100) / 100, 0.4, target);
 }
 
 /** A few bars that went wrong another day, with what they were played with. Written bars, inclusive. */
-export interface Trouble { piece: string; from: number; to: number; hands: Hand[]; mode: "wait" | "tempo"; speed: number }
+export interface Trouble { piece: string; from: number; to: number; hands: Hand[]; mode: "wait" | "tempo"; speed: number; /** The player marked them. */ marked?: boolean }
+/** Bars marked with the pencil whose turn has come: what somebody says is hard goes before what the app works out. */
+export function hardTrouble(notes: Annotation[], sessions: CoachInput["sessions"], dayStart: number, known: (id: string) => boolean = () => true): Trouble | undefined {
+  const x = hardDue(notes, sessions, dayStart + 864e5 - 1, known); if (!x) return undefined;
+  const { piece, from, to } = x.note, last = sessions.find((s) => s.piece === piece && s.result.bars.some((b) => b.written === from))?.result, still = x.good === 0;
+  return { piece, from, to, hands: still || !last ? ["R", "L"] : last.hands, mode: still || !last ? "wait" : last.mode, speed: still || !last || last.mode === "wait" ? 1 : last.speed, marked: true };
+}
 /** What slipped before today and has not gone well since: the memory of a passage settles between one day and the next. */
 export function troubleOf(sessions: CoachInput["sessions"], dayStart: number, known: (id: string) => boolean = () => true): Trouble | undefined {
   const seen = new Map<string, Hand[][]>(), old = sessions.filter((s) => s.at < dayStart && s.at > dayStart - 14 * 864e5 && !s.piece.startsWith("st.") && known(s.piece));
@@ -168,6 +179,7 @@ export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks:
   if (x.experience === "none" && x.lessonsDone < 15 && !x.sessions.length) {
     const type = x.lessonsDone < 7 ? "high" : day % 2 ? "name" : "find";
     out.push({ kind: "exercise", type, level: 1, skill: EXERCISE_SKILL[type], minutes: 3 });
+    if (due.passage?.marked) out.push({ kind: "passage", minutes: 3, ...due.passage });
     if (x.lessonsDone >= 9 && picks[0]) out.push({ kind: "piece", piece: picks[0], minutes: 5 });
     return out;
   }
