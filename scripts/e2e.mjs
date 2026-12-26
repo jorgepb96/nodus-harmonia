@@ -266,7 +266,7 @@ async function inTime(h, o) {
 }
 part("in time well", async (h) => { const r = await inTime(h, {}); assert.ok(r.accuracy >= 97 && r.rhythm >= 90 && r.stars === 5 && Math.abs(r.biasMs) < 30, JSON.stringify({ ...r, bars: 0 })); });
 part("in time with holes", async (h) => { const r = await inTime(h, { skip: 3 }); assert.ok(r.missed > 5 && r.stars < 5 && r.accuracy < 80, JSON.stringify({ ...r, bars: 0 })); });
-part("in time but late", async (h) => { const r = await inTime(h, { off: 110 }); assert.ok(r.biasMs > 70 && r.rhythm < 80, JSON.stringify({ ...r, bars: 0 })); });
+part("in time but late", async (h) => { const r = await inTime(h, { off: 160 }); assert.ok(r.biasMs > 110 && r.rhythm < 80, JSON.stringify({ ...r, bars: 0 })); });
 // A piece from nothing: the way into it advances by itself with what is played.
 part("step by step", async (h) => {
   const { page } = h, id = "721d9c271afdda9c", at = () => data(page, ".practice", "path"), play = async (f) => { await page.getByTestId("play").click(); await until("running", async () => (await data(page, ".practice", "running")) === "true"); await f(page); await page.waitForSelector(".result", { timeout: 20000 * SLACK }); };
@@ -682,7 +682,7 @@ part("stage", async (h) => {
   await page.getByTestId("stage-report").waitFor({ timeout: 12000 }); assert.ok(Number(await data(page, ".stage-report", "accuracy")) > 90); assert.ok(Number(await data(page, ".stage-report", "missed")) >= 1); assert.equal(await data(page, ".stage-report", "extra"), "0"); await page.screenshot({ path: "test-results/e2e/stage-free.png" });
   const n = await page.evaluate(() => window.__piano.sent?.length ?? 0); await page.getByTestId("stage-hear").click(); await page.waitForTimeout(300); await page.getByTestId("stage-hear").click(); assert.ok(n >= 0);
   const kept = await call(page, "performancesOf", { piece: short.id }); assert.deepEqual(kept.map((x) => x.kind), ["free", "stage"]); await page.keyboard.press("Escape"); await nav(page, "Biblioteca");
-  await page.evaluate(([w, v]) => window.__go({ at: "piece", work: w, version: v }), [catalog.works.find((w) => w.versions.some((v) => v.id === short.id)).id, short.id]); await until("both performances", async () => (await page.locator("[data-performance]").count()) === 2); await page.locator(".performances").scrollIntoViewIfNeeded(); await page.screenshot({ path: "test-results/e2e/stage-piece.png" }); const row = page.locator("[data-performance]").first(); await row.getByRole("button", { name: "Guardar como archivo MIDI" }).click(); await until("the file", () => fs.readdirSync(h.data).some((f) => f.endsWith(".mid")));
+  await page.evaluate(([w, v]) => window.__go({ at: "piece", work: w, version: v }), [catalog.works.find((w) => w.versions.some((v) => v.id === short.id)).id, short.id]); await until("both performances", async () => (await page.locator("[data-performance]").count()) === 2); await page.locator(".performances").evaluate((e) => e.scrollIntoView()); await page.screenshot({ path: "test-results/e2e/stage-piece.png" }); const row = page.locator("[data-performance]").first(); await row.getByRole("button", { name: "Guardar como archivo MIDI" }).click(); await until("the file", () => fs.readdirSync(h.data).some((f) => f.endsWith(".mid")));
   await row.getByRole("button", { name: "Borrar la grabación" }).click(); await row.getByRole("button", { name: "Borrar", exact: true }).click(); await until("one is left", async () => (await page.locator("[data-performance]").count()) === 1);
 }, { seconds: 240 });
 
