@@ -3881,5 +3881,8 @@
  "Everything plays through the computer’s speakers or headphones, and your piano stays quiet.": "Tudo toca pelos alto-falantes ou fones do computador, e seu piano fica em silêncio.",
  "If it does not appear, unlock the screen, accept the accessory if you are asked, and plug it in again.": "Se ele não aparecer, desbloqueie a tela, aceite o acessório se for perguntado e conecte de novo.",
  "Untick whatever you want to go over.": "Desmarque o que quiser revisar.",
- "If a score does not fit, the app fits it to your keyboard. The original is always at hand.": "Se uma partitura não couber, o app a adapta ao seu teclado. A original está sempre à mão."
+ "If a score does not fit, the app fits it to your keyboard. The original is always at hand.": "Se uma partitura não couber, o app a adapta ao seu teclado. A original está sempre à mão.",
+ "When you choose to hear only the device, the connected piano stays quiet. It sounds again when you change the output or close the app. Some models may not support it.": "Ao escolher ouvir só o dispositivo, o piano conectado fica em silêncio. Ele volta a soar quando você muda a saída ou fecha o app. Alguns modelos podem não permitir isso.",
+ "A sync button at the top once you have linked a phone or tablet. And with Harmonia open on both, what you change on one reaches the other by itself in a few seconds.": "Um botão de sincronizar, no topo, depois de vincular um celular ou tablet. E com o Harmonia aberto nos dois, o que você muda em um chega sozinho ao outro em poucos segundos.",
+ "Harmonia no longer mistakes the system’s network MIDI connections for a piano.": "O Harmonia não confunde mais as conexões MIDI de rede do sistema com um piano."
 }

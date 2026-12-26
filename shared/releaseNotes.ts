@@ -10,6 +10,15 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.2.1",
+    date: "2026-12-26",
+    highlights: [
+      { category: "fix", scope: "sound", es: "Al elegir que suene solo en el dispositivo, el piano conectado se queda callado. Vuelve a sonar al cambiar de salida o al cerrar la app. Algún modelo puede no admitirlo.", en: "When you choose to hear only the device, the connected piano stays quiet. It sounds again when you change the output or close the app. Some models may not support it." },
+      { category: "new", scope: "general", es: "Un botón para sincronizar, arriba, cuando has vinculado un móvil o una tablet. Y con Harmonia abierta en los dos, lo que cambias en uno llega solo al otro en unos segundos.", en: "A sync button at the top once you have linked a phone or tablet. And with Harmonia open on both, what you change on one reaches the other by itself in a few seconds." },
+      { category: "fix", scope: "midi", es: "Harmonia ya no confunde las conexiones MIDI de red del sistema con un piano.", en: "Harmonia no longer mistakes the system’s network MIDI connections for a piano." },
+    ],
+  },
+  {
     version: "0.2.0",
     date: "2026-12-26",
     highlights: [
