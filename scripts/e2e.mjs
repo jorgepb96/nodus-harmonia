@@ -76,6 +76,25 @@ part("small keyboard", async (h) => {
   await nav(page, "Biblioteca"); await page.locator(".piece-card .fitted").first().waitFor(); await page.getByRole("button", { name: "Filtros" }).click(); await page.getByLabel("Tu teclado").selectOption("fits"); const n = catalog.works.filter((x) => x.versions.some(fits)).length; await until("only what fits", async () => Number(await data(page, "[data-found]", "found")) >= n && Number(await data(page, "[data-found]", "found")) < n + 40); assert.equal(await page.locator(".piece-card .fitted").count(), 0);
 });
 
+// Lessons and exercises show the keys the player has, all of them.
+part("my keyboard", async (h) => {
+  const { page } = h, range = async () => { const k = page.locator(".step .keyboard, .drill .keyboard").first(); await k.waitFor(); return [await k.getAttribute("data-low"), await k.getAttribute("data-high")].map(Number); }, go = async (r) => { await page.evaluate((r) => window.__go(r), r); await page.waitForTimeout(250); };
+  const places = [["read", { at: "lesson", id: "black-groups", step: 0 }], ["press", { at: "lesson", id: "black-groups", step: 1 }], ["ask", { at: "lesson", id: "black-groups", step: 3 }], ["play", { at: "lesson", id: "do-re-mi", step: 4 }], ["exercise", { at: "exercises", type: "find", level: 1 }], ["bass", { at: "exercises", type: "bass", level: 1 }]];
+  await go({ at: "home" }); await go(places[1][1]); assert.deepEqual(await range(), [48, 84], "as it was while they have not said");
+  for (const [n, low, high] of [[61, 36, 96], [88, 21, 108], [49, 36, 84]]) {
+    await go({ at: "home" }); await tab(page, "piano"); await page.locator(`[data-keys="${n}"]`).click(); await until("kept", async () => (await call(page, "settingsGet")).piano === n);
+    for (const [name, r] of places) {
+      await go({ at: "home" }); await go(r); await until(`${name} on ${n} keys`, async () => String(await range()) === String([low, high])); await page.waitForTimeout(300);
+      const out = await page.evaluate(() => { const b = document.querySelector(".step .keyboard, .drill .keyboard").getBoundingClientRect(), s = [...document.querySelectorAll(".keyboard .key.white span")].map((x) => x.scrollWidth - x.parentElement.clientWidth); return { left: b.left, right: innerWidth - b.right, key: document.querySelector(".keyboard .key.white").getBoundingClientRect().width, over: Math.max(0, ...s), page: document.documentElement.scrollWidth - innerWidth, scroll: (() => { const m = document.querySelector(".lesson-main"); return m ? m.scrollWidth - m.clientWidth : 0; })() }; });
+      assert.ok(out.left >= 0 && out.right >= 0 && out.page <= 0 && out.scroll <= 0 && out.key >= 11 && out.over <= 2, `${name} ${n}: ${JSON.stringify(out)}`); await page.screenshot({ path: `test-results/e2e/keys-${n}-${name}.png` });
+    }
+  }
+  // The highest key they have answers and is seen.
+  await tab(page, "piano"); await page.locator('[data-keys="61"]').click(); await go({ at: "lesson", id: "do-re-mi", step: 1 }); await page.evaluate(() => window.__piano.on(96, 80)); await until("it lights up", () => page.locator('.key.ok[data-midi="96"]').count()); await page.evaluate(() => window.__piano.off(96));
+  // In a narrow window the keys would be too thin to see: there, the part that is needed.
+  await h.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(400, 800); }); await until("the part", async () => String(await range()) === "48,84");
+}, { seconds: 240 });
+
 // The theory: read in order, looked up, heard, played, asked about, and tied to the course or not.
 part("theory", async (h) => {
   const { page } = h, sounding = () => page.locator('[data-testid=figure-listen][aria-pressed="true"]').count(), topic = (id) => page.waitForSelector(`[data-reading="${id}"]`);
@@ -106,11 +125,11 @@ for (let k = 0; k < SHARDS; k++) part(`lessons ${k + 1}/${SHARDS}`, async (h) =>
       await page.locator(`[data-stage="${stage}"]`).click(); await page.locator(`[data-lesson="${id}"]`).click(); await page.waitForSelector(".lesson");
       for (let guard = 0; guard < 30 && !(await page.locator(".lesson-end").count()); guard++) {
         const step = page.locator(".step"), at = await step.getAttribute("data-step"), kind = await step.getAttribute("data-do");
-        await page.waitForFunction(() => ![...document.querySelectorAll(".staff-figure")].some((x) => x.dataset.ready === "false"), null, { timeout: 15000 });
+        await page.waitForFunction(() => ![...document.querySelectorAll(".staff-figure")].some((x) => x.dataset.ready === "false"), null, { timeout: 15000 * SLACK });
         if (await page.locator("[role=alert]").count()) throw new Error("an example could not be drawn");
-        if (await stepOf[kind](page, id) === "skip") { skipped.add(id); await page.getByTestId("lesson-next").click(); await page.waitForFunction((n) => document.querySelector(".step")?.dataset.step !== n, at, { timeout: 5000 }); continue; }
+        if (await stepOf[kind](page, id) === "skip") { skipped.add(id); await page.getByTestId("lesson-next").click(); await page.waitForFunction((n) => document.querySelector(".step")?.dataset.step !== n, at, { timeout: 5000 * SLACK }); continue; }
         if (kind !== "drill") { if (kind !== "read") await until(`${id} step ${at} (${kind}) is done`, async () => (await step.getAttribute("data-done")) === "true", 9000); await page.getByTestId("lesson-next").click(); }
-        await page.waitForFunction((n) => document.querySelector(".step")?.dataset.step !== n, at, { timeout: 5000 });
+        await page.waitForFunction((n) => document.querySelector(".step")?.dataset.step !== n, at, { timeout: 5000 * SLACK });
       }
       await until("saved", async () => (await call(page, "progress")).lessons.some((l) => l.id === id)); await page.keyboard.press("Escape"); await page.waitForSelector("[data-lesson]");
     } catch (e) { bad.push(`${id}: ${e.message.replace(/\s+/g, " ").slice(0, 300)}`); await page.screenshot({ path: `test-results/e2e/lesson-${id}.png` }); await page.evaluate(() => window.__go({ at: "course" })); await page.waitForSelector("[data-lesson]"); }
@@ -166,8 +185,12 @@ for (let k = 0; k < 3; k++) part(`exercises ${k + 1}/3`, async (h) => {
     assert.match(await page.locator(".score-big").innerText(), /^10/, `${type} ${level}`); await until("saved", async () => (await call(page, "progress")).exercises.some((e) => e.type === type && e.level === level && e.best === 100));
   }
   // And a wrong answer is wrong.
-  if (k === 0) { await page.locator("[data-exercise=find]").click(); const a = JSON.parse(await data(page, ".drill", "answer")); await tap(page, [60 + ((a.pc + 1) % 12)]); await until("the slip is named", () => page.locator(".drill-foot p.bad").count()); }
-});
+  if (k === 0) { await page.locator("[data-exercise=find]").click(); const a = JSON.parse(await data(page, ".drill", "answer")); await tap(page, [60 + ((a.pc + 1) % 12)]); await until("the slip is named", () => page.locator(".drill-foot p.bad").count());
+    // The question does not go away until it is answered well, and it still counts as a miss.
+    const same = async () => { assert.equal(await data(page, ".drill", "answer"), JSON.stringify(a)); assert.equal(await data(page, ".drill", "done"), "false"); assert.equal(await page.locator(".drill-foot .button").count(), 0); assert.equal(await page.locator(".dots .bad.now").count(), 1); assert.equal(await page.locator(".dots .now").count(), 1); };
+    await same(); await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("Enter"); await tap(page, [60 + ((a.pc + 1) % 12)]); await until("the key is shown", () => page.locator(".drill .key.next").count()); await same(); await page.screenshot({ path: "test-results/e2e/drill-again.png" });
+    await tap(page, [60 + a.pc]); await until("now it is right", async () => (await data(page, ".drill", "done")) === "true"); assert.equal(await page.locator(".drill-foot p.good").count(), 1); await page.locator(".drill-foot .button.primary").click(); for (let i = 1; i < 10; i++) { const b = JSON.parse(await data(page, ".drill", "answer")); await tap(page, [60 + b.pc], 80, 20); await until("right", async () => (await data(page, ".drill", "done")) === "true"); await page.locator(".drill-foot .button.primary").click(); } await page.waitForSelector(".drill-end"); assert.match(await page.locator(".score-big").innerText(), /^9/); }
+}, { seconds: 240 });
 // Ten rhythms take what they last.
 for (const level of [1, 2, 3]) part(`exercises rhythm ${level}`, async (h) => { const { page } = h; await nav(page, "Ejercicios"); await page.locator("[data-exercise=rhythm]").click(); await page.getByRole("group", { name: "Dificultad" }).locator("button").nth(level - 1).click(); await drill(page); await page.waitForSelector(".drill-end"); assert.match(await page.locator(".score-big").innerText(), /^10/); }, { seconds: 240, alone: true });
 
@@ -325,7 +348,7 @@ part("auto advance", async (h) => {
   await lesson("first-song", 2); await page.waitForSelector(".play-staff[data-running=true]"); await page.waitForTimeout(300); await tap(page, [64, 64, 65, 67], 80, 160); await page.waitForSelector(".auto-next"); await page.waitForTimeout(700); await tap(page, [64]); await until("it stops counting", async () => !(await page.locator(".auto-next").count())); await page.waitForTimeout(3300); assert.equal(await at(), "2");
   // Questions: the next one comes after a right answer and waits after a wrong one.
   await page.evaluate(() => window.__go({ at: "exercises", type: "name", level: 1 })); await page.waitForSelector(".drill"); const dots = () => page.locator(".dots .ok, .dots .bad").count(), answer = async (ok) => { const k = JSON.parse(await page.locator(".drill").getAttribute("data-answer")).choice; await page.locator(".choices button").nth(ok ? k : k ? 0 : 1).click(); };
-  await answer(true); await until("a new question", async () => (await dots()) === 1 && (await page.locator(".drill").getAttribute("data-done")) === "false", 4000); await answer(false); await page.waitForTimeout(2200); assert.equal(await page.locator(".drill").getAttribute("data-done"), "true"); await page.screenshot({ path: "test-results/e2e/auto-exercises.png" });
+  await answer(true); await until("a new question", async () => (await dots()) === 1 && (await page.locator(".drill").getAttribute("data-done")) === "false", 4000); await answer(false); await page.waitForTimeout(2200); assert.equal(await page.locator(".drill").getAttribute("data-done"), "false"); assert.equal(await dots(), 2); await page.screenshot({ path: "test-results/e2e/auto-exercises.png" }); await answer(true); await until("it goes on once corrected", async () => (await page.locator(".dots .now:not(.bad)").count()) === 1 && (await page.locator(".drill").getAttribute("data-done")) === "false", 4000); assert.equal(await dots(), 2);
   // A study played without slips opens the one after it.
   await page.evaluate(() => window.__go({ at: "practice", version: "st.five.step.0.M.p.1", mode: "wait", hands: ["R"] })); await page.waitForSelector(".practice[data-ready=true]"); await page.getByTestId("play").click(); await until("on", async () => (await data(page, ".practice", "running")) === "true"); await playGuided(page); await page.waitForSelector(".result .auto-next"); await page.screenshot({ path: "test-results/e2e/auto-result.png" });
   await until("the next study", async () => (await data(page, ".practice", "version")) === "st.five.third.0.M.p.1", 8000);
@@ -390,7 +413,7 @@ part("microphone", async (h) => {
 part("latency", async (h) => {
   const { page } = h; await tab(page, "piano"); await page.getByRole("button", { name: "Medir la latencia" }).click();
   await page.evaluate(async () => { const seen = () => document.querySelectorAll(".beats .on, .beats .ok").length; let last = 0; const t = performance.now(); while (performance.now() - t < 11500) { const n = seen(); if (n !== last) { last = n; setTimeout(() => window.__piano.tap(60, 80, 30), 60); } await new Promise((r) => setTimeout(r, 3)); } }); await until("a reading", () => page.locator(".calibrate b").count(), 6000); const ms = parseInt(await page.locator(".calibrate b").innerText(), 10); assert.ok(ms > 0 && ms < 200, String(ms)); await page.locator(".calibrate .button.primary").click(); await until("kept", async () => (await call(page, "settingsGet")).latencyMs === ms);
-});
+}, { alone: true });
 part("import and backup", async (h) => {
   const { page } = h, dir = h.files, put = (n, d) => { const f = path.join(dir, n); fs.writeFileSync(f, d); return f; };
   const choose = (l) => fs.writeFileSync(h.list, JSON.stringify(l)), lib = catalog.works[0].versions[0].id;
@@ -594,7 +617,7 @@ const work = async (todo) => {
     const [name, { f, options }] = todo.shift(), t = Date.now(), dir = options.files ? fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-files-")) : null; let h;
     try {
       h = await open({ settings: READY, ...options, env: { ...(dir ? { HARMONIA_E2E_FILES: path.join(dir, "list.json"), HARMONIA_E2E_BACKUP: path.join(dir, "copia.harmonia-backup") } : {}), ...options.env } }); Object.assign(h, { files: dir, list: dir && path.join(dir, "list.json"), backup: dir && path.join(dir, "copia.harmonia-backup") }); h.page.setDefaultTimeout(9000 * SLACK);
-      let timer; await Promise.race([f(h), new Promise((_, no) => { timer = setTimeout(() => no(new Error("too long")), (options.seconds ?? 90) * 1000); })]).finally(() => clearTimeout(timer));
+      let timer; await Promise.race([f(h), new Promise((_, no) => { timer = setTimeout(() => no(new Error("too long")), (options.seconds ?? 90) * 1000 * (process.env.CI ? 2 : 1)); })]).finally(() => clearTimeout(timer));
       assert.deepEqual([...h.errors, ...await h.page.evaluate(() => window.__errors)], [], "errors in the console"); console.log(`ok   ${name} (${Math.round((Date.now() - t) / 1000)} s)`);
     } catch (e) { failed.push(name); console.log(`FAIL ${name}: ${String(e.message).split("\n").slice(0, 14).join("\n     ").slice(0, 900)}`); await h?.page.screenshot({ path: `test-results/e2e/FAIL-${name.replace(/\W+/g, "-")}.png` }).catch(() => {}); }
     await h?.close().catch(() => {}); if (h) fs.rmSync(h.data, { recursive: true, force: true }); if (dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -602,5 +625,5 @@ const work = async (todo) => {
 };
 await Promise.all(Array.from({ length: Math.min(WORKERS, total) }, () => work(shared))); await work(alone);
 // The machines of GitHub stall now and then. There, what failed is tried once more by itself, and the first failure stays in the log.
-if (process.env.CI && failed.length && failed.length <= 4) { const again = failed.splice(0); console.log(`Again, by themselves: ${again.join(", ")}`); await work(again.map((n) => [n, parts[n]])); }
+if (process.env.CI && failed.length && failed.length <= 8) { const again = failed.splice(0); console.log(`Again, by themselves: ${again.join(", ")}`); await work(again.map((n) => [n, parts[n]])); }
 console.log(`${total - failed.length}/${total} parts in ${Math.round((Date.now() - T0) / 1000)} s${failed.length ? `. Failed: ${failed.join(", ")}` : ""}`); process.exit(failed.length ? 1 : 0);

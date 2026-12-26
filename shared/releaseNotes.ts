@@ -10,6 +10,14 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.3",
+    date: "2026-12-26",
+    highlights: [
+      { category: "enhancement", scope: "exercises", es: "Si fallas una pregunta, se queda en pantalla hasta que la respondas bien. Cuenta como acierto solo a la primera.", en: "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try." },
+      { category: "fix", scope: "course", es: "Las lecciones y los ejercicios muestran todas las teclas de tu piano, según el tamaño que elegiste.", en: "Lessons and exercises show every key on your piano, for the size you chose." },
+    ],
+  },
+  {
     version: "0.1.2",
     date: "2026-12-25",
     highlights: [

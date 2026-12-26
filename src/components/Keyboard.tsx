@@ -26,7 +26,7 @@ export function fitRange(low: number, high: number): [number, number] {
   return [a, b];
 }
 export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard({ low = 21, high = 108, names = "c", style = "names", height, label, marked, readOnly, onKey }, ref) {
-  const box = useRef<HTMLDivElement>(null), t = useT(), lang = useLanguage(), boxes = useMemo(() => keyBoxes(low, high), [low, high]), touch = useRef(new Map<number, number>()), guided = useRef("");
+  const box = useRef<HTMLDivElement>(null), t = useT(), lang = useLanguage(), boxes = useMemo(() => keyBoxes(low, high), [low, high]), whites = whiteIndex(high) - whiteIndex(low) + 1, touch = useRef(new Map<number, number>()), guided = useRef("");
   useEffect(() => { guided.current = ""; }, [low, high]);
   const el = (m: number) => box.current?.querySelector<HTMLElement>(`[data-midi="${m}"]`);
   useImperativeHandle(ref, () => ({
@@ -56,7 +56,7 @@ export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard
     if (n && n !== m && box.current?.contains(el(n) ?? null)) { keys.release(m, "screen", e.timeStamp); touch.current.set(e.pointerId, n); keys.press(n, 80, "screen", e.timeStamp); onKey?.(n); }
   };
   return (
-    <div ref={box} className="keyboard" style={height ? { height } : undefined} role="group" aria-label={label ?? t("Teclado del piano", "Piano keyboard")} data-low={low} data-high={high} onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onPointerMove={slide}>
+    <div ref={box} className="keyboard" style={{ height, "--whites": whites } as React.CSSProperties} role="group" aria-label={label ?? t("Teclado del piano", "Piano keyboard")} data-low={low} data-high={high} onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onPointerMove={slide}>
       {[...boxes].map(([m, b]) => {
         const nm = noteName(m, lang, style), show = marked?.[m] ?? (!b.black && (names === "all" || (names === "c" && m % 12 === 0)) ? nm + (m % 12 === 0 ? Math.floor(m / 12) - 1 : "") : "");
         return <button type="button" key={m} tabIndex={readOnly ? -1 : m === 60 ? 0 : -1} data-midi={m} aria-label={`${nm} ${Math.floor(m / 12) - 1}`} className={`key ${b.black ? "black" : "white"} ${marked && m in marked ? "marked" : ""} ${m === 60 ? "middle" : ""}`} style={{ left: `${b.x * 100}%`, width: `${b.w * 100}%` }}

@@ -50,9 +50,6 @@
  "That was": "Era",
  "Try another.": "Tente outra.",
  "Correct": "Correto",
- "A note was off the beat or missing.": "Alguma nota ficou fora do tempo ou faltou.",
- "It was": "Era",
- "and you played": "e você tocou",
  "Done, with a slip on the way.": "Feito, com um tropeço no caminho.",
  "right": "certas",
  "Rhythm": "Ritmo",
@@ -3700,5 +3697,10 @@
  "Switch to another profile before deleting this one.": "Mude para outro perfil antes de excluir este.",
  "The data could not be saved. The profile has not been changed.": "Não foi possível salvar os dados. O perfil não foi trocado.",
  "Profiles: several people can use the app, each with a name, icon and colour, and with separate progress, settings and AI keys.": "Perfis: várias pessoas podem usar o app, cada uma com nome, ícone e cor, e com progresso, ajustes e chaves de IA separados.",
- "26 new lessons on moving around the keyboard: positions, passing the thumb, changing fingers, leaps and scales with each hand and with both.": "26 lições novas para se mover pelo teclado: posições, passagem do polegar, trocas de dedo, saltos e escalas com cada mão e com as duas."
+ "26 new lessons on moving around the keyboard: positions, passing the thumb, changing fingers, leaps and scales with each hand and with both.": "26 lições novas para se mover pelo teclado: posições, passagem do polegar, trocas de dedo, saltos e escalas com cada mão e com as duas.",
+ "That’s it now.": "Agora sim.",
+ "A note was off the beat or missing. Do it again.": "Alguma nota saiu do tempo ou faltou. Repita.",
+ "Go on to the next one": "Ir para o próximo",
+ "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try.": "Se você errar uma pergunta, ela fica na tela até você acertar. Só conta como acerto na primeira tentativa.",
+ "Lessons and exercises show every key on your piano, for the size you chose.": "As lições e os exercícios mostram todas as teclas do seu piano, conforme o tamanho que você escolheu."
 }

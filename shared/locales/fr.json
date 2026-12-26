@@ -50,9 +50,6 @@
  "That was": "C’était",
  "Try another.": "Essaies-en une autre.",
  "Correct": "Correct",
- "A note was off the beat or missing.": "Une note était décalée ou manquait.",
- "It was": "C’était",
- "and you played": "et tu as joué",
  "Done, with a slip on the way.": "Fait, avec une erreur en chemin.",
  "right": "justes",
  "Rhythm": "Rythme",
@@ -3700,5 +3697,10 @@
  "Switch to another profile before deleting this one.": "Passe à un autre profil avant de supprimer celui-ci.",
  "The data could not be saved. The profile has not been changed.": "Les données n’ont pas pu être enregistrées. Le profil n’a pas changé.",
  "Profiles: several people can use the app, each with a name, icon and colour, and with separate progress, settings and AI keys.": "Profils : plusieurs personnes peuvent utiliser l’application, chacune avec un nom, une icône et une couleur, et avec sa progression, ses réglages et ses clés d’IA à part.",
- "26 new lessons on moving around the keyboard: positions, passing the thumb, changing fingers, leaps and scales with each hand and with both.": "26 nouvelles leçons pour se déplacer sur le clavier : positions, passage du pouce, changements de doigt, sauts et gammes avec chaque main et avec les deux."
+ "26 new lessons on moving around the keyboard: positions, passing the thumb, changing fingers, leaps and scales with each hand and with both.": "26 nouvelles leçons pour se déplacer sur le clavier : positions, passage du pouce, changements de doigt, sauts et gammes avec chaque main et avec les deux.",
+ "That’s it now.": "Cette fois, oui.",
+ "A note was off the beat or missing. Do it again.": "Une note est arrivée hors du temps ou a manqué. Recommence.",
+ "Go on to the next one": "Passer au suivant",
+ "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try.": "Si tu te trompes à une question, elle reste à l’écran jusqu’à la bonne réponse. Elle ne compte comme réussie qu’au premier essai.",
+ "Lessons and exercises show every key on your piano, for the size you chose.": "Les leçons et les exercices montrent toutes les touches de ton piano, selon la taille que tu as choisie."
 }

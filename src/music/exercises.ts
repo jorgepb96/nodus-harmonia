@@ -66,12 +66,12 @@ export function makeQuestion(type: ExerciseType, level: Level, dice: Dice = Math
     }
   }
 }
-/** Follows an answer given on keys. `slip` counts a wrong key on the way. */
+/** Follows an answer given on keys. A wrong key never closes the question: `slip` remembers it, and `right` means without any. */
 export interface KeyAnswer { hits: number[]; slip: boolean; bad: number | null; done: boolean; right: boolean }
 export const START_ANSWER: KeyAnswer = { hits: [], slip: false, bad: null, done: false, right: false };
 export function answerKey(q: Question, a: KeyAnswer, midi: number): KeyAnswer {
   if (a.done || q.choices || q.rhythm) return a;
-  if (q.pc !== undefined || q.key !== undefined) { const ok = q.pc !== undefined ? midi % 12 === q.pc : midi === q.key; return { hits: ok ? [midi] : [], slip: !ok, bad: ok ? null : midi, done: true, right: ok }; }
+  if (q.pc !== undefined || q.key !== undefined) { const ok = q.pc !== undefined ? midi % 12 === q.pc : midi === q.key; return ok ? { hits: [midi], slip: a.slip, bad: null, done: true, right: !a.slip } : { ...a, slip: true, bad: midi }; }
   const list = q.seq ?? q.set ?? [];
   const ok = q.seq ? midi === q.seq[a.hits.length] : q.loose ? list.some((m) => (m - midi) % 12 === 0) : list.includes(midi);
   if (!ok) return { ...a, bad: midi, slip: true };
