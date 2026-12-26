@@ -10,7 +10,8 @@ import { parse, toMusicXml, toSound, type Example } from "../music/notation";
 import { studyXml } from "../music/studies";
 import { playSequence, out } from "../audio";
 import { usePractice } from "../practice";
-import { fitRange, Keyboard, type KeyboardHandle } from "./Keyboard";
+import { Board } from "./Board";
+import { fitRange, type KeyboardHandle } from "./Keyboard";
 import { useT } from "../i18n";
 import { useApp } from "../state";
 import { Button } from "./ui";
@@ -61,7 +62,7 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { 
         {mode === "wait" ? <Button onClick={() => { p.reset(); setLast(null); void start(); }}><RotateCcw size={17} />{t("Empezar otra vez", "Start again")}</Button>
           : live.running ? <Button onClick={() => p.reset()}><Square size={15} fill="currentColor" />{t("Parar", "Stop")}</Button> : <Button primary onClick={() => { out.silence(); setLast(null); void start(); }}><Play size={17} fill="currentColor" />{last ? t("Otra vez", "Again") : t("Empezar", "Start")}</Button>}
       </div>
-      <Keyboard ref={board} low={low} high={high} height={settings.showNames ? 168 : 160} names={guide || settings.showNames ? "all" : "none"} style={settings.notes} />
+      <Board ref={board} low={low} high={high} need={notes} height={settings.showNames ? 168 : 160} names={guide || settings.showNames ? "all" : "none"} style={settings.notes} />
     </div>
   );
 }

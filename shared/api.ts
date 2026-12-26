@@ -2,6 +2,8 @@
 import type { UpdatePreferences, UpdateStatus } from "./updates";
 import type { AnnouncementRefreshResult, AnnouncementsState } from "./announcements";
 import type { PracticeResult } from "../src/engine/practice";
+import type { Attempt } from "../src/engine/path";
+import type { SightEntry } from "../src/engine/sight";
 import type { Analysis } from "../src/engine/difficulty";
 import { DEFAULT_AI, type AiSettings, type AiStatus, type ApiProvider, type ModelChoice, type ProviderModel } from "./ai/config";
 import type { ComposeRequest, Retry, Step, TutorRequest } from "./ai/music";
@@ -16,22 +18,23 @@ export interface Settings {
   language: Language; theme: "system" | "light" | "dark";
   goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; /** How the theory is studied: next to the piano course, on its own, or before touching the piano. */ theory: "with" | "apart" | "only"; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
   notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit"; /** Keys on the player's own piano; 0 until they say. */ piano: 0 | 49 | 61 | 73 | 76 | 88; /** Scores they want as they were written, even if some keys are missing. */ asWritten: string[];
-  output: SoundOutput; echoKeys: boolean;
+  output: SoundOutput; /** Saved since the keyboard became what sounds at first. */ outputSet?: boolean; echoKeys: boolean;
   volumes: { performance: number; accompaniment: number; metronome: number };
   countIn: boolean; /** Goes on by itself after an exercise without a single slip. */ autoNext: boolean; latencyMs: number;
   mic: { on: boolean; device: string; sensitivity: number; headphones: boolean };
   midi: { input: string; inputName: string; output: string; outputName: string; inChannel: number; outChannel: number };
+  /** Order of the sections on a phone; the first three are in the bar. Empty while it has not been changed. */ sections: string[];
   seenVersion: string; /** Monday of the last weekly summary put away. */ seenWeek: string;
   ai: AiSettings;
 }
 export const DEFAULT_SETTINGS: Settings = {
   language: "en", theme: "system", goalMinutes: 15, weekDays: 5, theory: "with", onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
   notes: "letters", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full", piano: 0, asWritten: [],
-  output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
+  output: "piano", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
   countIn: true, autoNext: false, latencyMs: 0,
   mic: { on: false, device: "", sensitivity: 0.5, headphones: false },
   midi: { input: "", inputName: "", output: "", outputName: "", inChannel: 0, outChannel: 1 },
-  seenVersion: "", seenWeek: "",
+  sections: [], seenVersion: "", seenWeek: "",
   ai: DEFAULT_AI,
 };
 export interface PieceState { piece: string; favourite: boolean; best: number; stars: number; plays: number; seconds: number; last: number; speed: number; bar: number }
@@ -58,6 +61,9 @@ export interface Progress {
   pieces: PieceState[]; lessons: LessonState[]; /** Topics of the theory already read. */ theory: { id: string; at: number }[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
   days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
 }
+export interface SyncPeer { device: string; name: string; /** Last time their data were joined; 0, never. */ at: number }
+/** The computer waits to be found and the phone looks for it; a browser can do neither. */
+export interface SyncState { role: "host" | "guest" | "none"; on: boolean; name: string; peers: SyncPeer[]; open: boolean; asking: { name: string; code: string } | null; found: { id: string; name: string }[]; busy: boolean; error: string }
 export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }
 export interface ImportInput { title: string; composer: string; analysis: Analysis; data: Uint8Array; license?: string; source?: string; pack?: string; ai?: Generated; collection?: string }
 
@@ -72,6 +78,8 @@ export interface Commands {
   /** The window starts again with the data of that person. */
   profileUse: { in: { id: string }; out: People };
   profileRemove: { in: { id: string }; out: People };
+  syncStatus: { in: void; out: SyncState }; /** Looks for others, or lets itself be found. */ syncOpen: { in: { open: boolean }; out: SyncState }; syncJoin: { in: { id: string }; out: SyncState };
+  /** Whether the figures on both screens are the same. */ syncAnswer: { in: { ok: boolean }; out: SyncState }; syncForget: { in: { device: string }; out: SyncState }; syncNow: { in: void; out: SyncState };
   settingsGet: { in: void; out: Settings };
   settingsSet: { in: Partial<Settings>; out: Settings };
   progress: { in: void; out: Progress };
@@ -79,6 +87,8 @@ export interface Commands {
   /** The first whole pass of a piece and the latest one. */
   takesOf: { in: { piece: string }; out: Takes };
   levelsSet: { in: { levels: Record<string, number> }; out: Progress };
+  pathOf: { in: { piece: string }; out: Attempt[] };
+  sightLog: { in: void; out: SightEntry[] };
   sessionsOf: { in: { piece: string }; out: Session[] };
   pieceSet: { in: { piece: string; favourite?: boolean; speed?: number; bar?: number }; out: Progress };
   lessonDone: { in: { id: string; stars: number }; out: Progress };
@@ -132,6 +142,6 @@ export interface Commands {
 export type Command = keyof Commands;
 export interface HarmoniaApi {
   call<K extends Command>(command: K, ...args: Commands[K]["in"] extends void ? [] : [Commands[K]["in"]]): Promise<Commands[K]["out"]>;
-  onChange(listener: (scope: "updates" | "announcements" | "data" | "reader") => void): () => void;
+  onChange(listener: (scope: "updates" | "announcements" | "data" | "reader" | "sync") => void): () => void;
 }
 declare global { interface Window { harmonia: HarmoniaApi } }

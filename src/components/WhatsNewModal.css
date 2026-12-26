@@ -149,3 +149,6 @@ html.theme-active .whats-new-scope-tooltip { border-color: var(--wn-border); col
 .whats-new-release-card ul { margin: 0; padding: 0; list-style: none; }
 .whats-new-footer > span .harmonia-mark { opacity: .85; }
 @media (max-width: 680px) { .whats-new-harmonia .harmonia-mark { width: 96px !important; height: 96px !important; } }
+/* Over the bar of sections, and clear of the clock and the home line of the phone. */
+.handheld .whats-new-backdrop { z-index: 70; padding: calc(12px + var(--st, 0px)) 12px calc(12px + var(--sb, 0px)); }
+.handheld .whats-new-cinema { max-height: 100%; }

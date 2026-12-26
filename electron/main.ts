@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, safeStorage, session, shell, systemPreferences } from "electron";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -16,6 +17,7 @@ import { ScoreReader } from "./reader";
 import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
 import { Profiles } from "./profiles";
+import { Sync } from "./sync";
 import { PROFILE_COLOURS, PROFILE_ICONS, roomOf } from "../shared/profiles";
 import { PROVIDERS, type ApiProvider } from "../shared/ai/config";
 import { composePrompt, DRILL_TYPES, FOCUS, IMPOSSIBLE, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
@@ -27,7 +29,7 @@ app.commandLine.appendSwitch("enable-features", process.platform === "win32" ? "
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 protocol.registerSchemesAsPrivileged([{ scheme: "harmonia", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
 const ORIGIN = DEV ?? "harmonia://app", ROOT = path.join(__dirname, "..", "dist");
-let win: BrowserWindow | null = null, store: Store, updates: Updates, notices: Announcements, ai: ApiProviders, reader: ScoreReader, profiles: Profiles;
+let win: BrowserWindow | null = null, store: Store, updates: Updates, notices: Announcements, ai: ApiProviders, reader: ScoreReader, profiles: Profiles, sync: Sync;
 
 const LINKS = new Set(["github.com", "paypal.me", "www.paypal.com", "ko-fi.com", "www.reddit.com", "reddit.com", "www.youtube.com", "youtube.com", "x.com",
   "commons.wikimedia.org", "creativecommons.org", "musescore.com", "zenodo.org", "archive.org", "www.verovio.org", "www.gnu.org"]);
@@ -40,14 +42,14 @@ async function openLink(url: string) {
 }
 const translate = (lang: Language, es: string) => (PORTED_EN[es] ? say(lang, es, PORTED_EN[es]) : es);
 const speak = (es: string, en: string) => say(store.settings().language, es, en);
-const changed = (scope: "updates" | "announcements" | "data" | "reader") => { if (win && !win.isDestroyed()) win.webContents.send("harmonia:changed", scope); };
+const changed = (scope: "updates" | "announcements" | "data" | "reader" | "sync") => { if (win && !win.isDestroyed()) win.webContents.send("harmonia:changed", scope); };
 
 const id = z.string().min(1).max(120), pct = z.number().min(0).max(100).nullable(), count = z.number().int().min(0).max(1e6);
 const hands = z.array(z.enum(["R", "L"])).min(1).max(2);
 const result = z.object({
   mode: z.enum(["wait", "tempo"]), hands, speed: z.number().min(0.1).max(3), from: count, to: count, total: count, hit: count, missed: count, wrong: count,
-  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
-  span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number() })).max(5000), seconds: z.number().min(0).max(86400),
+  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, length: pct.optional(), joined: pct.optional(), short: pct.optional(), alone: z.boolean().optional(), sight: z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/), n: z.number().int().min(1).max(3), level: z.number().min(1).max(10) }).optional(), score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
+  span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number(), off: count.optional() })).max(5000), seconds: z.number().min(0).max(86400),
 });
 const vol = z.number().min(0).max(1);
 /* AI: keys stay here, encrypted; the window only ever learns whether there is one. */
@@ -80,7 +82,7 @@ const settings = z.object({
   countIn: z.boolean(), autoNext: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
   midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16) }),
-  seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
+  sections: z.array(z.string().max(20)).max(20), seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
 }).partial().strict();
 const analysis = z.object({ notes: count, seconds: z.number(), level: z.number().min(1).max(IMPOSSIBLE), print: z.string().max(200) }).passthrough();
 const none = z.undefined().or(z.null()).transform(() => undefined);
@@ -109,7 +111,7 @@ function openProfile(id: string) {
   const fresh = !fs.existsSync(profiles.data(id)), room = roomOf(store.settings()), next = new Store(profiles.data(id));
   try { if (fresh) next.setSettings(room); next.settings(); next.progress(); profiles.use(id); } catch (e) { next.close(); throw e; }
   for (const a of asking.values()) a.abort(); asking.clear();
-  store.close(); store = next; ai = openAi(id); nativeTheme.themeSource = store.settings().theme; menu();
+  void sync.invite(false); store.close(); store = next; ai = openAi(id); nativeTheme.themeSource = store.settings().theme; menu();
   setImmediate(() => { if (win && !win.isDestroyed()) win.webContents.reload(); });
   return profiles.state();
 }
@@ -122,13 +124,15 @@ async function removeProfile(id: string) {
     // Where there is no bin, the copy stays with the other backups.
     if (!TESTS) await shell.trashItem(copy).catch(() => {});
   }
-  return profiles.remove(id);
+  sync.dropProfile(id); return profiles.remove(id);
 }
 const handlers: { [K in Command]: Handler<K> } = {
   appInfo: { schema: none, run: () => ({ version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron, chrome: process.versions.chrome, userData: app.getPath("userData"), tests: TESTS }) },
   profiles: { schema: none, run: () => profiles.state() },
   profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_ICONS), colour: z.enum(PROFILE_COLOURS) }), run: (x) => profiles.save(x) },
   profileUse: { schema: z.object({ id }), run: (x) => openProfile(x.id) },
+  syncStatus: { schema: none, run: () => sync.state() }, syncOpen: { schema: z.object({ open: z.boolean() }), run: (x) => sync.invite(x.open) }, syncJoin: { schema: z.object({ id }), run: () => sync.state() },
+  syncAnswer: { schema: z.object({ ok: z.boolean() }), run: (x) => sync.answer(x.ok) }, syncForget: { schema: z.object({ device: id }), run: (x) => sync.forget(x.device) }, syncNow: { schema: none, run: () => sync.state() },
   profileRemove: { schema: z.object({ id }), run: (x) => removeProfile(x.id) },
   settingsGet: { schema: none, run: () => store.settings() },
   settingsSet: { schema: settings, run: (s) => { const next = store.setSettings(s); nativeTheme.themeSource = next.theme; if (s.language) menu(); return next; } },
@@ -136,6 +140,8 @@ const handlers: { [K in Command]: Handler<K> } = {
   sessionAdd: { schema: z.object({ piece: id, result, notes: z.array(z.number().int().min(0).max(1e8)).max(80000).refine((n) => n.length % 4 === 0).optional() }), run: (x) => store.addSession(x.piece, x.result, x.notes) },
   takesOf: { schema: z.object({ piece: id }), run: (x) => store.takesOf(x.piece) },
   levelsSet: { schema: z.object({ levels: z.record(z.string().max(20), z.number().min(0).max(10)) }), run: (x) => store.levelsSet(x.levels) },
+  pathOf: { schema: z.object({ piece: id }), run: (x) => store.pathOf(x.piece) },
+  sightLog: { schema: none, run: () => store.sightLog() },
   sessionsOf: { schema: z.object({ piece: id }), run: (x) => store.sessionsOf(x.piece) },
   pieceSet: { schema: z.object({ piece: id, favourite: z.boolean().optional(), speed: z.number().min(0.1).max(3).optional(), bar: count.optional() }), run: (x) => store.setPiece(x) },
   lessonDone: { schema: z.object({ id, stars: z.number().int().min(1).max(5) }), run: (x) => store.lessonDone(x.id, x.stars) },
@@ -207,7 +213,7 @@ const handlers: { [K in Command]: Handler<K> } = {
       return true;
     },
   },
-  progressReset: { schema: none, run: () => store.reset() },
+  progressReset: { schema: none, run: () => { for (const p of sync.state().peers) sync.forget(p.device); return store.reset(); } },
   openExternalLink: { schema: z.object({ url: z.string().max(600) }), run: (x) => openLink(x.url) },
   updateStatus: { schema: none, run: () => updates.status() },
   updateConfigure: { schema: updatePreferencesSchema, run: async (p) => { await updates.configure(p); return updates.status(); } },
@@ -298,9 +304,14 @@ else {
     notices = new Announcements({ userData, version: app.getVersion(), fetch: net.fetch as unknown as typeof fetch, changed: () => changed("announcements"), url: TESTS ? process.env.HARMONIA_ANNOUNCEMENTS_URL : undefined, disabled: process.env.HARMONIA_DISABLE_ANNOUNCEMENTS === "1" });
     reader = new ScoreReader({ dir: path.join(userData, "reader"), fetch: net.fetch as unknown as typeof fetch, changed: () => changed("reader"), base: TESTS ? process.env.HARMONIA_READER_URL : undefined });
     ai = openAi(profiles.active);
+    sync = new Sync({
+      file: path.join(userData, "sync.json"), name: os.hostname().replace(/\.(local|lan|home)$/i, "").replace(/-/g, " ").trim().slice(0, 40) || "Nodus Harmonia", changed: () => changed("sync"), profile: () => profiles.active, quiet: TESTS && process.env.HARMONIA_E2E_BEACON !== "1",
+      lock: TESTS ? { available: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() } : { available: () => safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
+      data: (who, f) => { if (who === profiles.active) { const r = f(store); changed("data"); return r; } const s = new Store(profiles.data(who)); try { return f(s); } finally { s.close(); } },
+    });
     menu(); createWindow(); updates.start(); notices.start();
     app.on("activate", () => { if (!win) createWindow(); });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
-  app.on("will-quit", () => { for (const a of asking.values()) a.abort(); reader?.cancel(); updates?.close(); notices?.close(); try { store?.close(); } catch { /* already closed */ } });
+  app.on("will-quit", () => { for (const a of asking.values()) a.abort(); reader?.cancel(); sync?.close(); updates?.close(); notices?.close(); try { store?.close(); } catch { /* already closed */ } });
 }

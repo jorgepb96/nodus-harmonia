@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Dumbbell, Ear, Keyboard as KeyIcon, Music, Sparkles, Timer } from "lucide-react";
+import { ArrowRight, Dumbbell, Ear, Eye, Keyboard as KeyIcon, Music, Sparkles, Timer } from "lucide-react";
 import { failure, prepareRound, tutoring, tutorRequest, useJob } from "../ai";
 import { Drill } from "../components/Drill";
 import { AutoSwitch } from "../components/AutoSwitch";
@@ -10,12 +10,13 @@ import { exerciseLevel, weakest, EXERCISE_SKILL } from "../engine/coach";
 import { useLanguage, useT } from "../i18n";
 import { GROUPS, NAMES, type ExerciseType, type Level } from "../music/exercises";
 import { useApp } from "../state";
+import { useSight } from "./Sight";
 import { SKILL_NAMES } from "../skills";
 
 const ICON = { keyboard: KeyIcon, reading: Music, rhythm: Timer, ear: Ear, build: Dumbbell } as Record<string, typeof Ear>;
 const ROUND = 10;
 export function Exercises({ type, level }: { type?: string; level?: 1 | 2 | 3 }) {
-  const { coach, profile, progress, setProgress, notify, go, settings, shelf, info } = useApp(), t = useT(), lang = useLanguage(), weak = weakest(profile);
+  const { coach, profile, progress, setProgress, notify, go, settings, shelf, info } = useApp(), t = useT(), lang = useLanguage(), weak = weakest(profile), sight = useSight();
   const [what, setWhat] = useState<ExerciseType>((type as ExerciseType) ?? (Object.keys(EXERCISE_SKILL).find((k) => EXERCISE_SKILL[k] === weak[0]) as ExerciseType) ?? "find"), [lv, setLv] = useState<Level>(level ?? exerciseLevel(what, coach.exercises, profile)), [round, setRound] = useState(0), [end, setEnd] = useState<{ right: number; up: Level | null } | null>(null);
   useEffect(() => { if (type) { setWhat(type as ExerciseType); setEnd(null); setRound((r) => r + 1); if (level) setLv(level); } }, [type, level]);
   const choose = (x: ExerciseType) => { setWhat(x); setLv(exerciseLevel(x, coach.exercises, profile)); setEnd(null); setRound((r) => r + 1); };
@@ -31,6 +32,7 @@ export function Exercises({ type, level }: { type?: string; level?: 1 | 2 | 3 })
     <main className="page exercises">
       <header className="page-head"><div><h1>{t("Ejercicios", "Exercises")}</h1><p className="muted">{t("Doce tipos, preguntas nuevas cada vez. Responde aquí o con tu piano.", "Twelve types, new questions every time. Answer here or on your piano.")}</p></div>
         <div className="head-side"><AutoSwitch /><Segmented label={t("Dificultad", "Difficulty")} value={lv} onChange={(v) => { setLv(v); setEnd(null); setRound((r) => r + 1); }} options={[{ value: 1, label: t("Suave", "Gentle") }, { value: 2, label: t("Medio", "Medium") }, { value: 3, label: t("Exigente", "Tough") }] as { value: Level; label: string }[]} /></div></header>
+      <button type="button" className="sight-due" data-testid="sight-open" onClick={() => go({ at: "sight" })}><Eye size={20} /><span><b>{t("Lectura a primera vista", "Sight-reading")}</b><small>{!sight ? "" : sight.mean !== null ? t(`Esta semana, ${sight.mean} %. Vuelve el lunes.`, `This week, ${sight.mean} %. Come back on Monday.`) : sight.parts.length ? t(`${sight.parts.length} de 3 fragmentos leídos`, `${sight.parts.length} of 3 passages read`) : t("El examen de esta semana te espera: tres fragmentos nuevos.", "This week’s exam is waiting: three new passages.")}</small></span><ArrowRight size={18} aria-hidden="true" /></button>
       <div className="gym"><nav aria-label={t("Tipos de ejercicio", "Kinds of exercise")}>{GROUPS.map((g) => { const I = ICON[g.id]; return <div key={g.id}><h2><I size={16} />{t(...g.name)}</h2>{g.types.map((x) => { const best = Math.max(0, ...progress.exercises.filter((e) => e.type === x).map((e) => e.best)); return <button type="button" key={x} aria-pressed={x === what} onClick={() => choose(x)} data-exercise={x}><span>{t(...NAMES[x])}{weak.includes(EXERCISE_SKILL[x]) && <em>{t("Te conviene", "Worth your time")}</em>}</span>{best > 0 && <small>{best} %</small>}</button>; })}</div>; })}</nav>
         <section className="card gym-card" aria-label={t(...NAMES[what])}>
           {end ? <div className="drill-end"><p className="score-big">{end.right}<small>/{size}</small></p><h2>{end.right === size ? t("Perfecto", "Perfect") : end.right >= size * 0.8 ? t("Muy bien", "Very good") : end.right >= size * 0.6 ? t("Vas por buen camino", "You are on the right track") : t("Se aprende repitiendo", "Repetition is how it sticks")}</h2>

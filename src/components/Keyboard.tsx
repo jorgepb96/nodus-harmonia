@@ -3,8 +3,9 @@ import { keys } from "../audio";
 import { useLanguage, useT } from "../i18n";
 import { isBlack, noteName, whiteIndex } from "../music/theory";
 import type { Hand } from "../engine/model";
+import { follow } from "./KeyWindow";
 
-export interface KeyboardHandle { set(midi: number, cls: string, on: boolean): void; clear(cls?: string): void; flash(midi: number, cls: string, ms?: number): void; guide(notes: { midi: number; hand: Hand; finger?: number }[], fingers?: boolean): void }
+export interface KeyboardHandle { set(midi: number, cls: string, on: boolean): void; clear(cls?: string): void; flash(midi: number, cls: string, ms?: number): void; guide(notes: { midi: number; hand: Hand; finger?: number }[], fingers?: boolean, /** What comes right after: kept in sight too, if there is room. */ soon?: readonly number[]): void }
 interface Props { low?: number; high?: number; names?: "all" | "c" | "none"; style?: "names" | "letters"; height?: number; label?: string; marked?: Record<number, string>; readOnly?: boolean; onKey?: (midi: number) => void }
 /** Where each key sits, from 0 to 1, for the keyboard and for the notes that fall on it. */
 export function keyBoxes(low: number, high: number) {
@@ -26,17 +27,18 @@ export function fitRange(low: number, high: number): [number, number] {
   return [a, b];
 }
 export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard({ low = 21, high = 108, names = "c", style = "names", height, label, marked, readOnly, onKey }, ref) {
-  const box = useRef<HTMLDivElement>(null), t = useT(), lang = useLanguage(), boxes = useMemo(() => keyBoxes(low, high), [low, high]), touch = useRef(new Map<number, number>()), guided = useRef("");
+  const box = useRef<HTMLDivElement>(null), t = useT(), lang = useLanguage(), boxes = useMemo(() => keyBoxes(low, high), [low, high]), whites = whiteIndex(high) - whiteIndex(low) + 1, touch = useRef(new Map<number, number>()), guided = useRef("");
   useEffect(() => { guided.current = ""; }, [low, high]);
   const el = (m: number) => box.current?.querySelector<HTMLElement>(`[data-midi="${m}"]`);
   useImperativeHandle(ref, () => ({
     set(m, c, on) { el(m)?.classList.toggle(c, on); },
     clear(c) { guided.current = ""; box.current?.querySelectorAll(".key").forEach((k) => { for (const x of c ? [c] : ["ok", "bad", "next", "left", "sound"]) k.classList.remove(x); }); },
     flash(m, c, ms = 380) { const k = el(m); if (!k) return; k.classList.add(c); setTimeout(() => k.classList.remove(c), ms); },
-    guide(n, fingers) {
+    guide(n, fingers, soon) {
       const key = n.map((x) => `${x.midi}${x.hand}${x.finger}`).join() + fingers; if (key === guided.current) return; guided.current = key;
       box.current?.querySelectorAll<HTMLElement>(".key.next").forEach((k) => { k.classList.remove("next", "left"); delete k.dataset.finger; });
       for (const x of n) { const k = el(x.midi); if (!k) continue; k.classList.add("next"); k.classList.toggle("left", x.hand === "L"); if (fingers && x.finger) k.dataset.finger = String(x.finger); }
+      follow(box.current, n.map((x) => x.midi), soon);
     },
   }), []);
   useEffect(() => { for (const m of keys.down.keys()) el(m)?.classList.add("down"); return keys.on((e) => el(e.midi)?.classList.toggle("down", e.type === "on")); }, [low, high]);
@@ -56,7 +58,7 @@ export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard
     if (n && n !== m && box.current?.contains(el(n) ?? null)) { keys.release(m, "screen", e.timeStamp); touch.current.set(e.pointerId, n); keys.press(n, 80, "screen", e.timeStamp); onKey?.(n); }
   };
   return (
-    <div ref={box} className="keyboard" style={height ? { height } : undefined} role="group" aria-label={label ?? t("Teclado del piano", "Piano keyboard")} data-low={low} data-high={high} onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onPointerMove={slide}>
+    <div ref={box} className="keyboard" style={{ height, "--whites": whites } as React.CSSProperties} role="group" aria-label={label ?? t("Teclado del piano", "Piano keyboard")} data-low={low} data-high={high} onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onPointerMove={slide}>
       {[...boxes].map(([m, b]) => {
         const nm = noteName(m, lang, style), show = marked?.[m] ?? (!b.black && (names === "all" || (names === "c" && m % 12 === 0)) ? nm + (m % 12 === 0 ? Math.floor(m / 12) - 1 : "") : "");
         return <button type="button" key={m} tabIndex={readOnly ? -1 : m === 60 ? 0 : -1} data-midi={m} aria-label={`${nm} ${Math.floor(m / 12) - 1}`} className={`key ${b.black ? "black" : "white"} ${marked && m in marked ? "marked" : ""} ${m === 60 ? "middle" : ""}`} style={{ left: `${b.x * 100}%`, width: `${b.w * 100}%` }}

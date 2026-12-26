@@ -1,4 +1,5 @@
 /** Joins a practice session to the window: keys in, marks on the page and lights on the keyboard out. */
+import { HANDHELD } from "./device";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { keys, out, synth } from "./audio";
 import { useMic } from "./mic";
@@ -11,7 +12,9 @@ import type { FallingHandle } from "./components/FallingNotes";
 import { useApp } from "./state";
 
 export interface PracticeHooks { onPass?: (r: PracticeResult, last: boolean, notes: number[]) => void; onJudge?: (e: JudgeEvent) => void }
-interface Parts { sheet: RefObject<Sheet | null>; board: RefObject<KeyboardHandle | null>; falling?: RefObject<FallingHandle | null>; /** One staff alone, and it is for the left hand: its keys light up in the colour of the left. */ left?: boolean }
+/** The notes of the next few seconds, in order. */
+const soonOf = (model: ScoreModel, next: readonly { ms: number }[]) => (next.length ? model.notes.filter((n) => n.ms >= next[0].ms && n.ms < next[0].ms + 2600).map((n) => n.midi) : []);
+interface Parts { sheet: RefObject<Sheet | null>; board: RefObject<KeyboardHandle | null>; falling?: RefObject<FallingHandle | null>; /** One staff alone, and it is for the left hand: its keys light up in the colour of the left. */ left?: boolean; /** Nothing says what comes next: neither the keys nor the page. */ dark?: boolean }
 export interface Live { running: boolean; active: boolean; count: number; hit: number; wrong: number; streak: number; speed: number; bar: number; last: JudgeEvent | null }
 const REST: Live = { running: false, active: false, count: 0, hit: 0, wrong: 0, streak: 0, speed: 1, bar: 0, last: null };
 
@@ -20,6 +23,7 @@ export function usePractice(model: ScoreModel | null, asked: Partial<SessionOpti
   const { settings, active } = useApp(), [live, setLive] = useState<Live>(REST), session = useRef<PracticeSession | null>(null);
   const cb = useRef(hooks), opts = useRef(options), shown = useRef(new Map<ScoreNote, NoteState>()); cb.current = hooks; opts.current = options;
   const latency = useCallback(() => settings.latencyMs + (opts.current.mode === "wait" ? 0 : out.latencyMs), [settings.latencyMs]);
+  const dark = useRef(false); dark.current = Boolean(parts.dark);
   const lat = useRef(latency); lat.current = latency; const fing = useRef(true); fing.current = settings.fingers !== "off";
   useEffect(() => {
     if (!model) return;
@@ -47,7 +51,7 @@ export function usePractice(model: ScoreModel | null, asked: Partial<SessionOpti
       const ear = s.hearing; keys.expect(ear.now, ear.soon); out.hush = s.running && s.options.mode !== "listen";
       const wait = s.options.mode === "wait", pos = s.position;
       if (s.running) active();
-      parts.sheet.current?.place(pos, !wait && s.running); const next = s.next, light = (n: typeof next) => parts.board.current?.guide(parts.left ? n.map((x) => ({ ...x, hand: "L" as const })) : n, fing.current); parts.sheet.current?.next(next.map((n) => n.id));
+      parts.sheet.current?.place(pos, !wait && s.running); const next = dark.current && s.options.mode !== "listen" ? [] : s.next, light = (n: typeof next) => parts.board.current?.guide(parts.left ? n.map((x) => ({ ...x, hand: "L" as const })) : n, fing.current, HANDHELD ? soonOf(model, n) : undefined); parts.sheet.current?.next(next.map((n) => n.id));
       parts.falling?.current?.draw(pos, (n) => shown.current.get(n), (n) => s.options.mode === "listen" || s.options.hands.includes(n.hand), fing.current);
       if (s.options.mode === "listen") { const on = s.running ? model.notes.filter((n) => n.ms <= pos && n.ms + n.dms > pos) : []; light(on); } else light(next);
       const c = s.player.countdown; let b = 0; for (const m of model.measures) { if (m.ms > pos + 1) break; b = m.written; }

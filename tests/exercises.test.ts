@@ -16,6 +16,10 @@ test("14,400 questions: each can be answered in exactly one way that is shown", 
   for (const s of [q.title, q.sub]) if (s) { assert.ok(s[0] && s[1], where); assert.equal(s[0].includes("{n}"), s[1].includes("{n}"), where); if (s[0].includes("{n}")) assert.ok(q.note !== undefined, where); }
 }));
 test("the right keys are accepted at once and the question ends", () => each((q, t, l) => { const k = rightKeys(q); if (q.choices || !k) return; const a = press(q, k); assert.ok(a.done && a.right && !a.slip, `${t} ${l} ${JSON.stringify(q)}`); }));
+test("a wrong key does not close the question: it stays until the right one, and that is no longer the first try", () => each((q) => {
+  if (q.pc === undefined && q.key === undefined) return; const good = rightKeys(q)![0], miss = answerKey(q, START_ANSWER, good + 1); assert.ok(!miss.done && miss.bad === good + 1); assert.ok(!answerKey(q, miss, good + 2).done);
+  const fixed = answerKey(q, miss, good); assert.ok(fixed.done && !fixed.right && fixed.bad === null);
+}));
 test("a wrong key is never taken for right", () => each((q, t, l) => { const k = rightKeys(q); if (q.choices || !k) return; const x = k[0] + 1; if (q.set?.some((m) => (m - x) % 12 === 0)) return; const a = answerKey(q, START_ANSWER, x); assert.ok(!a.right && a.bad === x, `${t} ${l}`); }));
 test("notes to play fit on the keys that are drawn", () => each((q, t) => { const [lo, hi] = t === "bass" ? [36, 72] : [48, 84]; for (const m of [...(rightKeys(q) ?? []), ...(q.mark ?? [])]) assert.ok(m >= lo && m <= hi, `${t} ${m}`); }));
 test("the note on the staff is the one asked for", () => each((q, t) => { if (t !== "treble" && t !== "bass") return; const n = parse((q.staff!.r ?? q.staff!.l)!).flatMap((e) => e.midi); assert.ok(n.includes(q.key!), JSON.stringify(q)); assert.ok(toMusicXml(q.staff!).includes(t === "bass" ? "<sign>F" : "<sign>G")); }));

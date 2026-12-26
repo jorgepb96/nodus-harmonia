@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Store, streakOf, dayOf } from "../electron/store";
 import type { PracticeResult } from "../src/engine/practice";
 
@@ -78,7 +79,7 @@ test("tutor sessions keep the best of each drill", () => {
 });
 test("data of the first version are brought up to date without losing anything", () => {
   const s = open(); s.lessonDone("l", 2); s.importAdd({ title: "T", composer: "", analysis: analysis("old"), data: Buffer.from("old") }); s.close();
-  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; PRAGMA user_version=1"); db.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; DROP TABLE edits; DROP TABLE peers; PRAGMA user_version=1"); db.close();
   const again = new Store(s.file), p = again.progress(); assert.equal(p.lessons.length, 1); assert.equal(p.imports[0].title, "T"); assert.equal(p.imports[0].ai, undefined); assert.deepEqual(p.collections, []); again.close();
 });
 test("what one knew before is kept apart from what is done in the app", () => {
@@ -89,8 +90,18 @@ test("what one knew before is kept apart from what is done in the app", () => {
 });
 test("three stars become five, by the best mark of each piece", () => {
   const s = open(); for (const [id, score, stars] of [["a", 97, 3], ["b", 84, 2], ["c", 74, 1], ["d", 61, 1], ["e", 30, 0]] as const) s.addSession(id, res({ score, stars, whole: true }), [1, 2]); s.lessonDone("beat", 3); s.lessonDone("rests", 2); s.lessonDone("lines", 1); s.lessonsKnown(["staff"]); s.close();
-  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("PRAGMA user_version=4"); db.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE edits; DROP TABLE peers; PRAGMA user_version=4"); db.close();
   const t = new Store(s.file), p = t.progress(), of = (l: { stars: number }[], k: string) => Object.fromEntries(l.map((x) => [(x as unknown as Record<string, string>)[k], x.stars]));
   assert.deepEqual(of(p.pieces, "piece"), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.deepEqual(of(p.lessons, "id"), { beat: 5, rests: 3, lines: 2, staff: 0 });
   assert.deepEqual(Object.fromEntries(p.recent.map((x) => [x.piece, x.result.stars])), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.equal(t.takesOf("a").first!.stars, 5); t.close();
+});
+test("sound starts on the keyboard, also for whoever had the old first choice saved, and what is chosen stays", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-output-")), file = path.join(dir, "harmonia.db"); let s = new Store(file); assert.equal(s.settings().output, "piano"); s.setSettings({ goalMinutes: 20 }); s.close();
+  const db = new DatabaseSync(file), old = JSON.parse((db.prepare("SELECT value FROM meta WHERE key='settings'").get() as { value: string }).value); delete old.outputSet; db.prepare("UPDATE meta SET value=? WHERE key='settings'").run(JSON.stringify({ ...old, output: "computer" })); db.close();
+  s = new Store(file); assert.equal(s.settings().output, "piano"); s.setSettings({ output: "computer" }); s.close(); s = new Store(file); assert.equal(s.settings().output, "computer"); s.setSettings({ goalMinutes: 30 }); assert.equal(s.settings().output, "computer"); s.close();
+});
+test("the way into a piece and the reading exam are read back from the results", () => {
+  let at = 1000; const s = open(() => at++); s.addSession("a", res({ mode: "wait", span: { from: 0, to: 3 }, accuracy: 96 })); s.addSession("a", res({ hands: ["R", "L"], whole: true, alone: true, speed: 0.8 })); s.addSession("a", res()); s.addSession("b", res({ span: { from: 4, to: 11 }, sight: { week: "2026-W52", n: 2, level: 3.5 }, score: 81 }));
+  assert.deepEqual(s.pathOf("a"), [{ at: 1001, mode: "wait", hands: "R", accuracy: 96, speed: 1, from: 0, to: 3, alone: false }, { at: s.pathOf("a")[1].at, mode: "tempo", hands: "RL", accuracy: 100, speed: 0.8, from: 0, to: 100000, alone: true }].map((x, i) => ({ ...x, at: s.pathOf("a")[i].at })));
+  const l = s.sightLog(); assert.equal(l.length, 1); assert.deepEqual({ ...l[0], at: 0 }, { piece: "b", at: 0, score: 81, accuracy: 100, rhythm: 90, week: "2026-W52", n: 2, level: 3.5, from: 4, to: 11 }); s.close();
 });

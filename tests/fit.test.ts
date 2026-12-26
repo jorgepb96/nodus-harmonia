@@ -38,3 +38,8 @@ test("the library can show only what fits", () => {
   const marks = { favourite: new Set<string>(), stars: new Map<string, number>(), last: new Map<string, number>() }, found = new Shelf(catalog.works).search({ ...ANY, keys: 49 }, marks);
   assert.ok(found.length > 500 && found.length < catalog.works.length); assert.ok(found.every((f) => fitsIn(f.version, 49)));
 });
+test("slurs and dots are read from the score, note by note", () => {
+  const note = (p: string, more = "") => `<note><pitch><step>${p}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${more ? `<notations>${more}</notations>` : ""}</note>`, slur = (t: string) => `<slur type="${t}" number="1"/>`, dot = "<articulations><staccato/></articulations>";
+  assert.ok(tk.loadData(`<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name/></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${note("C", slur("start"))}${note("D")}${note("E", slur("stop"))}${note("F")}</measure><measure number="2">${note("G", dot)}${note("A", dot)}${note("G", "<articulations><tenuto/></articulations>")}${note("C")}</measure></part></score-partwise>`));
+  assert.deepEqual(model().notes.map((n) => n.art), ["joined", "joined", undefined, undefined, "short", "short", "held", undefined]);
+});

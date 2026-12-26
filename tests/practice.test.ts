@@ -1,7 +1,7 @@
 import { playedRange } from "../src/engine/sheet";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { perform, random, rig, score, START, midiOf } from "./helpers";
+import { letGo, perform, random, rig, score, START, midiOf } from "./helpers";
 import { recommend, type PracticeResult } from "../src/engine/practice";
 
 const TUNE = "C4 D4 E4 F4 | G4 F4 E4 D4 | E4 G4 C5 G4 | E4 D4 C4:2";
@@ -168,8 +168,8 @@ test("loud and soft are judged only when the page asks for them", () => {
 test("the pedal is judged against its marks", () => {
   const m = score({ R: TUNE });
   for (let i = 0; i < 4; i++) m.pedal.push({ q: i * 4, down: true }, { q: i * 4 + 3.8, down: false });
-  const go = (off: number) => { const r = rig(m, { mode: "tempo" }); r.session.start(); let k = 0; for (let i = 0; i < 90; i++) { r.run(0.1); if (k < 4 && r.session.position >= k * 2000 + off) { r.session.pedal(true); k++; } } return r.passes[0].pedal; };
-  assert.equal(go(50), 100); assert.equal(go(900), 0);
+  const go = (off: number, up = true) => { const r = rig(m, { mode: "tempo" }); r.session.start(); let k = 0; for (let i = 0; i < 90; i++) { r.run(0.1); if (k < 4 && r.session.position >= k * 2000 + off) { r.session.pedal(true); k++; } if (up && k && r.session.position >= k * 2000 - 100 + off) r.session.pedal(false); } return r.passes[0].pedal; };
+  assert.ok(go(50)! >= 85, String(go(50))); assert.equal(go(900), 0); assert.ok(go(50, false)! <= 50, "never let go");
 });
 
 test("adaptive tempo: rises with someone who plays well, never above the target", () => {
@@ -215,4 +215,22 @@ test("recommendations point at the weak bars, then tempo, then the whole piece",
 test("a passage that begins in a first ending goes on to its last bar", () => {
   const model = (w: number[]) => ({ measures: w.map((written) => ({ written })) }) as unknown as Parameters<typeof playedRange>[0], m = model([0, 1, 2, 3, 0, 1, 2, 4, 5, 6]);
   assert.deepEqual(playedRange(m, 2, 5), { from: 6, to: 8 }); assert.deepEqual(playedRange(m, 0, 3), { from: 0, to: 3 }); assert.deepEqual(playedRange(m, 4, 6), { from: 7, to: 9 }); assert.deepEqual(playedRange(m, 3, 5), { from: 7, to: 8 }); assert.deepEqual(playedRange(model([0, 1, 2]), 1, 1), { from: 1, to: 1 });
+});
+
+test("how long each note is held is heard, and only pulls the mark a little", () => {
+  const m = score({ R: TUNE }), go = (part: (n: (typeof m.notes)[number]) => number, o = {}) => { const r = rig(m, { mode: "tempo", ...o }); r.session.start(); r.run(9, letGo(m, ["R"], 1, part)); return r.passes[0]; };
+  const well = go(() => 0.9), short = go(() => 0.15), late = go(() => 2.9); assert.equal(well.length, 100); assert.equal(well.score, 100); assert.equal(well.stars, 5); assert.equal(well.joined, null);
+  assert.ok(short.length! < 10, String(short.length)); assert.equal(short.accuracy, 100); assert.ok(short.score >= 88 && short.score < 95, String(short.score)); assert.ok(late.length! < 60, String(late.length));
+  assert.equal(go(() => 0.15, { graceMs: 200 }).length, null, "a microphone cannot tell");
+});
+test("a slur asks to join and a dot to let go", () => {
+  const m = score({ R: "C4 D4 E4 F4 | G4 F4 E4 D4 | E4 G4 C5 G4 | E4 D4 C4 C4" }); m.notes.forEach((n) => { n.art = n.m < 2 ? "joined" : "short"; });
+  const go = (part: (n: (typeof m.notes)[number]) => number) => { const r = rig(m, { mode: "tempo" }); r.session.start(); r.run(9, letGo(m, ["R"], 1, part)); return r.passes[0]; };
+  const well = go((n) => (n.m < 2 ? 1 : 0.4)), back = go((n) => (n.m < 2 ? 0.4 : 0.99)); assert.deepEqual([well.joined, well.short], [100, 100]); assert.equal(back.joined, 0); assert.ok(back.short! < 5);
+});
+test("with the pedal down the key may be let go", () => {
+  const m = score({ R: TUNE }), r = rig(m, { mode: "tempo" }); r.session.start(); r.session.pedal(true); r.run(9, letGo(m, ["R"], 1, () => 0.1)); assert.equal(r.passes[0].length, null);
+});
+test("each bar tells how much of it came off the beat", () => {
+  const m = score({ R: TUNE }), r = rig(m, { mode: "tempo" }); r.session.start(); r.run(9, perform(m, ["R"], 1, (n) => ({ off: n.m === 1 ? 130 : 0 }))); const b = r.passes[0].bars; assert.deepEqual(b.map((x) => x.off), [0, 4, 0, 0]); assert.ok(b[1].offMs > 110); assert.ok(recommend(r.passes, 4, ["R"]).some((x) => x.kind === "passage"));
 });

@@ -10,6 +10,23 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.2.0",
+    date: "2026-12-26",
+    highlights: [
+      { category: "new", scope: "library", es: "Aprender paso a paso: cada pieza se puede preparar de cero, por fragmentos y con cada mano. Escuchas, tocas las manos por separado, las juntas, unes los fragmentos, subes el tempo y acabas tocándola sin ayudas. La página de la pieza guarda por dónde vas.", en: "Learn it step by step: every piece can be prepared from scratch, section by section and one hand at a time. You listen, play each hand, put them together, join the sections, raise the tempo and end up playing it without help. The page of the piece remembers where you are." },
+      { category: "new", scope: "library", es: "Cada pieza distingue si la dominas guiada, a tempo o sin ayudas. El modo «Sin ayudas» quita las teclas encendidas, los dedos y el acompañamiento.", en: "Every piece tells apart whether you have it guided, in time or without help. “Without help” removes the lit keys, the fingers and the accompaniment." },
+      { category: "new", scope: "general", es: "La evaluación escucha más: cuánto mantienes cada nota, el legato y el staccato, cuándo sueltas el pedal y en qué compases te adelantas o te retrasas.", en: "Playing is judged more closely: how long you hold each note, legato and staccato, when you let the pedal go, and which bars you rush or drag." },
+      { category: "new", scope: "exercises", es: "Lectura a primera vista: cada semana, tres fragmentos que no has tocado nunca, sin ayudas y con un solo intento. El nivel se adapta a cómo lees.", en: "Sight-reading: every week, three passages you have never played, without help and with a single try. The level adapts to how you read." },
+      { category: "new", scope: "library", es: "Tres colecciones para empezar: «Mis primeras diez piezas», «Primeras obras a dos manos» y «Aprender acordes acompañando».", en: "Three collections to start with: “My first ten pieces”, “First pieces for both hands” and “Learn chords by accompanying”." },
+      { category: "new", scope: "course", es: "Demostraciones animadas de la forma de la mano, soltar el peso, el paso del pulgar y el pedal, en Técnica y en sus lecciones.", en: "Animated demonstrations of the shape of the hand, letting the weight drop, passing the thumb and the pedal, in Technique and in their lessons." },
+      { category: "new", scope: "general", es: "Sincronizar: dos dispositivos de la misma red juntan su avance sin pasar por internet. Se empareja una vez, con un código, en Ajustes, Tus datos.", en: "Sync: two devices on the same network join their progress without going through the internet. You pair them once, with a code, in Settings, Your data." },
+      { category: "enhancement", scope: "exercises", es: "Si fallas una pregunta, se queda en pantalla hasta que la respondas bien. Cuenta como acierto solo a la primera.", en: "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try." },
+      { category: "new", scope: "course", es: "Dentro de una lección puedes elegir por dónde suena: el teclado conectado, este dispositivo o ambos. Al principio suena en el teclado; si el tuyo no tiene sonido propio, elige Dispositivo.", en: "Inside a lesson you can choose where it sounds: the connected keyboard, this device or both. It starts with the keyboard; if yours makes no sound of its own, choose Device." },
+      { category: "new", scope: "course", es: "Las flechas izquierda y derecha del ordenador van al paso anterior y al siguiente de la lección.", en: "The left and right arrow keys go to the previous and next step of a lesson." },
+      { category: "fix", scope: "course", es: "Las lecciones y los ejercicios muestran todas las teclas de tu piano, según el tamaño que elegiste.", en: "Lessons and exercises show every key on your piano, for the size you chose." },
+    ],
+  },
+  {
     version: "0.1.2",
     date: "2026-12-25",
     highlights: [

@@ -121,6 +121,6 @@ test("the store keeps the first and the latest whole pass, reviews and levels, a
 });
 test("data of the version before gain their reviews and lose nothing", () => {
   const f = path.join(dir, `${++n}.db`), s = new Store(f, () => at(2026, 1, 5)); s.addSession("a", res()); s.addSession("b", res({ stars: 1 })); s.addSession("st.five.1", res()); s.close();
-  const db = new DatabaseSync(f); db.exec("UPDATE pieces SET stars=3 WHERE stars=5; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; PRAGMA user_version=2"); db.close();
+  const db = new DatabaseSync(f); db.exec("UPDATE pieces SET stars=3 WHERE stars=5; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; DROP TABLE edits; DROP TABLE peers; PRAGMA user_version=2"); db.close();
   const again = new Store(f, () => at(2026, 1, 9)), p = again.progress(); assert.deepEqual(p.reviews.map((r) => r.piece), ["a"]); assert.equal(p.pieces.length, 3); assert.equal(dueToday(p.reviews, at(2026, 1, 9)).length, 1); again.close();
 });

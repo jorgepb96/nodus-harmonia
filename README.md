@@ -97,7 +97,10 @@ Choose how you want to practise:
 
 - **Listen** to the piece while the score moves along.
 - **Guided:** the app waits until you press the right notes.
-- **In time:** you keep the tempo, as fast or slow as you like, and the app measures your notes and your rhythm.
+- **In time:** you keep the tempo, as fast or slow as you like, and the app measures your notes, your rhythm, how long you hold each note, legato and staccato, and the pedal.
+- **Without help:** no lit keys, no fingers and no accompaniment, just you and the score.
+
+If the piece is new, **learn it step by step**. Harmonia divides it into short sections: you listen, play each hand, put both together, join the sections, raise the tempo and end up playing the whole piece without help. It is always optional, and the page of the piece remembers where you are.
 
 Follow the traditional score, falling notes or both. Notes turn green when you get them right and red when you miss them. Practise one hand while the app plays the other, repeat a few bars in a loop, turn on the metronome or show which finger goes on each key. The score moves by itself with the music: line by line down the page, or on one continuous line to the right.
 
@@ -106,6 +109,8 @@ Follow the traditional score, falling notes or both. Notes turn green when you g
 ### 4. Find something you like to play
 
 The library brings 1,154 works in 1,679 versions, from nursery rhymes and Christmas carols to Bach, Chopin and Joplin. They are all inside the app, ready to play. Listen to a preview, filter by level, length, technique or hands, and keep your favourites in collections.
+
+If you are just starting, three short collections show you where to begin: *My first ten pieces*, *First pieces for both hands* and *Learn chords by accompanying*.
 
 Many works come in several versions, so you can start with an easy one and move up. If a score is still too hard, Harmonia can make an easier version of it.
 
@@ -124,7 +129,9 @@ After each attempt you see how every bar went and what will help you most now. H
 
 ### 6. Train your fingers, your eyes and your ears
 
-**Technique** offers scales, arpeggios, chords, five-finger patterns, accompaniments, coordination, rhythm and sight-reading, in all twelve keys and with fingering. There are 164 studies in order, and new music to read whenever you want.
+**Technique** offers scales, arpeggios, chords, five-finger patterns, accompaniments, coordination, rhythm and sight-reading, in all twelve keys and with fingering. There are 164 studies in order, and new music to read whenever you want. Short animations show the shape of the hand, how to let the weight drop, how the thumb passes under and when to press the pedal.
+
+**Sight-reading** is a small weekly exam: three passages you have never played, without help and with a single try. Its level adapts to how you read.
 
 **Exercises** are short rounds of questions on the keyboard, reading, rhythm, ear and theory. There are twelve kinds at three difficulties, with new questions every time.
 
@@ -186,6 +193,7 @@ The screenshots show the real app with an invented pupil and a simulated piano; 
 - There is no account, no analytics and no Harmonia server.
 - The microphone is off until you turn it on, and its sound is never recorded or sent.
 - If you use AI with an external provider, your request goes to that provider and your key is stored encrypted.
+- Two of your devices can join their progress over your own network. You pair them once with a code, what they send is encrypted, and nothing goes through the internet.
 - You can save a backup of everything and restore it on another computer.
 
 Details are in [PRIVACY.md](PRIVACY.md).
@@ -193,6 +201,8 @@ Details are in [PRIVACY.md](PRIVACY.md).
 ## In the browser
 
 There is also an edition for the browser that installs on a phone or tablet, works offline and shares its backups with the desktop app. It is not published yet: build it with `npm run build:web` and serve `dist-web/` from any static host. It has no AI and does not read printed scores. It has been tested in Chrome only.
+
+An app for iPhone and iPad is being prepared from the same code. It is not published yet: on a Mac with Xcode, `npm run build:ios` prepares the project in `ios/`.
 
 ## Development
 

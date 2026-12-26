@@ -52,8 +52,8 @@ export async function playGuided(page, { max = 4000, wrongEvery = 0 } = {}) {
     return n;
   }, { max, wrongEvery });
 }
-/** Plays in time from the count-in to the end, `off` ms late and leaving out one note in `skip`. */
-export async function playInTime(page, { off = 0, skip = 0, vel = 80, seconds = 90 } = {}) {
+/** Plays in time from the count-in to the end, `off` ms late and leaving out one note in `skip`. The Macs of CI have no sound card and their sound clock, which leads, falls far behind: there it may take much longer. */
+export async function playInTime(page, { off = 0, skip = 0, vel = 80, seconds = process.env.CI ? 240 : 90 } = {}) {
   return page.evaluate(async ({ off, skip, vel, seconds }) => {
     const s = window.__s, done = new Set(), t0 = performance.now(); let n = 0, judge = s.judge;
     while (performance.now() - t0 < seconds * 1000 && (s.active || performance.now() - t0 < 400) && window.__s === s) {
@@ -65,7 +65,7 @@ export async function playInTime(page, { off = 0, skip = 0, vel = 80, seconds = 
         if (wait > 12) break;
         done.add(x); n++;
         if (skip && n % skip === 0) continue;
-        window.__piano.on(x.midi, vel); setTimeout(() => window.__piano.off(x.midi), Math.min(120, Math.max(25, x.dms * 0.5)));
+        window.__piano.on(x.midi, vel); setTimeout(() => window.__piano.off(x.midi), Math.max(25, (x.dms * (x.art === "short" ? 0.45 : 0.9)) / s.options.speed));
       }
       await new Promise((r) => setTimeout(r, 4));
     }
