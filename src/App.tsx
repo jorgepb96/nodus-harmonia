@@ -19,6 +19,7 @@ import { Composer } from "./screens/Composer";
 import { Course } from "./screens/Course";
 import { Exercises } from "./screens/Exercises";
 import { Home } from "./screens/Home";
+import { Improvise } from "./screens/Improvise";
 import { Lesson } from "./screens/Lesson";
 import { Library } from "./screens/Library";
 import { Placement } from "./screens/Placement";
@@ -43,7 +44,7 @@ export function App() {
   useEffect(() => { if (!settings.onboarded) return; if (!settings.seenVersion) setSettings({ seenVersion: info.version }); else if (settings.seenVersion !== info.version) setNews("startup"); }, [settings.onboarded]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNews = useCallback(() => { setNews(null); setSettings({ seenVersion: info.version }); }, [info.version, setSettings]);
   useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); if (route.at === "practice" || route.at === "placement" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { keepAwake(immersive || route.at === "exercises" || route.at === "technique"); }, [at, immersive]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { keepAwake(immersive || route.at === "exercises" || route.at === "technique" || route.at === "improvise"); }, [at, immersive]); // eslint-disable-line react-hooks/exhaustive-deps
   const lock = useRef(false), [asked, setAsked] = useState(false), installation = useMemo<UpdateInstallation>(() => ({ requested: asked, request: async () => {
     if (lock.current) return; lock.current = true; setAsked(true);
     // The installer can accept the request before the window has closed: only a failure opens it again.
@@ -63,7 +64,7 @@ export function App() {
     switch (route.at) {
       case "home": return <Home />; case "course": return <Course stage={route.stage} module={route.module} key={route.module} />; case "theory": return <Theory topic={route.topic} />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique family={route.family} key={at} />;
       case "library": return <Library genre={route.genre} text={route.text} only={route.only} collection={route.collection} key={at} />; case "piece": return <Piece work={route.work} version={route.version} key={at} />;
-      case "sight": return <Sight />; case "starter": return <Starter id={route.id} key={route.id} />;
+      case "improvise": return <Improvise id={route.id} key={at} />; case "sight": return <Sight />; case "starter": return <Starter id={route.id} key={route.id} />;
       case "composer": return <Composer preset={route.preset} collection={route.collection} key={at} />; case "tutor": return <Tutor session={route.session} />;
       case "settings": return <Settings tab={route.tab} onWhatsNew={() => setNews("all")} installation={installation} />; case "lesson": return <Lesson id={route.id} step={route.step} done={route.done} key={route.id} />; case "placement": return <Placement />; case "practice": return <Practice route={route} key={at} />; case "stage": return <Stage route={route} key={route.version} />;
     }

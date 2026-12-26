@@ -700,6 +700,15 @@ part("pencil", async (h) => {
   await page.locator(".notes-card li[data-note=hard]").getByRole("button").last().click(); await until("gone", async () => !(await notes()).some((n) => n.kind === "hard"));
 }, { seconds: 180 });
 
+part("improvise", async (h) => {
+  const { page } = h, at = (k) => data(page, "[data-jam-open]", k); await nav(page, "Improvisar"); assert.equal(await page.locator("[data-jam]").count(), 15); await page.screenshot({ path: "test-results/e2e/jams.png" });
+  await page.locator("[data-jam=midnight]").click(); await page.getByTestId("jam-key").selectOption("5"); await until("in F", async () => (await at("chord")) === "Gm7"); assert.ok(await page.locator(".key.tone").count() > 5); await page.getByRole("button", { name: "Y la escala" }).click(); assert.ok(await page.locator(".key.fits").count() > 3);
+  await page.getByTestId("jam-record").click(); await until("the first chord", async () => Number(await at("beat")) >= 1, 12000); for (const m of [65, 69, 72, 76]) { await page.evaluate((m) => window.__piano.tap(m, 80, 200), m); await page.waitForTimeout(260); } await until("the next chord", async () => (await at("chord")) === "C7"); await page.screenshot({ path: "test-results/e2e/jam.png" }); await page.getByTestId("jam-stop").click();
+  const row = page.locator("[data-performance]").first(); await row.waitFor(); const [p] = await call(page, "performancesOf", { piece: "jam.midnight" }); assert.equal(p.facts.notes, 4); assert.equal(p.facts.jam.pc, 5); assert.ok(p.facts.jam.at > 200 && p.facts.jam.at < 2500, String(p.facts.jam.at));
+  await page.getByTestId("jam-key").selectOption("0"); await row.getByRole("button", { name: /^Escuchar/ }).click(); await until("heard in its own key", async () => (await page.getByTestId("jam-key").inputValue()) === "5" && Number(await at("beat")) >= 1); await row.getByRole("button", { name: /^Parar/ }).click();
+  await page.getByTestId("jam-study").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); assert.equal(await data(page, ".practice", "version"), "st.prog.twofive.charleston.5");
+});
+
 const words = process.argv.slice(2), todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
 fs.mkdirSync(path.join(ROOT, "test-results/e2e"), { recursive: true }); process.chdir(ROOT);
 todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); const total = todo.length;
