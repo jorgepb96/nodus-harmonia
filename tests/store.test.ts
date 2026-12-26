@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Store, streakOf, dayOf } from "../electron/store";
 import type { PracticeResult } from "../src/engine/practice";
 
@@ -93,4 +94,9 @@ test("three stars become five, by the best mark of each piece", () => {
   const t = new Store(s.file), p = t.progress(), of = (l: { stars: number }[], k: string) => Object.fromEntries(l.map((x) => [(x as unknown as Record<string, string>)[k], x.stars]));
   assert.deepEqual(of(p.pieces, "piece"), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.deepEqual(of(p.lessons, "id"), { beat: 5, rests: 3, lines: 2, staff: 0 });
   assert.deepEqual(Object.fromEntries(p.recent.map((x) => [x.piece, x.result.stars])), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.equal(t.takesOf("a").first!.stars, 5); t.close();
+});
+test("sound starts on the keyboard, also for whoever had the old first choice saved, and what is chosen stays", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-output-")), file = path.join(dir, "harmonia.db"); let s = new Store(file); assert.equal(s.settings().output, "piano"); s.setSettings({ goalMinutes: 20 }); s.close();
+  const db = new DatabaseSync(file), old = JSON.parse((db.prepare("SELECT value FROM meta WHERE key='settings'").get() as { value: string }).value); delete old.outputSet; db.prepare("UPDATE meta SET value=? WHERE key='settings'").run(JSON.stringify({ ...old, output: "computer" })); db.close();
+  s = new Store(file); assert.equal(s.settings().output, "piano"); s.setSettings({ output: "computer" }); s.close(); s = new Store(file); assert.equal(s.settings().output, "computer"); s.setSettings({ goalMinutes: 30 }); assert.equal(s.settings().output, "computer"); s.close();
 });

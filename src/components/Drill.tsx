@@ -56,7 +56,7 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.code === "Space" && q.rhythm && taps?.on) { e.preventDefault(); if (!e.repeat) { active(); tap(e.timeStamp); } return; }
-      if (e.key === "Enter" && done && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); next(); }
+      if (done && ((e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) || (e.key === "ArrowRight" && !e.repeat && !(e.target as HTMLElement).closest?.("input,textarea,select,.keyboard")))) { e.preventDefault(); next(); }
       if (q.choices && !done && /^[1-8]$/.test(e.key) && q.choices[Number(e.key) - 1]) choose(Number(e.key) - 1);
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);

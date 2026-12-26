@@ -16,7 +16,7 @@ export interface Settings {
   language: Language; theme: "system" | "light" | "dark";
   goalMinutes: number; /** Days a week at the piano; the others are rests. */ weekDays: number; /** How the theory is studied: next to the piano course, on its own, or before touching the piano. */ theory: "with" | "apart" | "only"; onboarded: boolean; experience: "none" | "some" | "good"; /** What the level test found: the level, and the lesson to begin with. Empty when it was not taken. */ placed: { level: number; lesson: string; at: number };
   notes: "names" | "letters"; showNames: boolean; /** Where the finger numbers are shown. */ fingers: "off" | "keys" | "score"; view: "score" | "falling" | "both"; /** Lines that go down the page, or one that goes on to the right. */ scroll: "vertical" | "horizontal"; scoreSize: number; keyboardRange: "full" | "fit"; /** Keys on the player's own piano; 0 until they say. */ piano: 0 | 49 | 61 | 73 | 76 | 88; /** Scores they want as they were written, even if some keys are missing. */ asWritten: string[];
-  output: SoundOutput; echoKeys: boolean;
+  output: SoundOutput; /** Saved since the keyboard became what sounds at first. */ outputSet?: boolean; echoKeys: boolean;
   volumes: { performance: number; accompaniment: number; metronome: number };
   countIn: boolean; /** Goes on by itself after an exercise without a single slip. */ autoNext: boolean; latencyMs: number;
   mic: { on: boolean; device: string; sensitivity: number; headphones: boolean };
@@ -27,7 +27,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   language: "en", theme: "system", goalMinutes: 15, weekDays: 5, theory: "with", onboarded: false, experience: "none", placed: { level: 0, lesson: "", at: 0 },
   notes: "letters", showNames: true, fingers: "keys", view: "score", scroll: "vertical", scoreSize: 45, keyboardRange: "full", piano: 0, asWritten: [],
-  output: "computer", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
+  output: "piano", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6 },
   countIn: true, autoNext: false, latencyMs: 0,
   mic: { on: false, device: "", sensitivity: 0.5, headphones: false },
   midi: { input: "", inputName: "", output: "", outputName: "", inChannel: 0, outChannel: 1 },

@@ -1637,9 +1637,6 @@
  "About": "À propos",
  "Sections": "Sections",
  "Where it sounds": "Où sort le son",
- "Output": "Sortie",
- "Computer": "Ordinateur",
- "Your piano": "Ton piano",
  "Everything plays through the computer’s speakers or headphones.": "Tout sort des haut-parleurs ou du casque de l’ordinateur.",
  "The app sends the music to your piano over MIDI and the computer stays quiet. If the piano is unplugged, sound comes back here.": "L’app envoie la musique à ton piano par MIDI et l’ordinateur se tait. Si le piano est débranché, le son revient ici.",
  "The music plays on the piano and on the computer at once.": "La musique sort du piano et de l’ordinateur à la fois.",
@@ -3702,5 +3699,14 @@
  "A note was off the beat or missing. Do it again.": "Une note est arrivée hors du temps ou a manqué. Recommence.",
  "Go on to the next one": "Passer au suivant",
  "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try.": "Si tu te trompes à une question, elle reste à l’écran jusqu’à la bonne réponse. Elle ne compte comme réussie qu’au premier essai.",
- "Lessons and exercises show every key on your piano, for the size you chose.": "Les leçons et les exercices montrent toutes les touches de ton piano, selon la taille que tu as choisie."
+ "Lessons and exercises show every key on your piano, for the size you chose.": "Les leçons et les exercices montrent toutes les touches de ton piano, selon la taille que tu as choisie.",
+ "Connect a keyboard to choose where it sounds": "Branche un clavier pour choisir où sort le son",
+ "It sounds on the connected keyboard": "Le son sort du clavier connecté",
+ "Device": "Appareil",
+ "It sounds on this device": "Le son sort de cet appareil",
+ "It sounds on both at once": "Le son sort des deux à la fois",
+ "Left arrow": "Flèche gauche",
+ "Right arrow": "Flèche droite",
+ "Inside a lesson you can choose where it sounds: the connected keyboard, this device or both. It starts with the keyboard; if yours makes no sound of its own, choose Device.": "Dans une leçon, tu peux choisir où sort le son : le clavier connecté, cet appareil ou les deux. Au début, c’est le clavier ; si le tien n’a pas de son propre, choisis Appareil.",
+ "The left and right arrow keys go to the previous and next step of a lesson.": "Les flèches gauche et droite de l’ordinateur vont à l’étape précédente et à la suivante de la leçon."
 }

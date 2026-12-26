@@ -1,3 +1,4 @@
+import { SoundPick } from "../components/SoundPick";
 import { AutoSwitch } from "../components/AutoSwitch";
 import { LANGUAGES, LANGUAGE_CODES } from "../../shared/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -39,7 +40,7 @@ export function Settings({ tab, onWhatsNew, installation }: { tab?: string; onWh
         <div className="settings-body" key={at}>
           {at === "piano" && <PianoTab />}
           {at === "sound" && <section className="settings-section stack"><h2>{t("Por dónde suena", "Where it sounds")}</h2>
-            <Segmented label={t("Salida", "Output")} value={settings.output} onChange={(output) => setSettings({ output })} options={[{ value: "computer", label: t("Ordenador", "Computer") }, { value: "piano", label: t("Tu piano", "Your piano") }, { value: "both", label: t("Los dos", "Both") }]} />
+            <SoundPick />
             <p className="muted">{settings.output === "computer" ? t("Todo suena por los altavoces o auriculares del ordenador.", "Everything plays through the computer’s speakers or headphones.") : settings.output === "piano" ? t("La app envía la música a tu piano por MIDI y el ordenador calla. Si el piano se desconecta, vuelve a sonar aquí.", "The app sends the music to your piano over MIDI and the computer stays quiet. If the piano is unplugged, sound comes back here.") : t("La música suena en el piano y en el ordenador a la vez.", "The music plays on the piano and on the computer at once.")}</p>
             <Switch label={t("Oír en el ordenador lo que tocas en el piano", "Hear on the computer what you play on the piano")} hint={t("Desactívalo si tu piano ya suena por sí mismo, para no oír cada nota dos veces.", "Turn it off if your piano makes its own sound, so you do not hear every note twice.")} checked={settings.echoKeys} onChange={(echoKeys) => setSettings({ echoKeys })} />
             <h2>{t("Volumen", "Volume")}</h2>{([["performance", t("Lo que tocas", "What you play")], ["accompaniment", t("Acompañamiento y escucha", "Accompaniment and listening")], ["metronome", t("Metrónomo", "Metronome")]] as const).map(([k, n]) => <Slider key={k} label={n} value={Math.round(settings.volumes[k] * 100)} onChange={(v) => setSettings({ volumes: { ...settings.volumes, [k]: v / 100 } })} format={(v) => `${v} %`} />)}

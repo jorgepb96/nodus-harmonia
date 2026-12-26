@@ -21,14 +21,14 @@ class Router implements AudioOut {
   get toPiano() { return this.output !== "computer" && hub.canSend; }
   get toComputer() { return this.output !== "piano" || !hub.canSend; }
   now() { return synth.now(); }
-  /** How late the player hears what the app plays. */
-  get latencyMs() { return this.toComputer ? synth.latencyMs : 0; }
+  /** How late the player hears what the app plays. The metronome always sounds here, so the piano waits for it. */
+  get latencyMs() { return synth.latencyMs; }
   play(midi: number, vel: number, at: number, seconds: number, bus: Bus) {
     if (this.listening && !this.headphones) { if (this.hush && bus === "accompaniment") return; this.onSound?.(midi, at - synth.now(), seconds); }
     if (this.toComputer) synth.play(midi, vel, at, seconds, bus);
     if (!this.toPiano) return;
     // Sent at its moment and not before: what is already in the cable cannot be called back when pausing.
-    const wait = Math.max(0, (at - synth.now()) * 1000), token = ++this.count, v = vel * (0.35 + 0.65 * this.volumes[bus]);
+    const wait = Math.max(0, (at - synth.now()) * 1000 + synth.latencyMs), token = ++this.count, v = vel * (0.35 + 0.65 * this.volumes[bus]);
     this.later(wait, () => { this.last.set(midi, token); hub.noteOn(midi, v); });
     this.later(wait + Math.max(40, seconds * 1000), () => { if (this.last.get(midi) === token) hub.noteOff(midi); });
   }

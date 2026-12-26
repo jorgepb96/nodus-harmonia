@@ -6,6 +6,7 @@ import type { KeyboardHandle } from "../components/Keyboard";
 import { beatOf, hear, PlayStaff, StaffFigure } from "../components/Staff";
 import { AutoNext } from "../components/AutoNext";
 import { AutoSwitch } from "../components/AutoSwitch";
+import { SoundPick } from "../components/SoundPick";
 import { Hands } from "../components/Hands";
 import { Drill } from "../components/Drill";
 import { Button, Stars } from "../components/ui";
@@ -33,7 +34,11 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
   const move = useCallback((d: 1 | -1) => { out.silence(); active(); setAuto(false); setI((x) => Math.max(0, Math.min(lesson.steps.length, x + d))); }, [active, lesson.steps.length]);
   useEffect(() => { top.current?.focus({ preventScroll: true }); document.querySelector(".lesson-main")?.scrollTo({ top: 0 }); return () => out.silence(); }, [i]);
   useEffect(() => { if (!last || saved.current) return; saved.current = true; void window.harmonia.call("lessonDone", { id, stars }).then(setProgress).catch((e: Error) => notify(e.message, true)); }, [last, id, stars, setProgress, notify]);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") go({ at: "course" }); if (e.key === "Enter" && (isDone || passive) && !(e.target as HTMLElement).closest("button")) move(1); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [isDone, passive, move, go]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") go({ at: "course" }); if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !last && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !(e.target as HTMLElement).closest("input:not([type=checkbox]),textarea,select,.keyboard,dialog")) {
+    // Among questions, the arrow goes to the next question, not to the next step.
+    if (e.key === "ArrowLeft") { e.preventDefault(); if (i > 0) move(-1); } else if (step.do !== "drill") { e.preventDefault(); move(1); }
+    return;
+  } if (e.key === "Enter" && (isDone || passive) && !(e.target as HTMLElement).closest("button")) move(1); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [isDone, passive, move, go, last, i, step]);
   const got = [...progress.lessons.map((l) => l.id), id], after = LESSONS[lesson.index + 1], next = after && !COURSE[after.module].extra ? after : nextLesson(got, id), pieces = (lesson.n === mod.lessons.length - 1 ? mod.pieces : []).flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; });
   return (
     <div className="lesson">
@@ -56,7 +61,7 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
             {step.do === "free" && <FreeStep step={step} done={isDone} finish={finish} />}
           </section>}
       </main>
-      {!last && <footer><Button onClick={() => move(-1)} disabled={i === 0}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button><div className="lesson-mid">{auto && isDone ? <AutoNext key={i} onGo={() => move(1)} onStay={() => setAuto(false)} /> : <><span className="muted">{i + 1}/{lesson.steps.length}</span><AutoSwitch /></>}</div><Button primary={isDone || passive} data-testid="lesson-next" onClick={() => move(1)}>{isDone || passive ? t("Continuar", "Continue") : t("Saltar", "Skip")}<ArrowRight size={17} /></Button></footer>}
+      {!last && <footer><Button onClick={() => move(-1)} disabled={i === 0} aria-keyshortcuts="ArrowLeft" title={t("Flecha izquierda", "Left arrow")}><ArrowLeft size={17} />{t("Atrás", "Back")}</Button><div className="lesson-mid">{auto && isDone ? <AutoNext key={i} onGo={() => move(1)} onStay={() => setAuto(false)} /> : <><span className="muted">{i + 1}/{lesson.steps.length}</span><AutoSwitch /><SoundPick live /></>}</div><Button primary={isDone || passive} data-testid="lesson-next" aria-keyshortcuts="ArrowRight" title={step.do === "drill" ? undefined : t("Flecha derecha", "Right arrow")} onClick={() => move(1)}>{isDone || passive ? t("Continuar", "Continue") : t("Saltar", "Skip")}<ArrowRight size={17} /></Button></footer>}
       <span hidden data-lessons-done={progress.lessons.length} data-notes={settings.notes} />
     </div>
   );

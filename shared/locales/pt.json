@@ -1637,9 +1637,6 @@
  "About": "Sobre",
  "Sections": "Seções",
  "Where it sounds": "Por onde soa",
- "Output": "Saída",
- "Computer": "Computador",
- "Your piano": "Seu piano",
  "Everything plays through the computer’s speakers or headphones.": "Tudo soa pelos alto-falantes ou fones do computador.",
  "The app sends the music to your piano over MIDI and the computer stays quiet. If the piano is unplugged, sound comes back here.": "O app envia a música ao seu piano por MIDI e o computador fica em silêncio. Se o piano se desconectar, o som volta para cá.",
  "The music plays on the piano and on the computer at once.": "A música soa no piano e no computador ao mesmo tempo.",
@@ -3702,5 +3699,14 @@
  "A note was off the beat or missing. Do it again.": "Alguma nota saiu do tempo ou faltou. Repita.",
  "Go on to the next one": "Ir para o próximo",
  "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try.": "Se você errar uma pergunta, ela fica na tela até você acertar. Só conta como acerto na primeira tentativa.",
- "Lessons and exercises show every key on your piano, for the size you chose.": "As lições e os exercícios mostram todas as teclas do seu piano, conforme o tamanho que você escolheu."
+ "Lessons and exercises show every key on your piano, for the size you chose.": "As lições e os exercícios mostram todas as teclas do seu piano, conforme o tamanho que você escolheu.",
+ "Connect a keyboard to choose where it sounds": "Conecte um teclado para escolher por onde sai o som",
+ "It sounds on the connected keyboard": "O som sai no teclado conectado",
+ "Device": "Dispositivo",
+ "It sounds on this device": "O som sai neste dispositivo",
+ "It sounds on both at once": "O som sai nos dois ao mesmo tempo",
+ "Left arrow": "Seta para a esquerda",
+ "Right arrow": "Seta para a direita",
+ "Inside a lesson you can choose where it sounds: the connected keyboard, this device or both. It starts with the keyboard; if yours makes no sound of its own, choose Device.": "Dentro de uma lição, você pode escolher por onde sai o som: o teclado conectado, este dispositivo ou os dois. No início sai no teclado; se o seu não tem som próprio, escolha Dispositivo.",
+ "The left and right arrow keys go to the previous and next step of a lesson.": "As setas esquerda e direita do computador vão para a etapa anterior e a seguinte da lição."
 }

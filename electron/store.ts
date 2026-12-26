@@ -72,10 +72,12 @@ export class Store {
   settings(): Settings {
     const row = this.q("SELECT value FROM meta WHERE key='settings'").get() as { value: string } | undefined;
     const s = row ? (JSON.parse(row.value) as Partial<Settings>) : {};
+    // The device was what sounded at first, and it was saved without anybody choosing it.
+    if (s.output === "computer" && !s.outputSet) s.output = "piano";
     return { ...DEFAULT_SETTINGS, ...s, volumes: { ...DEFAULT_SETTINGS.volumes, ...s.volumes }, midi: { ...DEFAULT_SETTINGS.midi, ...s.midi }, ai: { ...DEFAULT_SETTINGS.ai, ...s.ai }, mic: { ...DEFAULT_SETTINGS.mic, ...s.mic } };
   }
   setSettings(patch: Partial<Settings>): Settings {
-    const cur = this.settings(), next = { ...cur, ...patch, volumes: { ...cur.volumes, ...patch.volumes }, midi: { ...cur.midi, ...patch.midi }, ai: { ...cur.ai, ...patch.ai }, mic: { ...cur.mic, ...patch.mic } };
+    const cur = this.settings(), next = { ...cur, ...patch, outputSet: true, volumes: { ...cur.volumes, ...patch.volumes }, midi: { ...cur.midi, ...patch.midi }, ai: { ...cur.ai, ...patch.ai }, mic: { ...cur.mic, ...patch.mic } };
     this.q("INSERT INTO meta VALUES('settings',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(next));
     return next;
   }

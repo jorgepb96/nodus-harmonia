@@ -14,6 +14,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     date: "2026-12-26",
     highlights: [
       { category: "enhancement", scope: "exercises", es: "Si fallas una pregunta, se queda en pantalla hasta que la respondas bien. Cuenta como acierto solo a la primera.", en: "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try." },
+      { category: "new", scope: "course", es: "Dentro de una lección puedes elegir por dónde suena: el teclado conectado, este dispositivo o ambos. Al principio suena en el teclado; si el tuyo no tiene sonido propio, elige Dispositivo.", en: "Inside a lesson you can choose where it sounds: the connected keyboard, this device or both. It starts with the keyboard; if yours makes no sound of its own, choose Device." },
+      { category: "new", scope: "course", es: "Las flechas izquierda y derecha del ordenador van al paso anterior y al siguiente de la lección.", en: "The left and right arrow keys go to the previous and next step of a lesson." },
       { category: "fix", scope: "course", es: "Las lecciones y los ejercicios muestran todas las teclas de tu piano, según el tamaño que elegiste.", en: "Lessons and exercises show every key on your piano, for the size you chose." },
     ],
   },
