@@ -202,7 +202,7 @@ Details are in [PRIVACY.md](PRIVACY.md).
 
 There is also an edition for the browser that installs on a phone or tablet, works offline and shares its backups with the desktop app. It is not published yet: build it with `npm run build:web` and serve `dist-web/` from any static host. It has no AI and does not read printed scores. It has been tested in Chrome only.
 
-An app for iPhone and iPad is being prepared from the same code. It is not published yet: on a Mac with Xcode, `npm run build:ios` prepares the project in `ios/`.
+An app for iPhone and iPad is made from the same code and is in private testing with TestFlight. It takes pianos over USB and Bluetooth and an acoustic one through the microphone. It is not on the App Store yet. To build it, on a Mac with Xcode, `npm run build:ios` prepares the project in `ios/`.
 
 ## Development
 

@@ -1,0 +1,11 @@
+Primera beta para iPhone y iPad. Lo que más nos ayuda:
+
+• Tu piano. Conéctalo por USB (puede hacer falta un adaptador) o por Bluetooth en Ajustes > Piano > Buscar un piano Bluetooth. ¿Aparece? ¿Llegan todas las teclas y el pedal? Desenchúfalo a mitad de una pieza y vuelve a enchufarlo.
+• El micrófono, con un piano acústico: Ajustes > Piano.
+• El retardo. Si la app te marca tarde cuando vas a tiempo, mídelo en Ajustes > Piano.
+• Una pieza nueva: abre una en la Biblioteca y pulsa «Aprender paso a paso».
+• La biblioteca: los nuevos globos de Estilos y Filtros.
+• El aspecto en tu dispositivo, en vertical y en horizontal.
+• La sincronización con Harmonia en un ordenador, en la misma wifi: Ajustes > Tus datos.
+
+Dinos, por favor, tu dispositivo y el modelo de tu piano.

@@ -44,7 +44,7 @@ scripts/library/ construcción de la biblioteca (no viaja con la app)
 - **Lectura a primera vista** (`src/engine/sight.ts`): tres fragmentos por semana ISO, de obras no tocadas. El nivel sube o baja con la media de la última semana completa.
 - **Duración** (`Judge.noteOff`): se compara lo que se mantiene la tecla con lo escrito. Las ligaduras piden unir y los puntos, soltar. Con micrófono o con el pedal pisado no se mide. Pesa un 10 % de la nota.
 - **Sincronización** (`electron/sync.ts`, `merge.ts`, `mdns.ts`): Bonjour para encontrarse, X25519 con un código de seis cifras para emparejarse y AES-256-GCM para lo demás. Se unen datos, no copias: gana el cambio más reciente y los minutos se suman por dispositivo.
-- **iPhone y iPad** (`ios/`): la edición web dentro de una app nativa, con el mismo almacén.
+- **iPhone y iPad** (`ios/`): la edición web dentro de una app nativa, con el mismo almacén. WebKit no tiene Web MIDI: `Midi.swift` lleva CoreMIDI (USB y Bluetooth) a la página y `src/web/midi.ts` lo ofrece con la misma forma que el navegador, así que `MidiHub` no cambia. Los textos de la ficha y de TestFlight están en `ios/store/`. Cada subida a Apple necesita un número de compilación nuevo en `ios/project.yml`.
 
 ## MIDI
 

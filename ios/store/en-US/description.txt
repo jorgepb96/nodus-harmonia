@@ -1,0 +1,25 @@
+Learn piano at your own pace, from your first song to great works.
+
+Nodus Harmonia listens to your piano and tells you how you are doing, note by note. Connect a digital piano over USB or Bluetooth, use the microphone with an acoustic one, or play on the screen.
+
+START FROM ZERO
+In your first lesson you play a tune you already know. From there, 277 short lessons in five stages take you from finding a key to preparing pieces by Chopin and Liszt. You do not need to read music to begin.
+
+LEARN A PIECE STEP BY STEP
+Each piece can be prepared in short sections: listen, play one hand, then the other, put them together, raise the tempo and end up playing it without help. The page of the piece remembers where you are.
+
+A LIBRARY INSIDE THE APP
+1,154 works in 1,679 versions, from nursery rhymes and carols to Bach, Beethoven and Joplin. Filter by level, style, length or technique, and import your own MusicXML and MIDI files.
+
+PLAY, AND SEE HOW IT WENT
+Follow the score, falling notes or both. The app waits for you, or keeps the tempo and measures notes, rhythm, note length, legato, staccato and pedal. It then suggests what is worth repeating.
+
+UNDERSTAND THE MUSIC
+107 theory topics with examples you can hear and play, technique in all twelve keys, ear and rhythm exercises, and a small weekly sight-reading exam.
+
+YOURS
+Free and open source. No account, no ads, no subscriptions and no tracking. Everything works offline, and what you play stays on your devices. If you also use Harmonia on a computer, both can join their progress over your own Wi-Fi.
+
+Available in English, Spanish, French and Portuguese.
+
+The app hears which keys you play, but it cannot see your hands or your posture. For advanced stages, a teacher is still worth a great deal.
