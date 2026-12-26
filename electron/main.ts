@@ -293,7 +293,7 @@ else {
     });
     const ours = (url: string) => url.startsWith(ORIGIN);
     // Electron asks for "midiSysex" even when the page only wants plain MIDI: without it no piano connects.
-    const ALLOWED = ["midi", "midiSysex", "clipboard-sanitized-write"];
+    const ALLOWED = ["fullscreen", "midi", "midiSysex", "clipboard-sanitized-write"];
     session.defaultSession.setPermissionRequestHandler((wc, permission, ok, d) => ok(ours(wc.getURL()) && (ALLOWED.includes(permission) || (permission === "media" && (d as { mediaTypes?: string[] }).mediaTypes?.every((x) => x === "audio") === true))));
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin, d) => ours(origin) && (ALLOWED.includes(permission as string) || (permission === "media" && d.mediaType === "audio")));
     profiles = new Profiles(userData);

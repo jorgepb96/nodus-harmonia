@@ -99,6 +99,17 @@ export class Sheet {
     for (const b of this.boxes()) { const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.top - y, 0, y - b.top - b.height), k = dx + dy * 2; if (k < d) { d = k; best = b; } }
     return best && d < 60 ? best.written : null;
   }
+  /** The note under a finger or the pointer, if there is one close by. */
+  noteAt(clientX: number, clientY: number, reach = 20): string | null {
+    let best: string | null = null, d = reach; const seen = new Set<string>();
+    for (const n of this.model.notes) {
+      if (n.grace || seen.has(n.id)) continue; seen.add(n.id); const head = this.el(n.id)?.querySelector(".notehead"); if (!head) continue;
+      const r = head.getBoundingClientRect(), k = Math.hypot(Math.max(r.left - clientX, 0, clientX - r.right), Math.max(r.top - clientY, 0, clientY - r.bottom)); if (k < d) { d = k; best = n.id; }
+    }
+    return best;
+  }
+  /** The note being written on. */
+  point(id: string | null) { for (const e of this.root.querySelectorAll(".s-pointed")) e.classList.remove("s-pointed"); if (id) this.el(id)?.classList.add("s-pointed"); }
   select(from: number | null, to: number | null) {
     this.shade.replaceChildren();
     if (from === null || to === null) return;

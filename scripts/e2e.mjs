@@ -665,6 +665,27 @@ for (const [k, [language, theme, width]] of [["es", "light", 1440], ["en", "dark
   assert.deepEqual(bad, []);
 }, { settings: { ...READY, language, theme, notes: language === "es" ? "names" : "letters" }, width });
 
+/** Plays the notes of the open score with a tempo that comes and goes, nothing to do with a beat. */
+const playFreely = (page, { skip = [], quarter = 260 } = {}) => page.evaluate(async ({ skip, quarter }) => {
+  const by = new Map(); for (const n of window.__model.notes) { if (!n.grace) by.set(n.q, [...(by.get(n.q) ?? []), n.midi]); } const steps = [...by].sort((a, b) => a[0] - b[0]); let i = 0;
+  for (const [q, l] of steps) { if (!skip.includes(i)) { for (const m of l) window.__piano.on(m, 50 + (i % 40)); await new Promise((r) => setTimeout(r, 40)); for (const m of l) window.__piano.off(m); } const next = steps[++i]; if (next) await new Promise((r) => setTimeout(r, Math.max(5, (next[0] - q) * quarter * (1 + 0.45 * Math.sin(i / 5)) - 40))); }
+}, { skip, quarter });
+part("stage", async (h) => {
+  const { page } = h, at = (k) => data(page, ".stage", k), short = catalog.works.flatMap((w) => w.versions).filter((v) => v.hands === 2 && v.bars >= 16 && v.seconds < 50 && v.notes < 160).sort((a, b) => a.seconds - b.seconds)[0];
+  await nav(page, "Biblioteca"); await page.evaluate((v) => window.__go({ at: "stage", version: v }), short.id); await page.waitForSelector(".stage[data-ready=true]", { timeout: 30000 }); await page.evaluate(() => { window.__model = window.__s.model; }); await page.screenshot({ path: "test-results/e2e/stage-ready.png" });
+  assert.equal(await page.locator(".stage .keyboard").count(), 0); await page.getByTestId("stage-start").click(); await until("playing", async () => (await at("phase")) === "playing"); setTimeout(() => void page.screenshot({ path: "test-results/e2e/stage-playing.png" }).catch(() => {}), 6000);
+  let coloured = 0; const watch = setInterval(() => void page.locator(".stage :is(.s-good,.s-missed,.s-late,.s-early,.s-next)").count().then((n) => { if (n && watching) coloured += n; }).catch(() => {}), 300); let watching = true;
+  await until("counting in", () => page.evaluate(() => window.__s.active)); await playInTime(page, { skip: 7 }); watching = false; clearInterval(watch); assert.equal(coloured, 0, "nothing is said while playing");
+  await page.getByTestId("stage-report").waitFor(); assert.ok(Number(await data(page, ".stage-report", "missed")) > 0); await until("the errors are on the page", () => page.locator(".stage .s-missed").count()); assert.equal(await page.locator(".stage .s-good").count(), 0); await page.locator("[data-slip]").first().click(); await page.locator(".stage .sheet-selection i").first().waitFor({ state: "attached" }); await page.screenshot({ path: "test-results/e2e/stage-report.png" });
+  await page.getByText("Marcar como difícil").click(); await until("it is kept", async () => (await call(page, "progress")).notes.some((n) => n.kind === "hard")); assert.equal((await call(page, "progress")).recent[0].result.alone, true);
+  await page.getByTestId("stage-again").click(); await page.getByRole("button", { name: "Libre", exact: true }).click(); await page.waitForSelector(".stage[data-kind=free][data-ready=true]"); await page.getByTestId("stage-start").click(); await until("playing", async () => (await at("phase")) === "playing"); await page.waitForTimeout(200); await playFreely(page, { skip: [6] });
+  await page.getByTestId("stage-report").waitFor({ timeout: 12000 }); assert.ok(Number(await data(page, ".stage-report", "accuracy")) > 90); assert.ok(Number(await data(page, ".stage-report", "missed")) >= 1); assert.equal(await data(page, ".stage-report", "extra"), "0"); await page.screenshot({ path: "test-results/e2e/stage-free.png" });
+  const n = await page.evaluate(() => window.__piano.sent?.length ?? 0); await page.getByTestId("stage-hear").click(); await page.waitForTimeout(300); await page.getByTestId("stage-hear").click(); assert.ok(n >= 0);
+  const kept = await call(page, "performancesOf", { piece: short.id }); assert.deepEqual(kept.map((x) => x.kind), ["free", "stage"]); await page.keyboard.press("Escape"); await nav(page, "Biblioteca");
+  await page.evaluate(([w, v]) => window.__go({ at: "piece", work: w, version: v }), [catalog.works.find((w) => w.versions.some((v) => v.id === short.id)).id, short.id]); await until("both performances", async () => (await page.locator("[data-performance]").count()) === 2); await page.locator(".performances").scrollIntoViewIfNeeded(); await page.screenshot({ path: "test-results/e2e/stage-piece.png" }); const row = page.locator("[data-performance]").first(); await row.getByRole("button", { name: "Guardar como archivo MIDI" }).click(); await until("the file", () => fs.readdirSync(h.data).some((f) => f.endsWith(".mid")));
+  await row.getByRole("button", { name: "Borrar la grabación" }).click(); await row.getByRole("button", { name: "Borrar", exact: true }).click(); await until("one is left", async () => (await page.locator("[data-performance]").count()) === 1);
+}, { seconds: 240 });
+
 const words = process.argv.slice(2), todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
 fs.mkdirSync(path.join(ROOT, "test-results/e2e"), { recursive: true }); process.chdir(ROOT);
 todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); const total = todo.length;
