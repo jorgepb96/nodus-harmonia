@@ -14,7 +14,10 @@ test("five stages in order, ids that never repeat, and always a next lesson", ()
   assert.equal(nextLesson([])!.index, 0); assert.equal(nextLesson(LESSONS.map((l) => l.id)), undefined); assert.equal(nextLesson([LESSONS[0].id])!.index, 1); assert.equal(lessonOf(LESSONS[3].id), LESSONS[3]);
   const from = LESSONS[100], needed = LESSONS.filter((l) => !COURSE[l.module].extra); assert.equal(nextLesson([], from.id), from); assert.equal(nextLesson([from.id], from.id)!.index, 101); assert.equal(nextLesson(needed.slice(needed.indexOf(from)).map((l) => l.id), from.id)!.index, 0, "what was skipped is offered at the end"); assert.ok(COURSE[nextLesson(needed.map((l) => l.id))!.module].extra, "extras come last");
 });
-test("the first lesson is already a song", () => { const l = LESSONS[0], notes = l.steps.flatMap((s) => (s.do === "play" ? parse(s.staff!.r!).flatMap((e) => e.midi) : [])); assert.equal(l.id, "first-song"); assert.ok(notes.length > 30); });
+test("the first lesson is already a song", () => { const l = LESSONS[0], notes = l.steps.flatMap((s) => (s.do === "play" ? parse(s.staff!.r!).flatMap((e) => e.midi) : [])); assert.equal(l.id, "first-song"); assert.ok(notes.length > 30);
+  // Nothing is asked for that has not been shown: the hand, the numbers of the fingers and the five keys, each with its finger.
+  const first = l.steps.findIndex((s) => s.do === "play"), before = l.steps.slice(0, first); assert.ok(before.some((s) => s.demo === "hand") && before.some((s) => s.do === "read" && s.fingers)); const shown = before.at(-1)!; assert.ok(notes.every((n) => shown.digits?.[n]), "each key of the song has been shown with its finger");
+});
 test("every stage but the first ends with a real piece, and each passage exists", () => all((say) => {
   const version = new Map(catalog.works.flatMap((w) => w.versions.map((v) => [v.id, { work: w.work, bars: v.bars, hands: v.hands }])));
   for (const st of STAGES) say(COURSE.filter((m) => stageOf(m) === st.n && !m.extra).at(-1)!.lessons.at(-1)!.steps.some((s) => s.do === "piece"), `stage ${st.n}`);

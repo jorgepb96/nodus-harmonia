@@ -65,9 +65,9 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
   useEffect(() => { listen.piano = settings; }, [settings]);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
-    const dark = matchMedia("(prefers-color-scheme: dark)"), set = () => { const v = settings.theme === "system" ? (dark.matches ? "dark" : "light") : settings.theme; document.documentElement.dataset.theme = v; document.documentElement.classList.toggle("dark", v === "dark"); };
+    const dark = matchMedia("(prefers-color-scheme: dark)"), set = () => { const v = settings.theme === "system" ? (dark.matches ? "dark" : "light") : settings.theme; document.documentElement.dataset.theme = v; document.documentElement.classList.toggle("dark", v === "dark"); document.documentElement.classList.toggle("dark-paper", v === "dark" && settings.paper !== "white"); };
     set(); dark.addEventListener("change", set); return () => dark.removeEventListener("change", set);
-  }, [settings.theme]);
+  }, [settings.theme, settings.paper]);
   // Active time is added up here and saved every quarter of a minute.
   const lastActive = useRef(0), pending = useRef(0);
   const active = useCallback(() => { lastActive.current = Date.now(); }, []);

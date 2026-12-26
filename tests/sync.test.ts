@@ -4,7 +4,8 @@ import fs from "node:fs"; import os from "node:os"; import path from "node:path"
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { Store } from "../electron/store";
 import { codeOf, Line, promise, raw, seal, secretOf, Sync, unseal, type Side } from "../electron/sync";
-import { answer, questions, SERVICE } from "../electron/mdns";
+import dgram from "node:dgram";
+import { addresses, answer, Beacon, questions, SERVICE } from "../electron/mdns";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-sync-")); let n = 0; test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const until = async (f: () => unknown) => { for (let i = 0; i < 200; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error("never"); };
 function host() { const store = new Store(path.join(dir, `${++n}.db`)), file = path.join(dir, `${n}.json`), make = () => new Sync({ file, name: "Mac", changed: () => {}, profile: () => "main", quiet: true, lock: { available: () => true, encrypt: (s) => Buffer.from(s).reverse(), decrypt: (b) => Buffer.from(b).reverse().toString() }, data: (_p, f) => f(store) }); return { store, file, sync: make(), make }; }
@@ -49,4 +50,17 @@ test("sync: asked for on the computer, the phone that is awake is told and comes
 test("sync: how it is announced can be read back", () => {
   const ask = Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]), ...SERVICE.split(".").map((l) => Buffer.concat([Buffer.from([l.length]), Buffer.from(l)])), Buffer.from([0, 0, 12, 0, 1])]); assert.deepEqual(questions(ask), [{ name: SERVICE, type: 12 }]);
   assert.deepEqual(questions(answer(ID, 5000, ["10.0.0.2"], "Mac")), [], "an answer is not a question"); for (let i = 0; i < 300; i++) questions(randomBytes(12 + (i % 60))); questions(Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0xc0, 12]));
+});
+test("sync: with a VPN on, it is announced on each network by its own address, and the tunnel is left out", async () => {
+  const a = (address: string, netmask: string, internal = false) => ({ address, netmask, internal, family: "IPv4", mac: "", cidr: null }) as os.NetworkInterfaceInfo;
+  assert.deepEqual(addresses({ lo0: [a("127.0.0.1", "255.0.0.0", true)], en0: [a("192.168.1.20", "255.255.255.0")], utun5: [a("100.64.0.9", "255.255.255.255")] }), ["192.168.1.20"]); assert.deepEqual(addresses({ utun5: [a("100.64.0.9", "255.255.255.255")] }), ["100.64.0.9"]);
+  // The bug: with two networks, what was said on both left by the last one.
+  const real = dgram.createSocket, by: string[] = [];
+  dgram.createSocket = ((...x: Parameters<typeof real>) => { const s = real(...x); let net = ""; s.bind = ((_p: number, f: () => void) => { queueMicrotask(f); return s; }) as never; s.setMulticastTTL = (() => 0) as never; s.addMembership = () => {}; s.setMulticastInterface = (ip) => { net = ip; }; s.send = ((m: Buffer, _p: number, _g: string, f: () => void) => { process.nextTick(() => { by.push(`${net} says ${[...m.subarray(-4)].join(".")}`); f(); }); }) as never; return s; }) as typeof real;
+  try { const b = new Beacon(ID, "Mac", 5000, () => assert.fail("the network failed"), { group: "239.255.77.77", port: 0, addresses: () => ["10.0.0.2", "10.8.0.2"] }); await until(() => by.length >= 2); b.close(); } finally { dgram.createSocket = real; }
+  assert.deepEqual(by.slice(0, 2), ["10.0.0.2 says 10.0.0.2", "10.8.0.2 says 10.8.0.2"]);
+});
+test("sync: the port is the same each time, so that an address written by hand keeps working", async () => {
+  const h = host(); await h.sync.invite(true); const { port } = h.sync; assert.match(h.sync.state().address ?? `x:${port}`, new RegExp(`:${port}$`)); h.sync.close(); await new Promise((r) => setTimeout(r, 50));
+  const again = h.make(); await again.invite(true); assert.equal(again.port, port); const other = h.make(); await other.invite(true); assert.ok(other.port && other.port !== port, "unless it is taken"); other.close(); again.close(); h.store.close();
 });

@@ -17,8 +17,12 @@ class Router implements AudioOut {
   private count = 0;
   /** A microphone is on. Without headphones it would hear the app too, so the accompaniment waits its turn. */
   listening = false; headphones = false; hush = false;
+  /** The voice of the lesson is on: the microphone would take it for notes. */
+  reading = false;
+  /** The app is about to play something. */
+  onPlay: (() => void) | null = null;
   onSound: ((midi: number, wait: number, seconds: number) => void) | null = null;
-  volumes: Settings["volumes"] = { performance: 1, accompaniment: 1, metronome: 1 };
+  volumes: Settings["volumes"] = { performance: 1, accompaniment: 1, metronome: 1, voice: 1 };
   /** With no piano listening, "through the piano" would be silence. */
   get toPiano() { return this.output !== "computer" && hub.canSend; }
   get toComputer() { return this.output !== "piano" || !hub.canSend; }
@@ -26,6 +30,7 @@ class Router implements AudioOut {
   /** How late the player hears what the app plays. The metronome always sounds here, so the piano waits for it. */
   get latencyMs() { return synth.latencyMs; }
   play(midi: number, vel: number, at: number, seconds: number, bus: Bus) {
+    this.onPlay?.();
     if (this.listening && !this.headphones) { if (this.hush && bus === "accompaniment") return; this.onSound?.(midi, at - synth.now(), seconds); }
     if (this.toComputer) synth.play(midi, vel, at, seconds, bus);
     if (!this.toPiano) return;
@@ -35,7 +40,7 @@ class Router implements AudioOut {
     this.later(wait + Math.max(40, seconds * 1000), () => { if (this.last.get(midi) === token) hub.noteOff(midi); });
   }
   private later(ms: number, f: () => void) { const t = setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); }
-  click(at: number, strong: boolean) { if (this.listening && !this.headphones) this.onSound?.(strong ? 93 : 86, at - synth.now(), 0.1); synth.click(at, strong); }
+  click(at: number, strong: boolean) { this.onPlay?.(); if (this.listening && !this.headphones) this.onSound?.(strong ? 93 : 86, at - synth.now(), 0.1); synth.click(at, strong); }
   silence() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.last.clear(); synth.silence(); hub.silence(); }
 }
 export const out = new Router();
@@ -53,7 +58,7 @@ class Keys {
   on(f: (e: KeyEvent) => void) { this.listeners.add(f); return () => void this.listeners.delete(f); }
   onPedal(f: (down: boolean, time: number) => void) { this.pedals.add(f); return () => void this.pedals.delete(f); }
   press(midi: number, vel = 84, source: KeyEvent["source"] = "screen", time = performance.now()) {
-    if (midi < 21 || midi > 108) return;
+    if (midi < 21 || midi > 108 || (source === "mic" && out.reading && !out.headphones)) return;
     void synth.resume();
     this.down.set(midi, vel);
     // The piano already sounds by itself: the computer only joins in when asked to.
@@ -82,7 +87,7 @@ export function applySound(s: Settings) {
   out.output = s.output; out.echo = s.echoKeys; out.volumes = s.volumes;
   // Only here: the piano keeps quiet and the app plays its keys. If the app does not play them either, somebody has to.
   hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(s.output !== "piano");
-  for (const b of ["performance", "accompaniment", "metronome"] as const) synth.setVolume(b, s.volumes[b]);
+  for (const b of ["performance", "accompaniment", "metronome", "voice"] as const) synth.setVolume(b, s.volumes[b]);
 }
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => hub.rest(true)); window.addEventListener("pageshow", () => hub.rest(false));

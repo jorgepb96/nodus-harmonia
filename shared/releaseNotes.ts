@@ -10,6 +10,17 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.4.0",
+    date: "2026-12-26",
+    highlights: [
+      { category: "new", scope: "course", es: "Una voz lee cada paso del curso de piano, en español de España y en inglés británico. Se calla cuando suena la música, y puedes repetirla o apagarla desde la lección.", en: "A voice reads each step of the piano course, in British English and in Spanish from Spain. It gives way to the music, and you can repeat it or turn it off from the lesson." },
+      { category: "enhancement", scope: "course", es: "La primera lección empieza desde cero: cómo sentarte, cómo poner la mano, qué número tiene cada dedo y dónde está el do.", en: "The first lesson starts from nothing: how to sit, how to hold your hand, which number each finger has and where C is." },
+      { category: "enhancement", scope: "course", es: "En el iPhone y el iPad, cada paso de la lección cabe entero en la pantalla: texto, partitura y teclado, sin desplazarte.", en: "On iPhone and iPad, every step of a lesson fits on the screen: text, score and keyboard, without scrolling." },
+      { category: "new", scope: "practice", es: "Con el tema oscuro, las partituras también se ven en oscuro. Si prefieres el papel blanco, cámbialo en Ajustes.", en: "With the dark theme, scores are dark too. If you prefer white paper, change it in Settings." },
+      { category: "fix", scope: "general", es: "La sincronización encuentra el ordenador aunque tenga una VPN activa. Si tu red no lo permite, puedes escribir su dirección a mano.", en: "Sync finds the computer even when a VPN is on. If your network does not allow it, you can write its address by hand." },
+    ],
+  },
+  {
     version: "0.3.1",
     date: "2026-12-26",
     highlights: [

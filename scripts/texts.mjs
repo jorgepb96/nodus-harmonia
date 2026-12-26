@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-const ROOT = path.resolve(import.meta.dirname, ".."), walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${d}/${e.name}`] : []));
+const ROOT = path.resolve(import.meta.dirname, ".."), walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.tsx?$/.test(e.name) && e.name !== "spoken.ts" ? [`${d}/${e.name}`] : []));
 const text = (x) => { if (ts.isParenthesizedExpression(x)) return text(x.expression); if (ts.isStringLiteralLike(x)) return [x.text]; if (ts.isTemplateExpression(x)) return [x.head.text + x.templateSpans.map((s, i) => `{${i}}${s.literal.text}`).join(""), ...x.templateSpans.flatMap((s) => (ts.isConditionalExpression(s.expression) ? text(s.expression) : []))]; if (ts.isConditionalExpression(x)) return [...text(x.whenTrue), ...text(x.whenFalse)]; return []; };
 export function texts() {
   const out = new Set(), add = (l) => { for (const s of l) if (/\p{L}{2}/u.test(s.replace(/\{\d\}/g, "")) && !/^(#|rgb|var\()/.test(s) && !NOT.has(s)) out.add(s); };

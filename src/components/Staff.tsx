@@ -6,6 +6,7 @@ import { rangeFor } from "../engine/fit";
 import type { ScoreModel } from "../engine/model";
 import type { PracticeResult } from "../engine/practice";
 import type { Sheet } from "../engine/sheet";
+import { HANDHELD } from "../device";
 import { parse, toMusicXml, toSound, type Example } from "../music/notation";
 import { studyXml } from "../music/studies";
 import { playSequence, out } from "../audio";
@@ -14,6 +15,7 @@ import { Board } from "./Board";
 import { fitRange, type KeyboardHandle } from "./Keyboard";
 import { useT } from "../i18n";
 import { useApp } from "../state";
+import { useRoom } from "./KeyWindow";
 import { Button } from "./ui";
 
 let engraver: Engraver | null = null;
@@ -29,37 +31,53 @@ export function useExample(x: Example | { study: string }, width: number, range:
   useEffect(() => { let on = true; set(null); fail(false); engrave(JSON.parse(key) as Example | { study: string }, width, range).then((r) => on && set(r), () => on && fail(true)); return () => { on = false; }; }, [key, width, range]);
   return { got, failed };
 }
+/** Smaller than this, the notes of a passage are hard to read. */
+const READABLE = 0.5;
 export const beatOf = (x?: Example) => 60 / (x?.bpm ?? 84);
 export const hear = (x: Example) => { out.silence(); return playSequence(toSound(x), beatOf(x)); };
+/** Leaves only what is drawn on a page, without its margins, and says its size. */
+function trim(svg: SVGSVGElement) {
+  const own = svg.style.cssText; svg.style.cssText = `width:${svg.getAttribute("width")}px;height:${svg.getAttribute("height")}px;max-width:none;max-height:none`;
+  const all = svg.getBoundingClientRect(), k = Number(svg.getAttribute("width")) / all.width, r = [...svg.querySelectorAll("path,use,polygon,rect,polyline,ellipse,text")].filter((e) => !e.closest(".placeholder")).map((e) => e.getBoundingClientRect()).filter((b) => b.width + b.height > 0); svg.style.cssText = own; if (!r.length || !all.width) return null;
+  const x = (Math.min(...r.map((b) => b.left)) - all.left) * k - 6, y = (Math.min(...r.map((b) => b.top)) - all.top) * k - 6, w = (Math.max(...r.map((b) => b.right)) - all.left) * k + 6 - x, h = (Math.max(...r.map((b) => b.bottom)) - all.top) * k + 6 - y;
+  // The drawing inside keeps its own size when the window onto it shrinks.
+  for (const inner of svg.querySelectorAll("svg")) for (const side of ["width", "height"]) inner.setAttribute(side, svg.getAttribute(side)!);
+  svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); svg.setAttribute("width", String(w)); svg.setAttribute("height", String(h)); return { w, h };
+}
 export function StaffFigure({ example, label, small, tight }: { example: Example; label: string; small?: boolean; /** On its own page, without the frame of a card. */ tight?: boolean }) {
   const t = useT(), beats = parse(example.r ?? example.l ?? "").reduce((s, e) => s + e.beats, 0), zoom = tight ? 1 : small ? 1.3 : 1.12, width = tight ? 960 : small ? 300 : beats <= 4 ? 380 : 760, { got, failed } = useExample(example, 960), ref = useRef<HTMLDivElement>(null);
   // Cut to what is drawn, at its natural size and centred, however short the passage is.
   useLayoutEffect(() => { if (got) ref.current?.replaceChildren(...got.pages.map(drawing));
     if (got) for (const svg of ref.current?.querySelectorAll<SVGSVGElement>(":scope > svg") ?? []) {
-      const all = svg.getBoundingClientRect(), k = Number(svg.getAttribute("width")) / all.width, r = [...svg.querySelectorAll("path,use,polygon,rect,polyline,ellipse,text")].map((e) => e.getBoundingClientRect()).filter((b) => b.width + b.height > 0); if (!r.length || !all.width) continue;
-      const x = (Math.min(...r.map((b) => b.left)) - all.left) * k - 6, y = (Math.min(...r.map((b) => b.top)) - all.top) * k - 6, w = (Math.max(...r.map((b) => b.right)) - all.left) * k + 6 - x, h = (Math.max(...r.map((b) => b.bottom)) - all.top) * k + 6 - y;
-      // The drawing inside keeps its own size when the window onto it shrinks.
-      for (const inner of svg.querySelectorAll("svg")) for (const side of ["width", "height"]) inner.setAttribute(side, svg.getAttribute(side)!);
-      svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`); svg.setAttribute("width", String(w)); svg.setAttribute("height", String(h)); svg.style.width = `min(100%, ${w * zoom}px)`;
+      const cut = trim(svg); if (cut) svg.style.width = `min(100%, ${cut.w * zoom}px)`;
     } }, [got, zoom]);
   return <div className={`staff-figure ${tight ? "tight" : ""}`} style={tight ? undefined : { maxWidth: width }} role="img" aria-label={label} data-ready={got !== null}>{failed ? <p>{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : <div ref={ref} className="sheet" />}</div>;
 }
 /** A short passage to play, judged exactly like a piece. */
 export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; hands?: ("R" | "L")[]; goal?: number; onDone: (r: PracticeResult, ok: boolean) => void }) {
-  const t = useT(), { settings } = useApp(), width = 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
+  const t = useT(), { settings } = useApp(), [card, room] = useRoom<HTMLDivElement>(), width = HANDHELD && room && room < 560 ? Math.max(440, Math.round(room / 15.6) * 20) : 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
   const notes = got?.model.notes.length ? got.model.notes.map((n) => n.midi) : [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
   const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); onDone(r, ok); };
   const p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r }, { onPass: judged }, tap);
+  // On a phone or a tablet the passage takes the room there is, without its margins: whole if it can still be read, or else line by line, each one whole.
+  const model = got?.model;
+  useLayoutEffect(() => {
+    const box = card.current, view = box?.querySelector<HTMLElement>(".sheet-scroll"); if (!HANDHELD || !model || !box || !view) return;
+    const pages = [...box.querySelectorAll<SVGSVGElement>(".sheet-page > svg")].flatMap((svg) => { const cut = trim(svg); return cut ? [{ svg, ...cut }] : []; }); if (!pages.length) return;
+    const scale = pages[0].svg.getBoundingClientRect().height / pages[0].h || 1, line = Math.max(...[...box.querySelectorAll(".system")].map((e) => e.getBoundingClientRect().height)) / scale, w = Math.max(...pages.map((x) => x.w)), h = pages.reduce((n, x) => n + x.h, 0);
+    const fit = () => { const wide = Math.min(1.5, (box.clientWidth - 20) / w); box.style.setProperty("--ideal", `${Math.ceil(h * wide) + 14}px`); const whole = Math.min(wide, (box.clientHeight - 12) / h), k = whole >= Math.min(wide, READABLE) ? whole : Math.min(wide, Math.max(0.42, (box.clientHeight - 12) / line)); for (const x of pages) { x.svg.style.width = `${x.w * k}px`; x.svg.style.height = `${x.h * k}px`; } sheet.current?.forget(); };
+    fit(); const o = new ResizeObserver(fit); o.observe(box); return () => o.disconnect();
+  }, [model, card]);
   // At one's own pace there is nothing to start: the first note is already waiting.
   const { start, live } = p;
   useEffect(() => { if (got && mode === "wait") { const id = setTimeout(() => void start(), 60); return () => clearTimeout(id); } }, [got, mode, start]);
   return (
     <div className="play-staff" data-running={live.running} data-ready={got !== null}>
-      <div className="staff-card">{failed ? <p role="alert">{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : got ? <ScoreView ref={sheet} pages={got.pages} model={got.model} selection={null} onSelect={() => {}} /> : <p className="muted">{t("Preparando…", "Getting ready…")}</p>}
+      <div ref={card} className="staff-card">{failed ? <p role="alert">{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : got ? <ScoreView ref={sheet} pages={got.pages} model={got.model} selection={null} onSelect={() => {}} /> : <p className="muted">{t("Preparando…", "Getting ready…")}</p>}
         {live.count > 0 && <strong className="count" aria-live="assertive">{(example.time?.[0] ?? 4) - live.count + 1}</strong>}</div>
       <div className="row center">
-        <Button onClick={() => { p.reset(); hear(example); if (mode === "wait") setTimeout(() => void start(), 40); }} disabled={live.running && mode !== "wait"}><Volume2 size={18} />{t("Oír cómo suena", "Hear it")}</Button>
-        {mode === "wait" ? <Button onClick={() => { p.reset(); setLast(null); void start(); }}><RotateCcw size={17} />{t("Empezar otra vez", "Start again")}</Button>
+        <Button className="quiet" aria-label={t("Oír cómo suena", "Hear it")} title={t("Oír cómo suena", "Hear it")} onClick={() => { p.reset(); hear(example); if (mode === "wait") setTimeout(() => void start(), 40); }} disabled={live.running && mode !== "wait"}><Volume2 size={18} /><span>{t("Oír cómo suena", "Hear it")}</span></Button>
+        {mode === "wait" ? <Button className="quiet" aria-label={t("Empezar otra vez", "Start again")} title={t("Empezar otra vez", "Start again")} onClick={() => { p.reset(); setLast(null); void start(); }}><RotateCcw size={17} /><span>{t("Empezar otra vez", "Start again")}</span></Button>
           : live.running ? <Button onClick={() => p.reset()}><Square size={15} fill="currentColor" />{t("Parar", "Stop")}</Button> : <Button primary onClick={() => { out.silence(); setLast(null); void start(); }}><Play size={17} fill="currentColor" />{last ? t("Otra vez", "Again") : t("Empezar", "Start")}</Button>}
       </div>
       <Board ref={board} low={low} high={high} need={notes} height={settings.showNames ? 168 : 160} names={guide || settings.showNames ? "all" : "none"} style={settings.notes} />

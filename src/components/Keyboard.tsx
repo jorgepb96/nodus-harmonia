@@ -6,7 +6,7 @@ import type { Hand } from "../engine/model";
 import { follow } from "./KeyWindow";
 
 export interface KeyboardHandle { set(midi: number, cls: string, on: boolean): void; clear(cls?: string): void; flash(midi: number, cls: string, ms?: number): void; guide(notes: { midi: number; hand: Hand; finger?: number }[], fingers?: boolean, /** What comes right after: kept in sight too, if there is room. */ soon?: readonly number[]): void }
-interface Props { low?: number; high?: number; names?: "all" | "c" | "none"; style?: "names" | "letters"; height?: number; label?: string; marked?: Record<number, string>; readOnly?: boolean; onKey?: (midi: number) => void }
+interface Props { low?: number; high?: number; names?: "all" | "c" | "none"; style?: "names" | "letters"; height?: number; label?: string; marked?: Record<number, string>; /** The finger for each key, shown on it. */ digits?: Record<number, number>; readOnly?: boolean; onKey?: (midi: number) => void }
 /** Where each key sits, from 0 to 1, for the keyboard and for the notes that fall on it. */
 export function keyBoxes(low: number, high: number) {
   const w0 = whiteIndex(low), n = whiteIndex(high) - w0 + 1, out = new Map<number, { x: number; w: number; black: boolean }>();
@@ -26,7 +26,7 @@ export function fitRange(low: number, high: number): [number, number] {
   a = Math.max(21, a); if (a < 24) a = 21; if (b > 104) b = 108;
   return [a, b];
 }
-export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard({ low = 21, high = 108, names = "c", style = "names", height, label, marked, readOnly, onKey }, ref) {
+export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard({ low = 21, high = 108, names = "c", style = "names", height, label, marked, digits, readOnly, onKey }, ref) {
   const box = useRef<HTMLDivElement>(null), t = useT(), lang = useLanguage(), boxes = useMemo(() => keyBoxes(low, high), [low, high]), whites = whiteIndex(high) - whiteIndex(low) + 1, touch = useRef(new Map<number, number>()), guided = useRef("");
   useEffect(() => { guided.current = ""; }, [low, high]);
   const el = (m: number) => box.current?.querySelector<HTMLElement>(`[data-midi="${m}"]`);
@@ -61,7 +61,7 @@ export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard
     <div ref={box} className="keyboard" style={{ height, "--whites": whites } as React.CSSProperties} role="group" aria-label={label ?? t("Teclado del piano", "Piano keyboard")} data-low={low} data-high={high} onPointerDown={press} onPointerUp={lift} onPointerCancel={lift} onPointerMove={slide}>
       {[...boxes].map(([m, b]) => {
         const nm = noteName(m, lang, style), show = marked?.[m] ?? (!b.black && (names === "all" || (names === "c" && m % 12 === 0)) ? nm + (m % 12 === 0 ? Math.floor(m / 12) - 1 : "") : "");
-        return <button type="button" key={m} tabIndex={readOnly ? -1 : m === 60 ? 0 : -1} data-midi={m} aria-label={`${nm} ${Math.floor(m / 12) - 1}`} className={`key ${b.black ? "black" : "white"} ${marked && m in marked ? "marked" : ""} ${m === 60 ? "middle" : ""}`} style={{ left: `${b.x * 100}%`, width: `${b.w * 100}%` }}
+        return <button type="button" key={m} tabIndex={readOnly ? -1 : m === 60 ? 0 : -1} data-midi={m} data-finger={digits?.[m]} aria-label={`${nm} ${Math.floor(m / 12) - 1}`} className={`key ${b.black ? "black" : "white"} ${marked && m in marked ? "marked" : ""} ${m === 60 ? "middle" : ""}`} style={{ left: `${b.x * 100}%`, width: `${b.w * 100}%` }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat && !readOnly) { e.preventDefault(); keys.press(m); onKey?.(m); } if (e.key === "ArrowRight" || e.key === "ArrowLeft") el(m + (e.key === "ArrowRight" ? 1 : -1))?.focus(); }} onKeyUp={(e) => { if (e.key === "Enter" || e.key === " ") keys.release(m); }}>{show && <span>{show}</span>}</button>;
       })}
     </div>

@@ -18,6 +18,8 @@ Las carátulas son reproducciones de obras en dominio público o CC0 de **Wikime
 
 **Salamander Grand Piano V3**, de Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), <https://archive.org/details/SalamanderGrandPianoV3>. Se usan tres capas de intensidad (4, 10 y 15) en formato Ogg, tomadas de los paquetes npm `@audio-samples/piano-velocity*` (MIT, Jan Forst), con los archivos renombrados.
 
+La **voz de las lecciones** (`public/voice`) es sintética: la voz Despina de Gemini 3.8 Flash Lite TTS, de Google, leyendo los textos propios del curso. Más en `docs/voces.md`.
+
 ## Notación
 
 **Verovio** 6.5.0, © RISM Digital Center y colaboradores, [LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html), sin modificar. Fuentes: <https://github.com/rism-digital/verovio>. Se incluye como módulo WebAssembly cargado por `src/engine/score.worker.ts`; para usar otra versión compatible, se cambia la dependencia y se ejecuta `npm run build`.

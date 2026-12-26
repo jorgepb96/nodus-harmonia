@@ -27,7 +27,7 @@ export class Guest {
   open(on: boolean) { if (on) this.look(); return this.state(); }
   async join(id: string) {
     this.error = ""; this.busy = true; this.o.changed();
-    try { const r = (await native()!.postMessage({ do: "pair", id, device: this.saved.device, profile: this.o.profile })) as { code: string; name: string }; this.code = { id, ...r }; } catch (e) { this.error = why(e); } finally { this.busy = false; this.o.changed(); }
+    try { const r = (await native()!.postMessage({ do: "pair", id, device: this.saved.device, profile: this.o.profile })) as { code: string; name: string; id?: string }; this.code = { ...r, id: r.id ?? id }; } catch (e) { this.error = why(e); } finally { this.busy = false; this.o.changed(); }
     return this.state();
   }
   async answer(ok: boolean) {
