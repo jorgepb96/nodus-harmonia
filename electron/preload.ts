@@ -14,7 +14,7 @@ const api: HarmoniaApi = {
     throw plain(e);
   }),
   onChange: (listener) => {
-    const h = (_: unknown, scope: "updates" | "announcements" | "data" | "reader") => listener(scope);
+    const h = (_: unknown, scope: "updates" | "announcements" | "data" | "reader" | "sync") => listener(scope);
     ipcRenderer.on("harmonia:changed", h);
     return () => void ipcRenderer.removeListener("harmonia:changed", h);
   },

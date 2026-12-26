@@ -10,7 +10,7 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: "0.1.3",
+    version: "0.2.0",
     date: "2026-12-26",
     highlights: [
       { category: "enhancement", scope: "exercises", es: "Si fallas una pregunta, se queda en pantalla hasta que la respondas bien. Cuenta como acierto solo a la primera.", en: "If you miss a question, it stays on screen until you answer it right. It only counts as right at the first try." },

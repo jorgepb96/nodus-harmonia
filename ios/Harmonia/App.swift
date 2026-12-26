@@ -25,7 +25,10 @@ struct WebScreen: UIViewRepresentable {
       settings.userContentController.addUserScript(WKUserScript(source: code, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
     #endif
+    let sync = SyncBridge()
+    settings.userContentController.addScriptMessageHandler(sync, contentWorld: .page, name: SyncBridge.name)
     let view = WKWebView(frame: .zero, configuration: settings)
+    sync.view = view
     view.navigationDelegate = context.coordinator
     view.isOpaque = false
     view.backgroundColor = UIColor(named: "Launch")

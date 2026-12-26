@@ -79,7 +79,7 @@ test("tutor sessions keep the best of each drill", () => {
 });
 test("data of the first version are brought up to date without losing anything", () => {
   const s = open(); s.lessonDone("l", 2); s.importAdd({ title: "T", composer: "", analysis: analysis("old"), data: Buffer.from("old") }); s.close();
-  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; PRAGMA user_version=1"); db.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE generated; DROP TABLE collection_items; DROP TABLE collections; DROP TABLE tutor; DROP TABLE reviews; DROP TABLE takes; DROP TABLE levels; DROP TABLE theory; DROP TABLE edits; DROP TABLE peers; PRAGMA user_version=1"); db.close();
   const again = new Store(s.file), p = again.progress(); assert.equal(p.lessons.length, 1); assert.equal(p.imports[0].title, "T"); assert.equal(p.imports[0].ai, undefined); assert.deepEqual(p.collections, []); again.close();
 });
 test("what one knew before is kept apart from what is done in the app", () => {
@@ -90,7 +90,7 @@ test("what one knew before is kept apart from what is done in the app", () => {
 });
 test("three stars become five, by the best mark of each piece", () => {
   const s = open(); for (const [id, score, stars] of [["a", 97, 3], ["b", 84, 2], ["c", 74, 1], ["d", 61, 1], ["e", 30, 0]] as const) s.addSession(id, res({ score, stars, whole: true }), [1, 2]); s.lessonDone("beat", 3); s.lessonDone("rests", 2); s.lessonDone("lines", 1); s.lessonsKnown(["staff"]); s.close();
-  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("PRAGMA user_version=4"); db.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(s.file); db.exec("DROP TABLE edits; DROP TABLE peers; PRAGMA user_version=4"); db.close();
   const t = new Store(s.file), p = t.progress(), of = (l: { stars: number }[], k: string) => Object.fromEntries(l.map((x) => [(x as unknown as Record<string, string>)[k], x.stars]));
   assert.deepEqual(of(p.pieces, "piece"), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.deepEqual(of(p.lessons, "id"), { beat: 5, rests: 3, lines: 2, staff: 0 });
   assert.deepEqual(Object.fromEntries(p.recent.map((x) => [x.piece, x.result.stars])), { a: 5, b: 4, c: 3, d: 2, e: 0 }); assert.equal(t.takesOf("a").first!.stars, 5); t.close();

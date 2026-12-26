@@ -22,7 +22,7 @@ module.exports = {
     // Local build, without a certificate. The release configuration signs and notarizes.
     identity: null,
     category: "public.app-category.education",
-    extendInfo: { NSMicrophoneUsageDescription: "Harmonia listens to your acoustic piano to follow what you play. The sound never leaves this computer." },
+    extendInfo: { NSLocalNetworkUsageDescription: "Harmonia joins your progress with your own phone or tablet over your Wi-Fi, only if you link them.", NSBonjourServices: ["_nodusharmonia._tcp"], NSMicrophoneUsageDescription: "Harmonia listens to your acoustic piano to follow what you play. The sound never leaves this computer." },
     target: ["dmg", "zip"],
   },
   win: { target: [{ target: "nsis", arch: ["x64"] }] },

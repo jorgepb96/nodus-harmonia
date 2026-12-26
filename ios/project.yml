@@ -23,7 +23,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.drakonis96.nodus.harmonia
         PRODUCT_NAME: Nodus Harmonia
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "0.1.3"
+        MARKETING_VERSION: "0.2.0"
         CURRENT_PROJECT_VERSION: "1"
     info:
       path: Harmonia/Info.plist
@@ -37,3 +37,6 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: "Harmonia looks for your computer on your Wi-Fi to join your progress with it."
+        NSBonjourServices: [_nodusharmonia._tcp]
+        NSMicrophoneUsageDescription: "Harmonia listens to your acoustic piano to follow what you play. The sound never leaves this device."

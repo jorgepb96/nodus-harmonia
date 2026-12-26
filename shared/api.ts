@@ -59,6 +59,9 @@ export interface Progress {
   pieces: PieceState[]; lessons: LessonState[]; /** Topics of the theory already read. */ theory: { id: string; at: number }[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
   days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
 }
+export interface SyncPeer { device: string; name: string; /** Last time their data were joined; 0, never. */ at: number }
+/** The computer waits to be found and the phone looks for it; a browser can do neither. */
+export interface SyncState { role: "host" | "guest" | "none"; on: boolean; name: string; peers: SyncPeer[]; open: boolean; asking: { name: string; code: string } | null; found: { id: string; name: string }[]; busy: boolean; error: string }
 export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }
 export interface ImportInput { title: string; composer: string; analysis: Analysis; data: Uint8Array; license?: string; source?: string; pack?: string; ai?: Generated; collection?: string }
 
@@ -73,6 +76,8 @@ export interface Commands {
   /** The window starts again with the data of that person. */
   profileUse: { in: { id: string }; out: People };
   profileRemove: { in: { id: string }; out: People };
+  syncStatus: { in: void; out: SyncState }; /** Looks for others, or lets itself be found. */ syncOpen: { in: { open: boolean }; out: SyncState }; syncJoin: { in: { id: string }; out: SyncState };
+  /** Whether the figures on both screens are the same. */ syncAnswer: { in: { ok: boolean }; out: SyncState }; syncForget: { in: { device: string }; out: SyncState }; syncNow: { in: void; out: SyncState };
   settingsGet: { in: void; out: Settings };
   settingsSet: { in: Partial<Settings>; out: Settings };
   progress: { in: void; out: Progress };
@@ -133,6 +138,6 @@ export interface Commands {
 export type Command = keyof Commands;
 export interface HarmoniaApi {
   call<K extends Command>(command: K, ...args: Commands[K]["in"] extends void ? [] : [Commands[K]["in"]]): Promise<Commands[K]["out"]>;
-  onChange(listener: (scope: "updates" | "announcements" | "data" | "reader") => void): () => void;
+  onChange(listener: (scope: "updates" | "announcements" | "data" | "reader" | "sync") => void): () => void;
 }
 declare global { interface Window { harmonia: HarmoniaApi } }
