@@ -38,6 +38,14 @@ scripts/library/ construcción de la biblioteca (no viaja con la app)
 
 `fit.ts` cambia la partitura al abrirla, en el hilo del grabador, y no guarda nada: la original es la misma. Si una mano pasa buena parte de la obra fuera, se mueve entera por octavas. Si no, sube o baja el pasaje que se sale, siempre que quepa y las manos no se crucen, y en último caso la nota suelta. En un acorde se quita la que quede repetida. Las alteraciones se vuelven a escribir en los compases tocados. `npm run test:scores` lo comprueba con todas las partituras en 49, 61, 73 y 76 teclas.
 
+## Camino de una pieza, lectura semanal y sincronización
+
+- **Camino** (`src/engine/path.ts`): fragmentos de 4 u 8 compases, cada mano, las dos, unión con el anterior, tres tempos y la pasada sin ayudas. No se guarda qué pasos están hechos: se deduce de los resultados, así que vale también lo tocado fuera del camino y no hay nada más que sincronizar.
+- **Lectura a primera vista** (`src/engine/sight.ts`): tres fragmentos por semana ISO, de obras no tocadas. El nivel sube o baja con la media de la última semana completa.
+- **Duración** (`Judge.noteOff`): se compara lo que se mantiene la tecla con lo escrito. Las ligaduras piden unir y los puntos, soltar. Con micrófono o con el pedal pisado no se mide. Pesa un 10 % de la nota.
+- **Sincronización** (`electron/sync.ts`, `merge.ts`, `mdns.ts`): Bonjour para encontrarse, X25519 con un código de seis cifras para emparejarse y AES-256-GCM para lo demás. Se unen datos, no copias: gana el cambio más reciente y los minutos se suman por dispositivo.
+- **iPhone y iPad** (`ios/`): la edición web dentro de una app nativa, con el mismo almacén.
+
 ## MIDI
 
 - Note On con velocidad 0 cuenta como Note Off.
