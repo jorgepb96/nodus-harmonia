@@ -291,6 +291,7 @@ part("sight-reading", async (h) => {
 part("movements", async (h) => {
   const { page } = h; await nav(page, "Técnica"); const demo = page.locator(".demo"); await demo.scrollIntoViewIfNeeded(); const drawn = () => demo.locator("svg[role=img]").innerHTML(), a = await drawn(); await until("it moves", async () => (await drawn()) !== a);
   for (const [n, name] of [["La forma de la mano", "hand"], ["Soltar el peso", "relax"], ["El paso del pulgar", "thumb"], ["El pedal", "pedal"]]) { await group(page, "Movimiento", n); await page.waitForSelector(`[data-demo=${name}]`); await page.locator(".demo .dot").nth(1).click(); assert.equal(await data(page, ".demo", "part"), "1"); const still = await drawn(); await page.waitForTimeout(150); assert.equal(await drawn(), still); }
+  await group(page, "Movimiento", "El paso del pulgar"); await group(page, "Mano", "Mano izquierda"); assert.deepEqual(await page.locator(".demo .black").evaluateAll((l) => l.map((x) => x.dataset.between)), ["11,9", "9,7", "7,5", "4,2", "2,0"]);
   await page.evaluate(() => window.__go({ at: "lesson", id: "sitting", step: 1 })); await page.waitForSelector(".lesson [data-demo=hand]");
 });
 part("practice options", async (h) => {

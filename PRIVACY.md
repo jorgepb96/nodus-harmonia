@@ -2,9 +2,10 @@
 
 *English below.*
 
-Nodus Harmonia no tiene cuentas, publicidad, analítica ni telemetría. Lo que tocas no sale de tu ordenador.
+Nodus Harmonia no tiene cuentas, publicidad, analítica ni telemetría. Lo que tocas se queda en tus dispositivos.
 
 - **Tus datos.** El progreso, las rachas, los favoritos, los ajustes y las partituras que importas se guardan en una base SQLite en la carpeta de datos de la aplicación. Se pueden guardar en una copia, restaurar y borrar en Ajustes › Tus datos. La copia es un archivo que eliges tú y no se envía a ningún sitio.
+- **Sincronización.** Está apagada hasta que emparejas otro dispositivo con un código. A partir de ahí, los dos se buscan en tu red local y juntan su avance directamente y cifrado, sin pasar por internet ni por ningún servidor. Las claves de IA no se envían. Se puede olvidar un dispositivo en Ajustes › Tus datos.
 - **Biblioteca y sonidos.** Las partituras, las carátulas y los sonidos del piano vienen dentro de la aplicación. Nada se descarga al tocar.
 - **Piano.** La aplicación pide al sistema permiso para usar MIDI. De cada pasada se guarda el resultado. De cada pieza se guardan además las notas de la primera vez y de la última que la tocas entera, para que puedas escucharte: qué teclas, cuándo y con qué fuerza, nunca sonido. Están con el resto de tus datos y se borran con ellos.
 - **Micrófono.** Solo si lo activas, para pianos sin conexión. El sonido se analiza en el momento, en tu ordenador; no se graba ni se envía.
@@ -17,9 +18,10 @@ Nodus Harmonia no tiene cuentas, publicidad, analítica ni telemetría. Lo que t
 
 # Privacy
 
-Nodus Harmonia has no accounts, advertising, analytics or telemetry. What you play stays on your computer.
+Nodus Harmonia has no accounts, advertising, analytics or telemetry. What you play stays on your devices.
 
 - **Your data.** Progress, streaks, favourites, settings and imported scores are kept in an SQLite database in the app's data folder. You can back them up, restore them and delete them in Settings › Your data. The backup is a file you choose, sent nowhere.
+- **Sync.** It is off until you pair another device with a code. From then on the two look for each other on your local network and join their progress directly and encrypted, without going through the internet or any server. AI keys are not sent. A device can be forgotten in Settings › Your data.
 - **Library and sounds.** Scores, covers and piano sounds come inside the app. Nothing is downloaded while you play.
 - **Piano.** The app asks the system for permission to use MIDI. The result of each pass is kept. For each piece, so are the notes of the first and the latest time you play it through, so that you can hear yourself: which keys, when and how hard, never sound. They are stored with the rest of your data and deleted with it.
 - **Microphone.** Only if you turn it on, for pianos without a connection. The sound is analysed there and then, on your computer; it is neither recorded nor sent.
