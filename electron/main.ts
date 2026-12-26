@@ -19,7 +19,7 @@ import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
 import { Profiles } from "./profiles";
 import { Sync } from "./sync";
-import { PROFILE_COLOURS, PROFILE_ICONS, roomOf } from "../shared/profiles";
+import { PROFILE_COLOURS, PROFILE_PICTURES, roomOf } from "../shared/profiles";
 import { PROVIDERS, type ApiProvider } from "../shared/ai/config";
 import { composePrompt, DRILL_TYPES, FOCUS, IMPOSSIBLE, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
 
@@ -131,7 +131,7 @@ async function removeProfile(id: string) {
 const handlers: { [K in Command]: Handler<K> } = {
   appInfo: { schema: none, run: () => ({ version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron, chrome: process.versions.chrome, userData: app.getPath("userData"), tests: TESTS }) },
   profiles: { schema: none, run: () => profiles.state() },
-  profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_ICONS), colour: z.enum(PROFILE_COLOURS) }), run: (x) => profiles.save(x) },
+  profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_PICTURES), colour: z.enum(PROFILE_COLOURS) }), run: (x) => profiles.save(x) },
   profileUse: { schema: z.object({ id }), run: (x) => openProfile(x.id) },
   syncStatus: { schema: none, run: () => sync.state() }, syncOpen: { schema: z.object({ open: z.boolean() }), run: (x) => sync.invite(x.open) }, syncJoin: { schema: z.object({ id }), run: () => sync.state() },
   syncAnswer: { schema: z.object({ ok: z.boolean() }), run: (x) => sync.answer(x.ok) }, syncForget: { schema: z.object({ device: id }), run: (x) => sync.forget(x.device) }, syncNow: { schema: none, run: () => sync.now() },

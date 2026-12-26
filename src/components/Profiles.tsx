@@ -1,16 +1,17 @@
 import { useId, useRef, useState } from "react";
 import { ArrowLeft, Bird, Cat, ChevronDown, ChevronRight, Crown, Dog, Flower2, Heart, Info, Leaf, LogIn, Music, Pencil, Piano, Plus, Rocket, Star, Trash2, UserRound, X, type LucideIcon } from "lucide-react";
-import { PROFILE_COLOURS, PROFILE_ICONS, type People, type Person, type ProfileColour, type ProfileIcon } from "../../shared/profiles";
+import { isPortrait, PROFILE_COLOURS, PROFILE_ICONS, PROFILE_PORTRAITS, type People, type Person, type ProfileColour, type ProfileIcon, type ProfilePicture } from "../../shared/profiles";
 import { composing, tutoring } from "../ai";
 import { useLanguage, useT } from "../i18n";
+import { portraitFile, PORTRAITS } from "../portraits";
 import { useApp } from "../state";
 import { AboutPanel } from "./About";
 import { HarmoniaMark } from "./HarmoniaMark";
-import { Button } from "./ui";
+import { Button, Segmented } from "./ui";
 
 const ICONS: Record<ProfileIcon, [LucideIcon, string, string]> = { user: [UserRound, "Persona", "Person"], piano: [Piano, "Piano", "Piano"], music: [Music, "Música", "Music"], star: [Star, "Estrella", "Star"], heart: [Heart, "Corazón", "Heart"], cat: [Cat, "Gato", "Cat"], dog: [Dog, "Perro", "Dog"], bird: [Bird, "Pájaro", "Bird"], rocket: [Rocket, "Cohete", "Rocket"], flower: [Flower2, "Flor", "Flower"], leaf: [Leaf, "Hoja", "Leaf"], crown: [Crown, "Corona", "Crown"] };
 const COLOURS: Record<ProfileColour, [string, string]> = { violet: ["Violeta", "Violet"], blue: ["Azul", "Blue"], teal: ["Turquesa", "Teal"], green: ["Verde", "Green"], gold: ["Dorado", "Gold"], orange: ["Naranja", "Orange"], red: ["Rojo", "Red"], pink: ["Rosa", "Pink"] };
-export function ProfileTile({ icon, colour, size = 40 }: { icon: ProfileIcon; colour: ProfileColour; size?: number }) { const I = ICONS[icon][0]; return <span className="tile" data-colour={colour} style={{ width: size, height: size }} aria-hidden="true"><I size={Math.round(size * 0.52)} /></span>; }
+export function ProfileTile({ icon, colour, size = 40 }: { icon: ProfilePicture; colour: ProfileColour; size?: number }) { if (isPortrait(icon)) return <img className="tile" src={portraitFile(icon)} alt="" width={size} height={size} draggable={false} />; const I = ICONS[icon][0]; return <span className="tile" data-colour={colour} style={{ width: size, height: size }} aria-hidden="true"><I size={Math.round(size * 0.52)} /></span>; }
 
 type View = "list" | "about" | { edit: Person | null } | { remove: Person };
 /** The pill in the middle of the bar, as in the other Nodus apps: who is playing, the other profiles, and what this app is. */
@@ -46,12 +47,17 @@ export function Profiles({ welcome = false }: { welcome?: boolean }) {
     </div></aside></>;
 }
 function Edit({ person, count, busy, onCancel, onSave }: { person: Person | null; count: number; busy: boolean; onCancel: () => void; onSave: (x: Pick<Person, "name" | "icon" | "colour">) => void }) {
-  const t = useT(), [name, setName] = useState(person?.name ?? ""), [icon, setIcon] = useState<ProfileIcon>(person?.icon ?? PROFILE_ICONS[count % PROFILE_ICONS.length]), [colour, setColour] = useState<ProfileColour>(person?.colour ?? PROFILE_COLOURS[count % PROFILE_COLOURS.length]);
+  const t = useT(), [name, setName] = useState(person?.name ?? ""), [icon, setIcon] = useState<ProfilePicture>(person?.icon ?? PROFILE_ICONS[count % PROFILE_ICONS.length]), [colour, setColour] = useState<ProfileColour>(person?.colour ?? PROFILE_COLOURS[count % PROFILE_COLOURS.length]);
+  // Going from one kind to the other and back finds what was chosen.
+  const { notify } = useApp(), [last, setLast] = useState<ProfileIcon>(isPortrait(icon) ? "user" : icon), [face, setFace] = useState(isPortrait(icon) ? icon : PROFILE_PORTRAITS[count % PROFILE_PORTRAITS.length]), portrait = isPortrait(icon) ? PORTRAITS[icon] : null;
   return <form className="person-edit" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSave({ name: name.trim(), icon, colour }); }}>
     <h2>{person ? t("Editar perfil", "Edit profile") : t("Perfil nuevo", "New profile")}</h2>
     <div className="person-name"><ProfileTile icon={icon} colour={colour} size={48} /><label><span>{t("Nombre", "Name")}</span><input autoFocus maxLength={40} value={name} onChange={(e) => setName(e.target.value)} /></label></div>
-    <fieldset><legend>{t("Icono", "Icon")}</legend><div className="pick">{PROFILE_ICONS.map((k) => { const [I, es, en] = ICONS[k]; return <button type="button" key={k} data-icon={k} aria-label={t(es, en)} title={t(es, en)} aria-pressed={k === icon} onClick={() => setIcon(k)}><I size={19} /></button>; })}</div></fieldset>
-    <fieldset><legend>{t("Color", "Colour")}</legend><div className="pick colours">{PROFILE_COLOURS.map((k) => <button type="button" key={k} className="tile" data-colour={k} aria-label={t(...COLOURS[k])} title={t(...COLOURS[k])} aria-pressed={k === colour} onClick={() => setColour(k)} />)}</div></fieldset>
+    <Segmented label={t("Imagen del perfil", "Profile picture")} value={portrait ? "portrait" : "icon"} onChange={(v) => setIcon(v === "icon" ? last : face)} options={[{ value: "icon", label: t("Icono", "Icon") }, { value: "portrait", label: t("Compositores", "Composers") }]} />
+    {portrait ? <fieldset><legend>{t("Compositoras y compositores", "Composers")}</legend><div className="pick faces">{PROFILE_PORTRAITS.map((k) => <button type="button" key={k} data-icon={k} aria-label={PORTRAITS[k].name} title={PORTRAITS[k].name} aria-pressed={k === icon} onClick={() => { setIcon(k); setFace(k); }}><img src={portraitFile(k)} alt="" width={64} height={64} draggable={false} /><span>{PORTRAITS[k].short}</span></button>)}</div>
+      <p className="muted face-credit">{portrait.name}. {t("Imagen", "Picture")}: {portrait.artist}. <button type="button" className="link" onClick={() => void window.harmonia.call("openExternalLink", { url: portrait.page }).catch((e: Error) => notify(e.message, true))}>Wikimedia Commons</button></p></fieldset> : <>
+    <fieldset><legend>{t("Icono", "Icon")}</legend><div className="pick">{PROFILE_ICONS.map((k) => { const [I, es, en] = ICONS[k]; return <button type="button" key={k} data-icon={k} aria-label={t(es, en)} title={t(es, en)} aria-pressed={k === icon} onClick={() => { setIcon(k); setLast(k); }}><I size={19} /></button>; })}</div></fieldset>
+    <fieldset><legend>{t("Color", "Colour")}</legend><div className="pick colours">{PROFILE_COLOURS.map((k) => <button type="button" key={k} className="tile" data-colour={k} aria-label={t(...COLOURS[k])} title={t(...COLOURS[k])} aria-pressed={k === colour} onClick={() => setColour(k)} />)}</div></fieldset></>}
     <div className="row end"><Button onClick={onCancel}>{t("Cancelar", "Cancel")}</Button><Button primary type="submit" data-testid="profile-save" disabled={busy || !name.trim()}>{person ? t("Guardar", "Save") : t("Crear y entrar", "Create and open")}</Button></div>
   </form>;
 }

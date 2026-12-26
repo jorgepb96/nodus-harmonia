@@ -10,6 +10,16 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.3.1",
+    date: "2026-12-26",
+    highlights: [
+      { category: "enhancement", scope: "practice", es: "Las partituras cortas crecen hasta llenar el espacio y salen centradas, en lugar de quedarse pequeñas en una esquina.", en: "Short scores grow to fill the room and sit in the middle, instead of staying small in a corner." },
+      { category: "enhancement", scope: "practice", es: "El tamaño de la partitura y la vista en una sola línea que avanza están a mano en ordenador y tablet. En el móvil siguen en «Más opciones».", en: "The size of the score and the view on one line that moves along are at hand on computers and tablets. On a phone they are still under “More options”." },
+      { category: "new", scope: "general", es: "Dieciséis retratos de compositoras y compositores para tu perfil, de Marianna Martines a Chopin.", en: "Sixteen portraits of composers for your profile, eight women and eight men, from Marianna Martines to Chopin." },
+      { category: "fix", scope: "practice", es: "Con el móvil tumbado, los controles de la práctica caben en una fila y dejan más sitio a la partitura.", en: "With the phone on its side, the practice controls fit in one row and leave more room for the score." },
+    ],
+  },
+  {
     version: "0.3.0",
     date: "2026-12-26",
     highlights: [

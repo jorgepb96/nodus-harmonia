@@ -18,19 +18,19 @@ export function drawing(svg: string): Node {
   if (box?.length === 4) { root.setAttribute("width", String(box[2])); root.setAttribute("height", String(box[3])); }
   return document.importNode(root, true);
 }
-interface Props { pages: string[]; model: ScoreModel; selection: { from: number; to: number } | null; onSelect: (from: number, to: number) => void; onReady?: (s: Sheet) => void; /** Pencil marks to draw over it. */ notes?: Annotation[]; /** Writing on it: a touch on a note asks for that note. */ onNote?: (id: string) => void }
-export const ScoreView = memo(forwardRef<Sheet | null, Props>(function ScoreView({ pages, model, selection, onSelect, onReady, notes, onNote }, ref) {
+interface Props { pages: string[]; /** How much the drawing is enlarged. */ zoom?: number; model: ScoreModel; selection: { from: number; to: number } | null; onSelect: (from: number, to: number) => void; onReady?: (s: Sheet) => void; /** Pencil marks to draw over it. */ notes?: Annotation[]; /** Writing on it: a touch on a note asks for that note. */ onNote?: (id: string) => void }
+export const ScoreView = memo(forwardRef<Sheet | null, Props>(function ScoreView({ pages, zoom = 1, model, selection, onSelect, onReady, notes, onNote }, ref) {
   const root = useRef<HTMLDivElement>(null), scroller = useRef<HTMLDivElement>(null), sheet = useRef<Sheet | null>(null), t = useT(), drag = useRef<{ bar: number; x: number; y: number } | null>(null);
   const select = useRef(selection); select.current = selection;
   useLayoutEffect(() => {
     const el = root.current!;
-    el.replaceChildren(...pages.map((p, i) => { const d = document.createElement("div"); d.className = "sheet-page"; d.dataset.page = String(i); d.append(drawing(p)); return d; }));
+    el.replaceChildren(...pages.map((p, i) => { const d = document.createElement("div"); d.className = "sheet-page"; d.dataset.page = String(i); const s = drawing(p) as SVGSVGElement; if (zoom !== 1) for (const k of ["width", "height"]) s.setAttribute(k, String(Number(s.getAttribute(k)) * zoom)); d.append(s); return d; }));
     sheet.current = new Sheet(el, scroller.current!, model); sheet.current.select(select.current?.from ?? null, select.current?.to ?? null); onReady?.(sheet.current);
-  }, [pages, model]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { if (root.current) drawPencil(root.current, model, notes ?? NONE); }, [pages, model, notes]);
+  }, [pages, zoom, model]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { if (root.current) drawPencil(root.current, model, notes ?? NONE); }, [pages, zoom, model, notes]);
   // After the effect that makes it, or the ref would keep the previous page.
-  useImperativeHandle(ref, () => sheet.current!, [pages, model]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { sheet.current?.select(selection?.from ?? null, selection?.to ?? null); }, [selection, pages]);
+  useImperativeHandle(ref, () => sheet.current!, [pages, zoom, model]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sheet.current?.select(selection?.from ?? null, selection?.to ?? null); }, [selection, pages, zoom]);
   useEffect(() => { const o = new ResizeObserver(() => { sheet.current?.forget(); sheet.current?.select(select.current?.from ?? null, select.current?.to ?? null); }); o.observe(root.current!); return () => o.disconnect(); }, []);
   const at = (e: React.PointerEvent) => sheet.current?.barAt(e.clientX, e.clientY) ?? null;
   return (
