@@ -6,7 +6,7 @@ import type { Store } from "../../electron/store";
 type Native = { postMessage(x: Record<string, unknown>): Promise<unknown> };
 const native = () => (window as { webkit?: { messageHandlers?: { sync?: Native } } }).webkit?.messageHandlers?.sync;
 export const canSync = () => native() !== undefined;
-interface Saved { device: string; peers: (SyncPeer & { profile: string; joined: boolean })[] }
+interface Saved { device: string; peers: (SyncPeer & { profile: string; joined: boolean; /** Scores and performances it already has. */ has?: string[] })[] }
 const why = (e: unknown) => { const m = String((e as Error)?.message ?? e); return ["away", "odd", "refused", "unknown", "version", "closed", "busy", "network"].find((x) => m.includes(x)) ?? "network"; };
 export class Guest {
   private saved: Saved = { device: "", peers: [] }; private name = ""; private found: { id: string; name: string }[] = []; private code: { id: string; name: string; code: string } | null = null; private busy = false; private error = ""; private soon: ReturnType<typeof setTimeout> | undefined; private seen = new Set<string>(); private turn = 0;
@@ -56,8 +56,8 @@ export class Guest {
   async now() {
     if (this.busy) return this.state(); this.busy = true; this.o.changed();
     for (const p of this.mine) try {
-      const { store } = this.o, body = JSON.stringify({ bundle: store.bundle(this.saved.device, [], !p.joined), scores: store.scoresHere() }), back = JSON.parse(String(await native()!.postMessage({ do: "send", id: p.device, device: this.saved.device, profile: this.o.profile, body }))) as { bundle?: Bundle; error?: string };
-      if (!back.bundle || back.bundle.v !== 1) throw new Error("version"); store.take(this.saved.device, back.bundle); p.at = Date.now(); p.joined = true; this.error = ""; await this.o.write(this.saved); this.o.merged();
+      const { store } = this.o, body = JSON.stringify({ bundle: store.bundle(this.saved.device, p.has ?? [], !p.joined), scores: store.scoresHere() }), back = JSON.parse(String(await native()!.postMessage({ do: "send", id: p.device, device: this.saved.device, profile: this.o.profile, body }))) as { bundle?: Bundle; error?: string };
+      if (!back.bundle || back.bundle.v !== 1) throw new Error("version"); store.take(this.saved.device, back.bundle); p.at = Date.now(); p.joined = true; p.has = [...back.bundle.imports, ...(back.bundle.performances ?? [])].map((r) => String(r.id)); this.error = ""; await this.o.write(this.saved); this.o.merged();
     } catch (e) { this.error = why(e); }
     this.busy = false; this.o.changed(); return this.state();
   }

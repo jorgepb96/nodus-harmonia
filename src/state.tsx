@@ -31,7 +31,7 @@ export interface AppState {
 }
 const Ctx = createContext<AppState | null>(null);
 export const useApp = () => useContext(Ctx)!;
-export const EMPTY: Progress = { pieces: [], lessons: [], theory: [], exercises: [], days: [], imports: [], achievements: [], recent: [], collections: [], tutor: [], reviews: [], log: [], levels: [] };
+export const EMPTY: Progress = { pieces: [], lessons: [], theory: [], exercises: [], days: [], imports: [], achievements: [], recent: [], collections: [], tutor: [], reviews: [], log: [], levels: [], notes: [] };
 
 export function AppProvider({ children, loading }: { children: ReactNode; loading: ReactNode }) {
   const [base, setBase] = useState<{ info: AppInfo; works: Work[]; art: Map<string, Art> } | null>(null);

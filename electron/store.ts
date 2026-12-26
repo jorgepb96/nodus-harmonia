@@ -4,14 +4,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { AI_COLLECTION, DEFAULT_SETTINGS, STUDY_COLLECTION, type Collection, type ExerciseStat, type Generated, type ImportInput, type ImportedPiece, type Progress, type LevelDay, type LogEntry, type Session, type Settings, type Take, type Takes, type TutorSession } from "../shared/api";
-import { forget, Merge, SHARED, TABLES, type Bundle, type Value } from "./merge";
+import { fewer, forget, Merge, PENCIL, SHARED, TABLES, type Bundle, type Value } from "./merge";
 import type { PracticeResult } from "../src/engine/practice";
 import type { Attempt } from "../src/engine/path";
+import { NOTE_LENGTH, type Annotation, type NewAnnotation } from "../shared/annotations";
+import type { Performance } from "../shared/performances";
 import type { SightEntry } from "../src/engine/sight";
 import { inTime, RHYTHM_TO_MASTER } from "../src/engine/tolerance.ts";
 import { GOOD_STARS } from "../shared/stars.ts";
 
-const SCHEMA = 6;
+const SCHEMA = 7;
 /** Every lesson of the course; a test keeps it in step. */
 export const WHOLE_COURSE = 277;
 const DDL = `
@@ -31,6 +33,8 @@ CREATE TABLE imports(id TEXT PRIMARY KEY, title TEXT NOT NULL, composer TEXT NOT
 const STEPS: Record<number, string> = {
   // To join the data of two devices: what was changed and when, and what each one has counted.
   6: TABLES,
+  // Marks on the scores, and performances kept to be heard again.
+  7: PENCIL,
   // From three stars to five. A piece keeps its best mark, so it can be told exactly; the rest is carried over.
   5: `
 UPDATE pieces SET stars=max(CASE stars WHEN 3 THEN 5 WHEN 2 THEN 4 ELSE 2 END, CASE WHEN best>=93 THEN 5 WHEN best>=80 THEN 4 WHEN best>=70 THEN 3 ELSE 2 END) WHERE stars>0;
@@ -107,6 +111,7 @@ export class Store {
         json_extract(result,'$.hands') hands, coalesce(json_extract(result,'$.whole'),0) whole FROM sessions WHERE at>? ORDER BY at DESC, id DESC LIMIT 2000`).all(this.now() - 35 * 864e5) as unknown as (Omit<LogEntry, "whole"> & { whole: number })[])
         .map((r) => ({ ...r, hands: (JSON.parse(r.hands) as string[]).sort().join(""), whole: r.whole === 1 })),
       levels: (this.q("SELECT * FROM (SELECT * FROM levels ORDER BY day DESC LIMIT 400) ORDER BY day").all() as { day: string; data: string }[]).map((r): LevelDay => ({ day: r.day, levels: JSON.parse(r.data) })),
+      notes: (this.q("SELECT id, at, data FROM annotations ORDER BY at, rowid").all() as { id: string; at: number; data: string }[]).map((r): Annotation => ({ ...JSON.parse(r.data), id: r.id, at: r.at })),
     };
   }
   private collections(): Collection[] {
@@ -162,6 +167,21 @@ export class Store {
     const get = (slot: string) => { const r = this.q("SELECT data FROM takes WHERE piece=? AND slot=?").get(piece, slot) as { data: string } | undefined; return r ? (JSON.parse(r.data) as Take) : null; };
     return { first: get("first"), last: get("last") };
   }
+  noteSave({ id = randomUUID(), ...x }: NewAnnotation) {
+    const note = { ...x, ...(x.text === undefined ? {} : { text: x.text.trim().slice(0, NOTE_LENGTH) }) }, was = this.q("SELECT at FROM annotations WHERE id=?").get(id) as { at: number } | undefined;
+    // The same finger, or the same bars marked twice, is one mark.
+    const same = was ? undefined : (this.q("SELECT id, data FROM annotations WHERE piece=?").all(x.piece) as { id: string; data: string }[]).find((r) => { const o = JSON.parse(r.data) as Annotation; return o.kind === x.kind && (x.kind === "finger" ? o.note === x.note : x.kind === "hard" && o.from === x.from && o.to === x.to); });
+    const key = same?.id ?? id, at = was?.at ?? this.now(), kept = { ...note, at };
+    this.q("INSERT OR REPLACE INTO annotations VALUES(?,?,?,?)").run(key, x.piece, at, JSON.stringify(kept)); this.merge.mark("note", key, kept); return { id: key, progress: this.progress() };
+  }
+  noteRemove(id: string) { this.q("DELETE FROM annotations WHERE id=?").run(id); this.merge.mark("note", id, null); return this.progress(); }
+  performancesOf(piece: string): Performance[] { return (this.q("SELECT id, piece, at, kind, facts FROM performances WHERE piece=? ORDER BY at DESC, id DESC").all(piece) as { id: string; piece: string; at: number; kind: Performance["kind"]; facts: string }[]).map((r) => ({ ...r, facts: JSON.parse(r.facts) })); }
+  performanceAdd(x: Pick<Performance, "piece" | "kind" | "facts"> & { notes: number[] }) {
+    this.tx(() => { this.q("INSERT INTO performances VALUES(?,?,?,?,?,?)").run(`pf-${randomUUID()}`, x.piece, this.now(), x.kind, JSON.stringify(x.facts), JSON.stringify(x.notes)); fewer((sql, ...a) => { this.q(sql).run(...a); }, x.piece); });
+    return this.performancesOf(x.piece);
+  }
+  performanceRead(id: string): number[] { const r = this.q("SELECT data FROM performances WHERE id=?").get(id) as { data: string } | undefined; if (!r) throw new Error("Esa grabación ya no está."); return JSON.parse(r.data) as number[]; }
+  performanceRemove(id: string) { const r = this.q("SELECT piece FROM performances WHERE id=?").get(id) as { piece: string } | undefined; this.tx(() => { this.q("DELETE FROM performances WHERE id=?").run(id); this.merge.mark("perf", id, 0); }); return r ? this.performancesOf(r.piece) : []; }
   /** Kept by day, so that one can look back at where one was. */
   levelsSet(levels: Record<string, number>) { this.q("INSERT INTO levels VALUES(?,?) ON CONFLICT(day) DO UPDATE SET data=excluded.data").run(dayOf(this.now()), JSON.stringify(levels)); return this.progress(); }
   addSession(piece: string, r: PracticeResult, notes?: number[]) {
@@ -261,7 +281,7 @@ export class Store {
     return r.data;
   }
   importRemove(id: string) { this.tx(() => { forget((sql, ...a) => { this.q(sql).run(...a); }, id); this.merge.mark("import", id, 0); }); return this.progress(); }
-  reset() { this.tx(() => { for (const t of ["pieces", "sessions", "lessons", "theory", "exercises", "days", "achievements", "tutor", "reviews", "takes", "levels", "peers"]) this.db.exec(`DELETE FROM ${t}`); this.db.exec("DELETE FROM edits WHERE kind IN ('fav','theory','known','tutor'); DELETE FROM meta WHERE key='device'"); }); return this.progress(); }
+  reset() { this.tx(() => { for (const t of ["pieces", "sessions", "lessons", "theory", "exercises", "days", "achievements", "tutor", "reviews", "takes", "levels", "performances", "peers"]) this.db.exec(`DELETE FROM ${t}`); this.db.exec("DELETE FROM edits WHERE kind IN ('fav','theory','known','tutor'); DELETE FROM meta WHERE key='device'"); }); return this.progress(); }
 
   /** To join these data with those of another device of the same person. */
   bundle(device: string, theirs: readonly string[] = [], fresh = false): Bundle { return this.tx(() => this.merge.bundle(device, theirs, fresh, this.settings() as unknown as Record<string, unknown>)); }

@@ -54,6 +54,14 @@ test("merge: three devices, in any order, end up the same", () => {
 });
 test("merge: what there was before the app could do this also reaches the other device", () => {
   const old = open(); old.setPiece({ piece: "f", favourite: true }); old.theoryRead("t", true); const c = old.collectionSave("«Mías» y \"más\"").id; old.collectionPut(c, "f", true); old.importAdd(score(3)); old.addActivity(90); old.setSettings({ goalMinutes: 45 }); old.close();
-  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(old.file); db.exec("DROP TABLE edits; DROP TABLE peers; PRAGMA user_version=5"); db.close();
+  const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite"), db = new DatabaseSync(old.file); db.exec("DROP TABLE edits; DROP TABLE peers; DROP TABLE annotations; DROP TABLE performances; PRAGMA user_version=5"); db.close();
   const mac = new Store(old.file, () => (clock += 1000)), phone = open(); sync(phone, mac, true); assert.deepEqual(view(phone), view(mac)); const p = phone.progress(); assert.equal(p.pieces[0].favourite, true); assert.equal(p.theory.length, 1); assert.equal(p.collections[0].name, "«Mías» y \"más\""); assert.deepEqual(p.collections[0].pieces, ["f"]); assert.equal(p.imports.length, 1); assert.equal(p.days[0].seconds, 90); assert.equal(phone.settings().goalMinutes, 45); mac.close(); phone.close();
+});
+test("merge: pencil marks follow the latest change, and performances travel once", () => {
+  const mac = open(), phone = open(), hard = { piece: "a", kind: "hard" as const, from: 2, to: 4 };
+  const { id } = mac.noteSave(hard); mac.noteSave({ piece: "a", kind: "finger", from: 1, to: 1, note: "1:R:0:60", finger: 3 }); phone.performanceAdd({ piece: "a", kind: "free", notes: [0, 60, 70, 300], facts: { seconds: 1, notes: 1 } }); sync(phone, mac);
+  assert.deepEqual(phone.progress().notes, mac.progress().notes); assert.equal(phone.progress().notes.length, 2); const p = mac.performancesOf("a"); assert.deepEqual(p, phone.performancesOf("a")); assert.deepEqual(mac.performanceRead(p[0].id), [0, 60, 70, 300]);
+  assert.equal(phone.noteSave(hard).id, id, "the same bars twice are one mark"); phone.noteRemove(id); mac.performanceRemove(p[0].id); sync(phone, mac); sync(phone, mac); for (const s of [mac, phone]) { assert.deepEqual(s.progress().notes.map((n) => n.kind), ["finger"]); assert.deepEqual(s.performancesOf("a"), []); }
+  assert.equal(mac.bundle("mac", [], false).performances!.length, 0); mac.performanceAdd({ piece: "a", kind: "stage", notes: [0, 1, 1, 1], facts: { seconds: 1, notes: 1 } }); assert.equal("data" in mac.bundle("mac", mac.scoresHere()).performances![0], false);
+  for (let i = 0; i < 25; i++) phone.performanceAdd({ piece: "a", kind: "free", notes: [i, 60, 70, 300], facts: { seconds: i, notes: 1 } }); sync(phone, mac); assert.equal(phone.performancesOf("a").length, 20); assert.deepEqual(mac.performancesOf("a"), phone.performancesOf("a")); mac.close(); phone.close();
 });
