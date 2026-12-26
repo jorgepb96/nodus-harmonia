@@ -7,7 +7,8 @@ import { Profiles } from "../electron/profiles";
 import { Store } from "../electron/store";
 import { Secrets } from "../electron/ai/secrets";
 import { DEFAULT_SETTINGS } from "../shared/api";
-import { FIRST, roomOf, saved, tidy } from "../shared/profiles";
+import { FIRST, PROFILE_PORTRAITS, roomOf, saved, tidy } from "../shared/profiles";
+import { portraitFile, PORTRAITS } from "../src/portraits";
 
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-profiles-")), look = { icon: "cat", colour: "teal" } as const;
 const lock = { available: () => true, encrypt: (s: string) => Buffer.from([...s].reverse().join("")), decrypt: (b: Buffer) => [...b.toString()].reverse().join("") };
@@ -35,4 +36,9 @@ test("a list that cannot be read is made again from the data, and nothing outsid
 test("somebody new finds the language and the piano, and nothing of anybody else", () => {
   const mine = { ...DEFAULT_SETTINGS, onboarded: true, goalMinutes: 60, language: "fr" as const, piano: 61 as const, ai: { ...DEFAULT_SETTINGS.ai, remoteEnabled: true }, placed: { level: 5, lesson: "x", at: 1 } }, room = roomOf(mine);
   assert.equal(room.language, "fr"); assert.equal(room.piano, 61); for (const k of ["ai", "onboarded", "placed", "goalMinutes", "experience", "seenVersion"]) assert.ok(!(k in room), k);
+});
+test("a profile may wear the portrait of a composer, as many women as men, and each has its picture", () => {
+  const x = saved(tidy({}), { id: FIRST, name: "Ana", icon: "clara", colour: "teal" }); assert.equal(tidy(JSON.parse(JSON.stringify(x))).list[0].icon, "clara");
+  assert.deepEqual(Object.keys(PORTRAITS).sort(), [...PROFILE_PORTRAITS].sort()); assert.equal(PROFILE_PORTRAITS.indexOf("bach"), PROFILE_PORTRAITS.length / 2);
+  for (const k of PROFILE_PORTRAITS) assert.ok(fs.existsSync(path.join("public", portraitFile(k))), k);
 });
