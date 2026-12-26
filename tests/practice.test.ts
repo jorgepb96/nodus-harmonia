@@ -15,12 +15,27 @@ test("a perfect performance at tempo gets full marks and five stars", () => {
   assert.equal(p.accuracy, 100); assert.equal(p.rhythm, 100); assert.equal(p.stars, 5); assert.equal(p.wrong, 0); assert.equal(p.missed, 0); assert.equal(p.total, m.notes.length);
   assert.ok(r.events.every((e) => e.state === "good"));
 });
-for (const speed of [0.4, 0.6, 0.8, 1, 1.25]) test(`timing is judged in real milliseconds at speed ${speed}`, () => {
+for (const speed of [0.4, 0.6, 0.8, 1, 1.05]) test(`timing is judged in real milliseconds at speed ${speed}`, () => {
   const m = score({ R: TUNE }), r = rig(m, { mode: "tempo", speed });
   r.session.start(); r.run(9 / speed + 1, perform(m, ["R"], speed, (_, i) => ({ off: [0, 100, -100, 60][i % 4] })));
   assert.deepEqual(r.events.slice(0, 4).map((e) => e.state), ["good", "late", "early", "good"]);
   assert.ok(Math.abs(r.events[1].deltaMs! - 100) < 3, String(r.events[1].deltaMs));
   assert.equal(r.passes[0].accuracy, 100); assert.ok(r.passes[0].rhythm! < 95);
+});
+test("the margin follows the tempo: what is in time in a slow page is not in a fast one", () => {
+  const at = (bpm: number, off: number) => { const m = score({ R: TUNE }, bpm), r = rig(m, { mode: "tempo" }); r.session.start(); r.run(16 * 60 / bpm + 2, perform(m, ["R"], 1, () => ({ off }))); return r.passes[0]; };
+  assert.equal(at(60, 80).bars[0].off, 0); assert.equal(at(160, 80).bars[0].off, 4); assert.ok(at(60, 80).goodMs! > at(160, 80).goodMs!);
+  assert.equal(at(60, 200).hit, 15); assert.equal(at(200, 200).hit, 0, "in a fast page that is another beat");
+});
+test("all the notes but off the beat do not reach the best marks, nor a faster tempo", () => {
+  const m = score({ R: TUNE }), r = rig(m, { mode: "tempo", speed: 0.8 }); r.session.start(); r.run(12, perform(m, ["R"], 0.8, (_, i) => ({ off: i % 2 ? 150 : -150 }))); const p = r.passes[0];
+  assert.equal(p.accuracy, 100); assert.ok(p.rhythm! < 50, String(p.rhythm)); assert.ok(p.stars <= 3, String(p.stars)); assert.deepEqual(recommend([{ ...p, bars: [] }], 4, ["R"]).map((x) => x.kind), ["beat"]);
+});
+test("a pedal that was not pressed is not the same as one that cannot be heard", () => {
+  const m = score({ R: TUNE }); m.pedal = [0, 4, 8, 12].flatMap((q) => [{ q, down: true }, { q: q + 3.5, down: false }]);
+  const go = (o: object, press = false) => { const r = rig(m, { mode: "tempo", ...o }); r.session.start(); if (press) r.session.pedal(true); r.run(9, perform(m, ["R"], 1)); const p = r.passes[0]; return [p.pedalState, p.pedal === null ? null : p.pedal > 0]; };
+  assert.deepEqual(go({ hasPedal: true }), ["unused", false]); assert.deepEqual(go({}), ["silent", null]); assert.deepEqual(go({}, true), ["judged", true]);
+  m.pedal = m.pedal.slice(0, 2); assert.deepEqual(go({ hasPedal: true }), ["few", null]); m.pedal = []; assert.deepEqual(go({ hasPedal: true }), ["none", null]);
 });
 test("a note outside the window is a mistake, and the written one is missed", () => {
   const m = score({ R: TUNE }), r = rig(m, { mode: "tempo" });

@@ -1,7 +1,7 @@
 /** The way into a piece, step by step: what the piece page and the practice screen show of it. */
 import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, Ear, EyeOff, Footprints, Hand, Layers, Link2, Timer } from "lucide-react";
-import { doneSteps, mastered, masteryOf, nextStep, pathOf, type Attempt, type PathStep, type StepKind } from "../engine/path";
+import { doneSteps, mastered, masteryOf, nextStep, pathOf, type Attempt, type Best, type PathStep, type StepKind } from "../engine/path";
 import { useT, type T } from "../i18n";
 import { points } from "../music/theory";
 import type { Version } from "../music/library";
@@ -29,10 +29,11 @@ export function pathState(v: Version, log: Attempt[]) { const path = pathOf(v.ba
 /** On the page of the piece. */
 export function PathCard({ version: v, log, onOpen }: { version: Version; log: Attempt[]; onOpen: (s: PathStep) => void }) {
   const t = useT(), { path, done, next } = pathState(v, log), [open, setOpen] = useState(false), m = masteryOf(log, v.bars, v.hands), n = path.filter((s) => done.has(s.id)).length;
+  const noteOf = (b: Best) => `${t(`Al ${Math.round(b.speed * 100)} % del tempo`, `At ${Math.round(b.speed * 100)} % of the tempo`)}${b.rhythm == null ? "" : ` · ${t("ritmo", "rhythm")} ${points(b.rhythm)} %`}`;
   const marks: { id: string; icon: typeof Ear; name: string; value: string; note: string; ok: boolean }[] = [
     { id: "guided", icon: Hand, name: t("Guiada", "Guided"), value: m.guided === null ? "–" : `${points(m.guided)} %`, note: t("La app espera a cada nota", "The app waits for every note"), ok: (m.guided ?? 0) >= 90 },
-    { id: "tempo", icon: Timer, name: t("A tempo", "In time"), value: m.tempo ? `${points(m.tempo.accuracy)} %` : "–", note: m.tempo ? t(`Al ${Math.round(m.tempo.speed * 100)} % del tempo`, `At ${Math.round(m.tempo.speed * 100)} % of the tempo`) : t("La música no espera", "The music does not wait"), ok: mastered(m.tempo) },
-    { id: "alone", icon: EyeOff, name: t("Sin ayudas", "Without help"), value: m.alone ? `${points(m.alone.accuracy)} %` : "–", note: m.alone ? t(`Al ${Math.round(m.alone.speed * 100)} % del tempo`, `At ${Math.round(m.alone.speed * 100)} % of the tempo`) : t("Ni teclas encendidas ni dedos", "No keys lit and no fingers"), ok: mastered(m.alone) }];
+    { id: "tempo", icon: Timer, name: t("A tempo", "In time"), value: m.tempo ? `${points(m.tempo.accuracy)} %` : "–", note: m.tempo ? noteOf(m.tempo) : t("La música no espera", "The music does not wait"), ok: mastered(m.tempo) },
+    { id: "alone", icon: EyeOff, name: t("Sin ayudas", "Without help"), value: m.alone ? `${points(m.alone.accuracy)} %` : "–", note: m.alone ? noteOf(m.alone) : t("Ni teclas encendidas ni dedos", "No keys lit and no fingers"), ok: mastered(m.alone) }];
   return (
     <section className="path" data-path-done={n} data-path-total={path.length}>
       <div className="section-head"><h2>{t("Paso a paso", "Step by step")}</h2><span className="muted">{t(`${n} de ${path.length} pasos`, `${n} of ${path.length} steps`)}</span></div>
@@ -47,6 +48,6 @@ export function PathCard({ version: v, log, onOpen }: { version: Version; log: A
 /** Above the score while a step is being practised. */
 export function PathStrip({ step, n, of, away, silent, onSkip, onBack, onNext }: { step: PathStep; n: number; of: number; /** Something was changed and this is no longer the step. */ away: boolean; silent: boolean; onSkip?: () => void; onBack: () => void; onNext?: () => void }) {
   const t = useT(), [title, how] = stepText(step, t);
-  return <div className="path-strip" data-step={step.id}><b>{t(`Paso ${n} de ${of}`, `Step ${n} of ${of}`)}</b><p><strong>{title}</strong><span>{silent ? t("Esta mano descansa en estos compases. Pasa al siguiente.", "This hand rests in these bars. Move on to the next one.") : step.need ? `${how} ${t(`Con un ${step.need} % pasas al siguiente.`, `${step.need} % takes you to the next one.`)}` : how}</span></p>
+  return <div className="path-strip" data-step={step.id}><b>{t(`Paso ${n} de ${of}`, `Step ${n} of ${of}`)}</b><p><strong>{title}</strong><span>{silent ? t("Esta mano descansa en estos compases. Pasa al siguiente.", "This hand rests in these bars. Move on to the next one.") : step.need ? `${how} ${step.beat ? t(`Con un ${step.need} % de notas y un ${step.beat} % de ritmo pasas al siguiente.`, `${step.need} % of the notes and ${step.beat} % of the rhythm take you to the next one.`) : t(`Con un ${step.need} % pasas al siguiente.`, `${step.need} % takes you to the next one.`)}` : how}</span></p>
     {away ? <Button data-testid="path-back" onClick={onBack}>{t("Volver al paso", "Back to the step")}</Button> : onNext && (silent || step.kind === "listen") ? <Button primary data-testid="path-go" onClick={onNext}>{t("Siguiente paso", "Next step")}<ArrowRight size={16} /></Button> : onSkip && <Button data-testid="path-skip" onClick={onSkip}>{t("Saltar", "Skip")}</Button>}</div>;
 }

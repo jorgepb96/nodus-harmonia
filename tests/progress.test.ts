@@ -36,6 +36,9 @@ test("a streak with rests ends, whatever the calendar: nobody without days, and 
 });
 
 /* Spaced review */
+test("a guided pass keeps a piece among the reviews, but does not put it there", () => {
+  const t = Date.UTC(2026, 0, 5, 12); assert.equal(reviewed(undefined, "a", 5, t, true), undefined); const r = reviewed(undefined, "a", 5, t)!, back = reviewed(r, "a", 5, r.due + 1, true)!; assert.equal(back.step, r.step); assert.ok(back.due > r.due);
+});
 test("a mastered piece comes back later and later, sooner when it slips, and not before its turn", () => {
   let now = at(2026, 1, 5), r = reviewed(undefined, "a", 5, now)!; assert.equal(reviewed(undefined, "a", 4, now), undefined); assert.equal(r.due, at(2026, 1, 8, 0)); assert.equal(reviewed(r, "a", 5, now + DAY), undefined);
   const gaps: number[] = []; for (let i = 0; i < 8; i++) { const before = r.due; now = before + 20 * H; r = reviewed(r, "a", 5, now)!; gaps.push(Math.round((r.due - before) / DAY)); }

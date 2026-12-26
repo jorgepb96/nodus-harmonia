@@ -40,6 +40,7 @@ class Router implements AudioOut {
 }
 export const out = new Router();
 
+const PEDALS = "harmonia.pedals", pedalsSeen = (): string[] => { try { return JSON.parse(localStorage.getItem(PEDALS) ?? "[]") as string[]; } catch { return []; } };
 /** Every key pressed, wherever it comes from: the piano, the screen or the computer's keys. */
 class Keys {
   readonly down = new Map<number, number>();
@@ -66,7 +67,9 @@ class Keys {
     if (source === "screen" && out.toPiano) hub.noteOff(midi);
     for (const f of this.listeners) f({ type: "off", midi, vel: 0, time, source });
   }
-  pedal(down: boolean, time: number) { synth.sustain(down); for (const f of this.pedals) f(down, time); }
+  /** Whether this piano has ever sent its pedal: without that, a pedal that was not pressed cannot be told from one that is not there. */
+  get hasPedal() { return hub.inputName !== null && pedalsSeen().includes(hub.inputName); }
+  pedal(down: boolean, time: number) { if (down && hub.inputName && !this.hasPedal) try { localStorage.setItem(PEDALS, JSON.stringify([...pedalsSeen(), hub.inputName].slice(-20))); } catch { /* only a memory */ } synth.sustain(down); for (const f of this.pedals) f(down, time); }
 }
 export const keys = new Keys();
 hub.onMessage((m: MidiMessage) => {

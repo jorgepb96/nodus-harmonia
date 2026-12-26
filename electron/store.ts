@@ -8,6 +8,8 @@ import { forget, Merge, SHARED, TABLES, type Bundle, type Value } from "./merge"
 import type { PracticeResult } from "../src/engine/practice";
 import type { Attempt } from "../src/engine/path";
 import type { SightEntry } from "../src/engine/sight";
+import { inTime, RHYTHM_TO_MASTER } from "../src/engine/tolerance.ts";
+import { GOOD_STARS } from "../shared/stars.ts";
 
 const SCHEMA = 6;
 /** Every lesson of the course; a test keeps it in step. */
@@ -148,9 +150,9 @@ export class Store {
   sessionsOf(piece: string) { return this.sessions("SELECT * FROM sessions WHERE piece=? ORDER BY at DESC, id DESC LIMIT 30", piece); }
   /** Every time at a piece, in short: enough to tell which steps of its path are done. The oldest results did not say which bars they went through unless it was all of them. */
   pathOf(piece: string): Attempt[] {
-    return (this.q(`SELECT at, json_extract(result,'$.mode') mode, json_extract(result,'$.hands') hands, json_extract(result,'$.accuracy') accuracy, json_extract(result,'$.speed') speed, coalesce(json_extract(result,'$.alone'),0) alone,
+    return (this.q(`SELECT at, json_extract(result,'$.mode') mode, json_extract(result,'$.hands') hands, json_extract(result,'$.accuracy') accuracy, json_extract(result,'$.speed') speed, coalesce(json_extract(result,'$.alone'),0) alone, json_extract(result,'$.rhythm') rhythm, json_extract(result,'$.goodMs') goodMs,
       CASE WHEN json_extract(result,'$.whole')=1 THEN 0 ELSE json_extract(result,'$.span.from') END "from", CASE WHEN json_extract(result,'$.whole')=1 THEN 100000 ELSE json_extract(result,'$.span.to') END "to"
-      FROM sessions WHERE piece=? ORDER BY at`).all(piece) as (Omit<Attempt, "alone"> & { alone: number })[]).filter((r) => r.from !== null && r.to !== null).map((r) => ({ ...r, hands: (JSON.parse(r.hands) as string[]).join(""), alone: r.alone === 1 }));
+      FROM sessions WHERE piece=? ORDER BY at`).all(piece) as (Omit<Attempt, "alone"> & { alone: number })[]).filter((r) => r.from !== null && r.to !== null).map(({ rhythm, goodMs, ...r }) => ({ ...r, ...(goodMs == null ? {} : { rhythm, goodMs }), hands: (JSON.parse(r.hands) as string[]).join(""), alone: r.alone === 1 }));
   }
   sightLog(): SightEntry[] {
     return this.q(`SELECT piece, at, json_extract(result,'$.score') score, json_extract(result,'$.accuracy') accuracy, json_extract(result,'$.rhythm') rhythm, json_extract(result,'$.sight.week') week, json_extract(result,'$.sight.n') n, json_extract(result,'$.sight.level') level,
@@ -171,7 +173,7 @@ export class Store {
         .run(piece, r.stars ? r.score : 0, r.stars, Math.round(r.seconds), at, r.speed);
       if (r.whole) {
         // Studies come round by themselves in the warm-up.
-        const old = this.q("SELECT * FROM reviews WHERE piece=?").get(piece) as unknown as Review | undefined, next = piece.startsWith("st.") ? undefined : reviewed(old, piece, r.stars, at);
+        const old = this.q("SELECT * FROM reviews WHERE piece=?").get(piece) as unknown as Review | undefined, next = piece.startsWith("st.") ? undefined : reviewed(old, piece, inTime(r, RHYTHM_TO_MASTER) ? r.stars : Math.min(r.stars, GOOD_STARS), at, r.mode === "wait");
         if (next) this.q("INSERT OR REPLACE INTO reviews VALUES(?,?,?,?,?,?)").run(piece, next.step, next.due, next.seen, next.was, next.since);
         if (notes?.length) {
           const take: Take = { at, accuracy: r.accuracy, speed: r.speed, mode: r.mode, hands: r.hands, stars: r.stars, notes }, first = !this.q("SELECT 1 FROM takes WHERE piece=? AND slot='first'").get(piece);

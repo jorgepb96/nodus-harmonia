@@ -7,6 +7,7 @@ import { MAX_STARS } from "../../shared/stars.ts";
 import type { Hand } from "./model.ts";
 import type { PracticeResult } from "./practice.ts";
 import type { Technique } from "./difficulty.ts";
+import { inTime, RHYTHM_TO_PASS } from "./tolerance.ts";
 
 export const SKILLS = ["reading", "rhythm", "right", "left", "together", "chords", "speed", "ear", "theory"] as const;
 export type Skill = (typeof SKILLS)[number];
@@ -35,7 +36,9 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 export function shownLevel(level: number, r: PracticeResult): number {
   const speed = r.mode === "wait" ? 0.6 : clamp(r.speed, 0.4, 1.2);
   const good = (r.accuracy - 85) / 15; // 1 at 100 %, 0 at 85 %, −1 at 70 %
-  return clamp(level * (0.55 + 0.45 * speed) + (r.mode === "wait" ? 0.35 : 0.9) * clamp(good, -2.5, 1), 0.8, 10);
+  // Right notes with no beat show less than they seem to.
+  const loose = r.mode === "tempo" && !inTime(r, RHYTHM_TO_PASS) ? (RHYTHM_TO_PASS - (r.rhythm ?? 0)) / 70 : 0;
+  return clamp(level * (0.55 + 0.45 * speed) + (r.mode === "wait" ? 0.35 : 0.9) * clamp(good - loose, -2.5, 1), 0.8, 10);
 }
 
 export function profileOf(x: CoachInput): Profile {
@@ -101,8 +104,9 @@ export function startFor(p: Profile, x: PieceFacts, before?: PracticeResult): { 
   if (before) {
     const both: Hand[] = x.hands > 1 ? ["R", "L"] : before.hands;
     if (before.mode === "wait") return before.accuracy >= 90 ? { mode: "tempo", hands: before.hands, speed: 0.7 } : { mode: "wait", hands: before.hands, speed: before.speed };
-    if (before.accuracy >= 92 && before.speed >= 0.85 && before.hands.length < x.hands) return { mode: "wait", hands: both, speed: 0.7 };
-    const speed = before.accuracy >= 92 ? before.speed + 0.1 : before.accuracy < 72 ? before.speed - 0.15 : before.speed;
+    const steady = inTime(before, RHYTHM_TO_PASS);
+    if (steady && before.accuracy >= 92 && before.speed >= 0.85 && before.hands.length < x.hands) return { mode: "wait", hands: both, speed: 0.7 };
+    const speed = before.accuracy >= 92 && steady ? before.speed + 0.1 : before.accuracy < 72 ? before.speed - 0.15 : before.speed;
     return { mode: "tempo", hands: before.hands, speed: clamp(Math.round(speed * 20) / 20, 0.4, 1) };
   }
   const gap = x.level - p.overall;
@@ -115,10 +119,10 @@ export function startFor(p: Profile, x: PieceFacts, before?: PracticeResult): { 
  * Live tempo: after each stretch of a few bars the speed moves with the
  * player's own accuracy, never by more than one small step.
  */
-export function adaptSpeed(speed: number, recent: { hit: number; total: number; wrong: number }, target = 1): number {
+export function adaptSpeed(speed: number, recent: { hit: number; total: number; wrong: number; /** Of those, how many came off the beat. */ off?: number }, target = 1): number {
   if (recent.total < 6) return speed;
   const good = recent.hit / (recent.total + recent.wrong * 0.75);
-  const next = good >= 0.95 ? speed + 0.05 : good < 0.6 ? speed - 0.1 : good < 0.75 ? speed - 0.05 : speed;
+  const next = good >= 0.95 && (recent.off ?? 0) > recent.total * 0.4 ? speed : good >= 0.95 ? speed + 0.05 : good < 0.6 ? speed - 0.1 : good < 0.75 ? speed - 0.05 : speed;
   return clamp(Math.round(next * 100) / 100, 0.4, target);
 }
 

@@ -48,7 +48,7 @@ export interface Found { work: Work; version: Version }
 export type Sort = "level" | "title" | "composer" | "popular" | "short" | "recent";
 export interface Query { text: string; genres: Genre[]; levels: [number, number]; hands: 0 | 1 | 2; technique: Technique | ""; length: "" | "short" | "medium" | "long"; only: "" | "favourites" | "started" | "mastered" | "new" | "mine"; composer: string; sort: Sort; /** One of the player's own collections. */ collection: string; /** Only what fits, as it is, on a piano with these keys. */ keys: PianoKeys | 0 }
 export const ANY: Query = { text: "", genres: [], levels: [1, 10], hands: 0, technique: "", length: "", only: "", composer: "", sort: "popular", collection: "", keys: 0 };
-export interface Marks { favourite: Set<string>; stars: Map<string, number>; last: Map<string, number>; collections?: Map<string, Set<string>> }
+export interface Marks { favourite: Set<string>; stars: Map<string, number>; last: Map<string, number>; collections?: Map<string, Set<string>>; /** Played in time, with the rhythm in its place. */ mastered?: Set<string> }
 
 class Backed<V> extends Map<string, V> { constructor(private more: (id: string) => V | undefined) { super(); } override get(id: string) { return super.get(id) ?? this.more(id); } }
 export class Shelf {
@@ -91,8 +91,9 @@ export class Shelf {
       if (!s) continue;
       const vs = w.versions, stars = Math.max(-1, ...vs.map((v) => m.stars.get(v.id) ?? -1));
       if (q.only === "favourites" && !vs.some((v) => m.favourite.has(v.id))) continue;
-      if (q.only === "started" && !(stars >= 0 && stars < MAX_STARS)) continue;
-      if (q.only === "mastered" && stars !== MAX_STARS) continue;
+      const own = m.mastered ? vs.some((v) => m.mastered!.has(v.id)) : stars === MAX_STARS;
+      if (q.only === "started" && (stars < 0 || own)) continue;
+      if (q.only === "mastered" && !own) continue;
       if (q.only === "new" && stars >= 0) continue;
       if (q.only === "mine" && !w.mine) continue;
       const version = vs.find((v) => this.fits(v, q));
