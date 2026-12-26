@@ -2,6 +2,8 @@
 import { MidiHub, type MidiMessage } from "./engine/midi";
 import { Synth, type AudioOut, type Bus } from "./engine/synth";
 import type { Settings } from "../shared/api";
+import { NATIVE } from "./device";
+import { onRoute, throughSpeaker } from "./web/midi";
 
 export const hub = new MidiHub();
 export const synth = new Synth((p) => new URL(p, document.baseURI).href);
@@ -75,7 +77,17 @@ hub.onMessage((m: MidiMessage) => {
 export function applySound(s: Settings) {
   if (out.output !== s.output) out.silence();
   out.output = s.output; out.echo = s.echoKeys; out.volumes = s.volumes;
+  // Only here: the piano keeps quiet and the app plays its keys. If the app does not play them either, somebody has to.
+  hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(s.output !== "piano");
   for (const b of ["performance", "accompaniment", "metronome"] as const) synth.setVolume(b, s.volumes[b]);
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => hub.rest(true)); window.addEventListener("pageshow", () => hub.rest(false));
+  if (NATIVE) {
+    let busy = false; const mend = () => { if (busy || document.visibilityState !== "visible") return; busy = true; void synth.mend().finally(() => { busy = false; }); };
+    document.addEventListener("visibilitychange", () => { hub.rest(document.visibilityState !== "visible"); mend(); });
+    onRoute(mend); setInterval(mend, 2500);
+  }
 }
 /** Plays a few notes at once or in a row: lessons, exercises and the sound check. */
 export function playSequence(notes: { midi: number | number[]; at: number; len: number; vel?: number }[], beat = 0.5): number {

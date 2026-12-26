@@ -12,6 +12,7 @@ final class SyncBridge: NSObject, WKScriptMessageHandlerWithReply {
   weak var view: WKWebView?
   private var browser: NWBrowser?
   private var found: [String: NWEndpoint] = [:]
+  private var waiting: [String: Wire] = [:]
   private var pending: (wire: Wire, key: SymmetricKey, account: String)?
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
@@ -24,6 +25,7 @@ final class SyncBridge: NSObject, WKScriptMessageHandlerWithReply {
       case "pair": return (try await pair(id: text("id"), device: text("device"), profile: text("profile")), nil)
       case "confirm": return (try await confirm(x["ok"] as? Bool == true), nil)
       case "send": return (try await send(id: text("id"), device: text("device"), profile: text("profile"), body: text("body")), nil)
+      case "wait": return (try await wait(id: text("id"), device: text("device"), profile: text("profile")), nil)
       case "forget": Keychain.remove("\(text("profile"))|\(text("id"))"); return (true, nil)
       case "give": return (try await give(text("name"), text("data")), nil)
       default: return (nil, "odd")
@@ -109,17 +111,35 @@ final class SyncBridge: NSObject, WKScriptMessageHandlerWithReply {
     return true
   }
 
-  private func send(id: String, device: String, profile: String, body: String) async throws -> String {
+  /// Says who we are and proves it. What follows on that line is sealed with `about`.
+  private func greet(_ action: String, id: String, device: String, profile: String) async throws -> (wire: Wire, key: SymmetricKey, about: String) {
     guard let saved = Keychain.get("\(profile)|\(id)") else { throw SyncError.unknown }
     let key = SymmetricKey(data: saved), wire = try await connect(id), n = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }).base64EncodedString()
+    do {
+      let which = SHA256.hash(data: Data(saved.base64EncodedString().utf8)).map { String(format: "%02x", $0) }.joined().prefix(16)
+      try await wire.send(json: ["v": 1, "do": action, "device": device, "which": String(which), "n": n])
+      let hello = try await wire.ask()
+      guard let theirs = hello["n"] else { throw SyncError.odd }
+      let about = "\(n)|\(theirs)"
+      try await wire.send(seal(Data("hello".utf8), key, "hello|\(about)"))
+      guard try open(await wire.read(), key, "welcome|\(about)") == Data("hello".utf8) else { throw SyncError.odd }
+      return (wire, key, about)
+    } catch { wire.close(); throw error }
+  }
+
+  /// Until the computer has something new. Coming back from the background, the old line is dead: the new one takes its place.
+  private func wait(id: String, device: String, profile: String) async throws -> Bool {
+    waiting.removeValue(forKey: id)?.close()
+    let (wire, key, about) = try await greet("wait", id: id, device: device, profile: profile)
+    waiting[id]?.close()
+    waiting[id] = wire
+    defer { wire.close(); if waiting[id] === wire { waiting[id] = nil } }
+    return try open(await wire.read(seconds: 3600), key, "poke|\(about)") == Data("now".utf8)
+  }
+
+  private func send(id: String, device: String, profile: String, body: String) async throws -> String {
+    let (wire, key, about) = try await greet("sync", id: id, device: device, profile: profile)
     defer { wire.close() }
-    let which = SHA256.hash(data: Data(saved.base64EncodedString().utf8)).map { String(format: "%02x", $0) }.joined().prefix(16)
-    try await wire.send(json: ["v": 1, "do": "sync", "device": device, "which": String(which), "n": n])
-    let hello = try await wire.ask()
-    guard let theirs = hello["n"] else { throw SyncError.odd }
-    let about = "\(n)|\(theirs)"
-    try await wire.send(seal(Data("hello".utf8), key, "hello|\(about)"))
-    guard try open(await wire.read(), key, "welcome|\(about)") == Data("hello".utf8) else { throw SyncError.odd }
     try await wire.send(seal(Data(body.utf8), key, "phone|\(about)"))
     guard let text = String(data: try open(await wire.read(seconds: 120), key, "mac|\(about)"), encoding: .utf8) else { throw SyncError.odd }
     return text

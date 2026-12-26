@@ -55,13 +55,24 @@ interface Options {
 }
 export class Sync {
   private saved: Saved; private server: net.Server | null = null; private beacon: Beacon | null = null; private lines = new Set<net.Socket>(); port = 0;
+  /** Devices that are awake and waiting to be told that there is something new, by profile and device. */
+  private near = new Map<string, () => void>(); private calling: ReturnType<typeof setTimeout> | undefined; private soon: ReturnType<typeof setTimeout> | undefined;
   private open = false; private asking: { name: string; code: string; answer: (ok: boolean) => void } | null = null; private error = ""; private closing: ReturnType<typeof setTimeout> | undefined;
   constructor(private o: Options) {
     let x: Partial<Saved> = {}; try { x = JSON.parse(fs.readFileSync(o.file, "utf8")) as Partial<Saved>; } catch { /* the first time */ }
     this.saved = { device: isDevice(x.device) ? x.device : randomBytes(8).toString("hex"), on: x.on === true, peers: Array.isArray(x.peers) ? x.peers.filter((p) => isDevice(p.device)) : [] };
     if (this.saved.on && this.saved.peers.length) void this.listen().catch(() => {});
   }
-  state(): SyncState { return { role: "host", on: this.saved.on, name: this.o.name, peers: this.saved.peers.filter((p) => p.profile === this.o.profile()).map(({ device, name, at }) => ({ device, name, at })), open: this.open, asking: this.asking && { name: this.asking.name, code: this.asking.code }, found: [], busy: false, error: this.error }; }
+  state(): SyncState { return { role: "host", on: this.saved.on, name: this.o.name, peers: this.saved.peers.filter((p) => p.profile === this.o.profile()).map(({ device, name, at }) => ({ device, name, at, near: this.near.has(`${this.o.profile()}|${device}`) })), open: this.open, asking: this.asking && { name: this.asking.name, code: this.asking.code }, found: [], busy: this.calling !== undefined, error: this.error }; }
+  /** Something has been played here: a little later, once it is quiet, whoever is waiting is told. */
+  later() { clearTimeout(this.soon); this.soon = setTimeout(() => { this.poke(this.o.profile()); }, 4000); this.soon.unref?.(); }
+  private poke(profile: string, except = "") { let n = 0; for (const [k, tell] of [...this.near]) if (k.startsWith(`${profile}|`) && k !== `${profile}|${except}`) { n++; tell(); } return n; }
+  /** The person asks for it here. The phone is the one that comes: if it is not awake there is nobody to call. */
+  now() {
+    clearTimeout(this.calling); this.calling = undefined; this.error = "";
+    if (this.poke(this.o.profile())) { this.calling = setTimeout(() => { this.calling = undefined; this.error = "asleep"; this.o.changed(); }, 20000); this.calling.unref?.(); } else this.error = "asleep";
+    this.o.changed(); return this.state();
+  }
   private save() { const tmp = `${this.o.file}.tmp`; fs.writeFileSync(tmp, JSON.stringify(this.saved), { mode: 0o600 }); fs.renameSync(tmp, this.o.file); this.o.changed(); }
   private async listen() {
     if (this.server) return; const s = net.createServer((c) => { if (this.lines.size > 12) { c.destroy(); return; } this.lines.add(c); c.on("close", () => this.lines.delete(c)); void this.serve(new Line(c)).catch(() => {}).finally(() => c.end()); }); this.server = s;
@@ -81,11 +92,11 @@ export class Sync {
   /** The data of a profile that is no longer here are nobody's to ask for. */
   dropProfile(profile: string) { this.saved.peers = this.saved.peers.filter((p) => p.profile !== profile); if (!this.saved.peers.length) this.stop(); this.save(); }
   private stop() { this.beacon?.close(); this.beacon = null; this.server?.close(); this.server = null; for (const c of this.lines) c.destroy(); this.port = 0; }
-  close() { clearTimeout(this.closing); this.asking?.answer(false); this.stop(); }
+  close() { clearTimeout(this.closing); clearTimeout(this.calling); clearTimeout(this.soon); this.asking?.answer(false); this.stop(); }
 
   private async serve(line: Line) {
     const x = await line.ask(); if (x.v !== VERSION) { line.json({ error: "version", v: VERSION }); return; }
-    if (x.do === "pair") return this.pair(line, x); if (x.do === "sync") return this.exchange(line, x);
+    if (x.do === "pair") return this.pair(line, x); if (x.do === "sync") return this.exchange(line, x); if (x.do === "wait") return this.hold(line, x);
   }
   private async pair(line: Line, x: Record<string, unknown>) {
     if (!this.open || this.asking) { line.json({ error: this.open ? "busy" : "closed" }); return; } if (!isDevice(x.device)) return;
@@ -101,13 +112,22 @@ export class Sync {
       line.send(seal(key, "yes", "pair-mac")); this.open = false; clearTimeout(this.closing); this.save();
     } finally { line.socket.off("close", gone); if (this.asking === mine) this.asking = null; this.o.changed(); }
   }
-  private async exchange(line: Line, x: Record<string, unknown>) {
-    const p = this.saved.peers.find((q) => q.device === x.device && createHash("sha256").update(this.o.lock.decrypt(Buffer.from(q.key, "base64"))).digest("hex").slice(0, 16) === x.which); if (!p) { line.json({ error: "unknown" }); return; }
+  /** Who it is, and the proof that they have the key. */
+  private async prove(line: Line, x: Record<string, unknown>) {
+    const p = this.saved.peers.find((q) => q.device === x.device && createHash("sha256").update(this.o.lock.decrypt(Buffer.from(q.key, "base64"))).digest("hex").slice(0, 16) === x.which); if (!p) { line.json({ error: "unknown" }); return null; }
     const key = Buffer.from(this.o.lock.decrypt(Buffer.from(p.key, "base64")), "base64"), n = randomBytes(16).toString("base64"), about = `${String(x.n).slice(0, 64)}|${n}`; line.json({ n });
     // Proof of the key first, small; only then is there room for the data.
-    if (unseal(key, await line.read(), `hello|${about}`).toString() !== "hello") return; line.most = MOST; line.send(seal(key, "hello", `welcome|${about}`));
+    if (unseal(key, await line.read(), `hello|${about}`).toString() !== "hello") return null; line.send(seal(key, "hello", `welcome|${about}`)); return { p, key, about };
+  }
+  /** Stays on the line until there is something new. */
+  private async hold(line: Line, x: Record<string, unknown>) {
+    const who = await this.prove(line, x); if (!who) return; const { p, key, about } = who, k = `${p.profile}|${p.device}`;
+    await new Promise<void>((ok) => { const tell = () => { line.send(seal(key, "now", `poke|${about}`)); done(); }, done = () => { if (this.near.get(k) === tell) { this.near.delete(k); this.o.changed(); } ok(); }; this.near.get(k)?.(); this.near.set(k, tell); line.socket.once("close", done); line.socket.setKeepAlive(true, 20000); line.read(3600000).then(done, done); });
+  }
+  private async exchange(line: Line, x: Record<string, unknown>) {
+    const who = await this.prove(line, x); if (!who) return; const { p, key, about } = who; line.most = MOST;
     const got = JSON.parse(unseal(key, await line.read(120000), `phone|${about}`).toString("utf8")) as { bundle: Bundle; scores: string[] }; if (got.bundle?.v !== VERSION || got.bundle.device !== p.device) { line.send(seal(key, JSON.stringify({ error: "version" }), `mac|${about}`)); return; }
     const back = this.o.data(p.profile, (s) => { s.take(this.saved.device, got.bundle); return s.bundle(this.saved.device, got.scores); });
-    line.send(seal(key, JSON.stringify({ bundle: back }), `mac|${about}`)); p.at = Date.now(); this.save();
+    line.send(seal(key, JSON.stringify({ bundle: back }), `mac|${about}`)); p.at = Date.now(); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep") this.error = ""; this.save(); this.poke(p.profile, p.device);
   }
 }

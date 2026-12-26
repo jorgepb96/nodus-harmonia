@@ -15,28 +15,48 @@ const MAX_VOICES = 160;
 interface Voice { src: AudioBufferSourceNode; gain: GainNode; midi: number; start: number; end: number; live: boolean; bus: Bus }
 
 export class Synth implements AudioOut {
-  ctx: AudioContext;
-  private master: GainNode;
-  private buses: Record<Bus, GainNode>;
+  ctx!: AudioContext;
+  private master!: GainNode;
+  private buses!: Record<Bus, GainNode>;
+  private volumes: Record<Bus, number> = { performance: 1, accompaniment: 1, metronome: 1 };
+  /** What this clock had already run before the sound had to be started afresh. */
+  private before = 0;
   private buffers = new Map<string, AudioBuffer>();
   private voices = new Set<Voice>();
   private held = new Map<number, Voice>();
   private sustained = new Set<Voice>();
   private pedal = false;
   private loading: Promise<void> | null = null;
-  readonly analyser: AnalyserNode;
+  analyser!: AnalyserNode;
   ready = false;
-  constructor(private url: (path: string) => string, latency: "interactive" | "balanced" = "interactive") {
-    this.ctx = new AudioContext({ latencyHint: latency === "interactive" ? 0 : "balanced" });
+  constructor(private url: (path: string) => string, private latency: "interactive" | "balanced" = "interactive") { this.open(); }
+  private open() {
+    this.ctx = new AudioContext({ latencyHint: this.latency === "interactive" ? 0 : "balanced" });
     const limiter = this.ctx.createDynamicsCompressor();
     limiter.threshold.value = -8; limiter.knee.value = 6; limiter.ratio.value = 12; limiter.attack.value = 0.003; limiter.release.value = 0.2;
     this.master = this.ctx.createGain(); this.master.gain.value = 0.9;
     this.analyser = this.ctx.createAnalyser(); this.analyser.fftSize = 2048;
     this.master.connect(limiter).connect(this.analyser).connect(this.ctx.destination);
-    const bus = () => { const g = this.ctx.createGain(); g.connect(this.master); return g; };
-    this.buses = { performance: bus(), accompaniment: bus(), metronome: bus() };
+    const bus = (b: Bus) => { const g = this.ctx.createGain(); g.gain.value = this.volumes[b]; g.connect(this.master); return g; };
+    this.buses = { performance: bus("performance"), accompaniment: bus("accompaniment"), metronome: bus("metronome") };
   }
-  setVolume(bus: Bus, v: number) { this.buses[bus].gain.setTargetAtTime(Math.max(0, Math.min(1, v)) ** 1.6, this.ctx.currentTime, 0.015); }
+  /** A new way out for the sound, with the same recordings and a clock that goes on from where it was. */
+  reopen() {
+    const old = this.ctx; this.before = this.now(); this.pedal = false; this.voices.clear(); this.held.clear(); this.sustained.clear();
+    this.open(); void old.close().catch(() => {}); return this.resume();
+  }
+  /**
+   * On iPhone and iPad, when the way out changes (a piano is plugged in, a call comes in) the sound may stop for good
+   * while it still says that it is running. The clock tells: if it does not move, it is opened again.
+   */
+  async mend(ms = 300) {
+    const { ctx } = this, was = ctx.currentTime;
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
+    await new Promise((ok) => setTimeout(ok, ms));
+    if (ctx !== this.ctx || ctx.currentTime > was) return false;
+    await this.reopen(); return true;
+  }
+  setVolume(bus: Bus, v: number) { this.volumes[bus] = Math.max(0, Math.min(1, v)) ** 1.6; this.buses[bus].gain.setTargetAtTime(this.volumes[bus], this.ctx.currentTime, 0.015); }
   /** The middle layer first, so there is sound at once; the others follow. */
   load(): Promise<void> {
     return (this.loading ??= (async () => {
@@ -51,8 +71,9 @@ export class Synth implements AudioOut {
     })());
   }
   get loaded() { return this.buffers.size; }
-  now() { return this.ctx.currentTime; }
-  async resume() { if (this.ctx.state !== "running") await this.ctx.resume(); }
+  now() { return this.before + this.ctx.currentTime; }
+  /** Never waits for long: an interrupted sound may take forever to answer. */
+  async resume() { if (this.ctx.state !== "running") await Promise.race([this.ctx.resume(), new Promise<void>((ok) => setTimeout(ok, 1000))]); }
   /** What the sound card adds, in milliseconds. */
   get latencyMs() { return Math.round(1000 * ((this.ctx.baseLatency || 0) + (this.ctx.outputLatency || 0))); }
 
@@ -65,7 +86,7 @@ export class Synth implements AudioOut {
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     src.buffer = buffer; src.playbackRate.value = 2 ** ((midi - root) / 12);
     const level = 0.62 * (Math.max(6, vel) / layer.mid) ** 1.1 * (layer.v === 4 ? 0.8 : 1);
-    const t = Math.max(at, this.ctx.currentTime);
+    const t = Math.max(at - this.before, this.ctx.currentTime);
     gain.gain.setValueAtTime(Math.min(1.25, level), t);
     src.connect(gain).connect(this.buses[bus]); src.start(t);
     const v: Voice = { src, gain, midi, start: t, end: Infinity, live, bus };
@@ -87,7 +108,7 @@ export class Synth implements AudioOut {
   noteOn(midi: number, vel: number) {
     const prev = this.held.get(midi);
     if (prev) this.kill(prev, this.ctx.currentTime, 0.06);
-    const v = this.voice(midi, vel, this.ctx.currentTime, "performance", true);
+    const v = this.voice(midi, vel, this.now(), "performance", true);
     if (v) this.held.set(midi, v);
   }
   noteOff(midi: number) {
@@ -101,7 +122,7 @@ export class Synth implements AudioOut {
     if (!down) { for (const v of this.sustained) this.kill(v, this.ctx.currentTime, 0.22); this.sustained.clear(); }
   }
   click(at: number, strong: boolean) {
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = Math.max(at, this.ctx.currentTime);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = Math.max(at - this.before, this.ctx.currentTime);
     o.type = "triangle"; o.frequency.setValueAtTime(strong ? 1760 : 1175, t);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(strong ? 0.7 : 0.42, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
     o.connect(g).connect(this.buses.metronome); o.start(t); o.stop(t + 0.08);

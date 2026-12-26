@@ -132,7 +132,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_ICONS), colour: z.enum(PROFILE_COLOURS) }), run: (x) => profiles.save(x) },
   profileUse: { schema: z.object({ id }), run: (x) => openProfile(x.id) },
   syncStatus: { schema: none, run: () => sync.state() }, syncOpen: { schema: z.object({ open: z.boolean() }), run: (x) => sync.invite(x.open) }, syncJoin: { schema: z.object({ id }), run: () => sync.state() },
-  syncAnswer: { schema: z.object({ ok: z.boolean() }), run: (x) => sync.answer(x.ok) }, syncForget: { schema: z.object({ device: id }), run: (x) => sync.forget(x.device) }, syncNow: { schema: none, run: () => sync.state() },
+  syncAnswer: { schema: z.object({ ok: z.boolean() }), run: (x) => sync.answer(x.ok) }, syncForget: { schema: z.object({ device: id }), run: (x) => sync.forget(x.device) }, syncNow: { schema: none, run: () => sync.now() },
   profileRemove: { schema: z.object({ id }), run: (x) => removeProfile(x.id) },
   settingsGet: { schema: none, run: () => store.settings() },
   settingsSet: { schema: settings, run: (s) => { const next = store.setSettings(s); nativeTheme.themeSource = next.theme; if (s.language) menu(); return next; } },
@@ -229,13 +229,15 @@ const handlers: { [K in Command]: Handler<K> } = {
 
 // A window belongs to the profile it was opened with. What it still says after a change is not written in somebody else's data.
 ipcMain.on("harmonia:profile", (event) => { event.returnValue = profiles.active; });
+/** What changes the data that a linked phone or tablet also has. */
+const PLAYED = new Set<Command>(["settingsSet", "sessionAdd", "levelsSet", "pieceSet", "lessonDone", "theoryRead", "lessonsKnown", "exerciseDone", "importAdd", "importRemove", "collectionSave", "collectionRemove", "collectionPut", "tutorAdd", "tutorSet", "tutorRemove"]);
 ipcMain.handle("harmonia:call", async (event, command: unknown, input: unknown, from: unknown) => {
   if (!event.senderFrame || !event.senderFrame.url.startsWith(ORIGIN)) throw new Error("Origen no permitido.");
   if (typeof command !== "string" || !Object.hasOwn(handlers, command)) throw new Error("Orden desconocida.");
   if (from !== profiles.active) throw new Error("harmonia:other-profile");
   const h = handlers[command as Command] as Handler<Command>, parsed = h.schema.safeParse(input);
   if (!parsed.success) throw new Error(`Datos no válidos (${command}): ${parsed.error.issues[0]?.path.join(".")} ${parsed.error.issues[0]?.message}`);
-  return h.run(parsed.data as never);
+  const out = await h.run(parsed.data as never); if (PLAYED.has(command as Command)) sync.later(); return out;
 });
 
 function menu() {

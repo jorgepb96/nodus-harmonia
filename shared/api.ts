@@ -61,7 +61,7 @@ export interface Progress {
   pieces: PieceState[]; lessons: LessonState[]; /** Topics of the theory already read. */ theory: { id: string; at: number }[]; exercises: ExerciseStat[]; imports: ImportedPiece[];
   days: { day: string; seconds: number }[]; achievements: { id: string; at: number }[]; recent: Session[]; collections: Collection[]; tutor: TutorSession[]; reviews: Review[]; log: LogEntry[]; levels: LevelDay[];
 }
-export interface SyncPeer { device: string; name: string; /** Last time their data were joined; 0, never. */ at: number }
+export interface SyncPeer { device: string; name: string; /** Last time their data were joined; 0, never. */ at: number; /** Awake and on the line right now; only the computer knows. */ near?: boolean }
 /** The computer waits to be found and the phone looks for it; a browser can do neither. */
 export interface SyncState { role: "host" | "guest" | "none"; on: boolean; name: string; peers: SyncPeer[]; open: boolean; asking: { name: string; code: string } | null; found: { id: string; name: string }[]; busy: boolean; error: string }
 export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }

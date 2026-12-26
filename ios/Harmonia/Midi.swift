@@ -12,6 +12,7 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
   private var client = MIDIClientRef(), input = MIDIPortRef(), output = MIDIPortRef()
   private var joined: Set<MIDIEndpointRef> = []
   private var started = false
+  private var speaker = false, forced = false, watching = false
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
     guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.protocol == Files.scheme, let x = message.body as? [String: Any], let action = x["do"] as? String else { return (nil, "odd") }
@@ -20,6 +21,7 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
     case "send":
       if let id = x["id"] as? String, let bytes = x["data"] as? [Int] { send(bytes, to: id, after: x["wait"] as? Double ?? 0) }
       return (true, nil)
+    case "speaker": speaker = x["on"] as? Bool == true; watch(); route(); return (true, nil)
     case "bluetooth": bluetooth(x["done"] as? String ?? "OK"); return (true, nil)
     case "awake": UIApplication.shared.isIdleTimerDisabled = x["on"] as? Bool == true; return (true, nil)
     default: return (nil, "odd")
@@ -66,12 +68,51 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
 
   private func changed() {
     join()
+    if watching { route() }
     guard let data = try? JSONSerialization.data(withJSONObject: ports()), let text = String(data: data, encoding: .utf8) else { return }
     view?.evaluateJavaScript("window.__midi?.ports(\(text))")
   }
 
-  private var sources: [MIDIEndpointRef] { (0..<MIDIGetNumberOfSources()).map(MIDIGetSource) }
-  private var destinations: [MIDIEndpointRef] { (0..<MIDIGetNumberOfDestinations()).map(MIDIGetDestination) }
+  private var sources: [MIDIEndpointRef] { (0..<MIDIGetNumberOfSources()).map(MIDIGetSource).filter(real) }
+  private var destinations: [MIDIEndpointRef] { (0..<MIDIGetNumberOfDestinations()).map(MIDIGetDestination).filter(real) }
+
+  /// The system always offers a session for MIDI over the network, first in the list and with nobody at the other end: that is not a piano.
+  private func real(_ endpoint: MIDIEndpointRef) -> Bool { endpoint != 0 && text(endpoint, kMIDIPropertyDriverOwner) != "com.apple.AppleMIDINetworkDriver" }
+
+  private func watch() {
+    guard !watching else { return }
+    watching = true
+    let center = NotificationCenter.default
+    center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.route(); self?.view?.evaluateJavaScript("window.__midi?.route()") }
+    }
+    for name in [AVAudioSession.mediaServicesWereResetNotification, UIApplication.didBecomeActiveNotification] {
+      center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+        let lost = note.name == AVAudioSession.mediaServicesWereResetNotification
+        MainActor.assumeIsolated { if lost { self?.forced = false }; self?.route() }
+      }
+    }
+  }
+
+  /// A piano with a USB cable is a sound card too, and iOS sends it everything. This brings the sound back to this device's own
+  /// speaker when the person wants it here; with headphones or any other way out, nothing is touched.
+  private func route() {
+    let session = AVAudioSession.sharedInstance(), pianos = Set(destinations.map { text($0, kMIDIPropertyDisplayName) } + destinations.map { text($0, kMIDIPropertyModel) }).subtracting([""])
+    let isPiano = { (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && pianos.contains { port.portName.contains($0) || $0.contains(port.portName) } }
+    let toPiano = session.currentRoute.outputs.contains(where: isPiano)
+    if speaker, toPiano {
+      do {
+        if !forced || session.category != .playAndRecord { try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .mixWithOthers]); try session.setActive(true) }
+        try session.overrideOutputAudioPort(.speaker)
+        forced = true
+      } catch { /* It keeps sounding through the piano. */ }
+    } else if forced, !speaker || !(session.availableInputs ?? []).contains(where: isPiano) {
+      forced = false
+      try? session.overrideOutputAudioPort(.none)
+      try? session.setCategory(.playback, options: [.mixWithOthers])
+      try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+  }
 
   /// Listens to every piano there is; the page chooses which one counts.
   private func join() {

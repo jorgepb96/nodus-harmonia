@@ -53,7 +53,7 @@ export async function openInBrowser(): Promise<"ready" | "busy"> {
     updateStatus: updates, updateConfigure: updates, updateCheck: updates, updateDownload: updates, updateInstall: updates, announcementsList: notices, announcementsMarkRead: notices, announcementsClear: notices, announcementsConfigure: notices, announcementsRefresh: off,
   };
   const api: HarmoniaApi = {
-    call: async (command, ...args) => { const out = await run[command](args[0] as never); if (!READS.has(command)) { changed(); guest?.later(); } return out as never; },
+    call: async (command, ...args) => { const out = await run[command](args[0] as never); if (!READS.has(command)) { changed(); if (command !== "activityAdd") guest?.later(); } return out as never; },
     onChange: (l) => { listeners.push(l); return () => { listeners = listeners.filter((x) => x !== l); }; },
   };
   window.harmonia = api;
