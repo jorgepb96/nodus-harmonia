@@ -216,10 +216,10 @@ textarea{border:1px solid var(--line);border-radius:10px;background:var(--surfac
 .sheet-body li{position:relative}.sheet-body li>button:first-child,.sort li:not(.part){width:100%;min-height:54px;border:0;background:none;display:flex;align-items:center;gap:13px;padding:8px 14px;text-align:left;color:inherit;font:inherit}.sheet-body b{flex:1;min-width:0;font-weight:550;font-size:16px}.sheet-body small{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}.sheet-body li>button>svg:last-child{color:var(--mute);opacity:.6}.sheet-body ul:not(.sort) li+li:before,.sort li:not(.part)+li:not(.part):before{content:"";position:absolute;top:0;left:61px;right:0;height:1px;background:var(--line)}.sheet-body [aria-current] b{color:var(--accent-ink);font-weight:650}.sheet-body li>button:active{background:var(--sunk)}
 .sheet-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--soft);color:var(--accent-ink)}.sheet-icon.plain{background:var(--sunk);color:var(--ink)}
 .sort{background:none!important;border:0!important;border-radius:0!important;overflow:visible!important}.sort .part{padding:4px 4px 8px;font-size:13.5px;font-weight:600;color:var(--mute)}.sort .part:not(:first-child){padding-top:18px}.sort li:not(.part){background:var(--surface);border-inline:1px solid var(--line);gap:4px;padding-right:4px}.sort li:not(.part) b{margin-left:9px}.sort .part+li{border-top:1px solid var(--line);border-radius:15px 15px 0 0}.sort li:not(.part):has(+ .part),.sort li:not(.part):last-child{border-bottom:1px solid var(--line);border-radius:0 0 15px 15px}.sort .icon-button{width:40px;min-height:44px;border:0;background:none;color:var(--mute)}.sort .icon-button:disabled{opacity:.25}.sort .grip{width:42px;height:44px;display:grid;place-items:center;color:var(--mute);touch-action:none;cursor:grab}.sort .carried{z-index:2;background:var(--soft)!important;box-shadow:0 6px 20px rgba(10,8,16,.2)}.sheet-reset{align-self:center;border:0;background:none;color:var(--accent-ink)}.sheet-reset:disabled{visibility:hidden}
-@media(max-width:699px){.app:not(.immersive),.app.collapsed:not(.immersive){grid-template-columns:minmax(0,1fr);grid-template-rows:calc(52px + var(--st)) minmax(0,1fr) auto}.content{scrollbar-gutter:auto}
+@media(max-width:699px) and (min-height:500px){.app:not(.immersive),.app.collapsed:not(.immersive){grid-template-columns:minmax(0,1fr);grid-template-rows:calc(52px + var(--st)) minmax(0,1fr) auto}.content{scrollbar-gutter:auto}
 .nodus-brand,.today-pill,.nodus-actions .theme,.nodus-actions .divider,.nodus-actions .divider~*{display:none}.nodus-header{padding-inline:16px 8px}.nodus-badge{position:static;transform:none;translate:none;min-height:36px;padding:3px 14px 3px 9px}.nodus-badge>span:not(.tile){max-width:44vw}.nodus-badge>svg:last-child{display:block}.nodus-actions{padding-right:0;gap:2px}.nodus-actions .icon-button{width:44px;min-height:44px}.nodus-actions svg{width:21px;height:21px}.about-pop{inset:calc(56px + var(--st)) 16px auto;translate:none;width:auto}.about-pop:before{left:58px}
-.page{padding:20px 16px 28px;gap:26px}.toasts{bottom:calc(76px + var(--sb))}.immersive .toasts{bottom:calc(128px + var(--sb))}
-.lesson>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:6px 8px 10px 18px}.lesson>header .steps{grid-column:1/-1;grid-row:2;max-width:none;width:auto;margin:0 10px 0 0}.lesson-tools .button{width:44px;min-height:44px}.lesson-main{padding-inline:16px}.lesson>footer{padding:10px 16px max(14px,calc(var(--sb) + 4px));gap:12px}.lesson-mid{gap:14px;min-height:42px}.step .board.whole{width:100%}}
+.page{padding:20px 16px 28px;gap:26px}.toasts{bottom:calc(76px + var(--sb))}.immersive .toasts{bottom:calc(128px + var(--sb))}}
+@media(max-width:699px){.lesson>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:6px 8px 10px 18px}.lesson>header .steps{grid-column:1/-1;grid-row:2;max-width:none;width:auto;margin:0 10px 0 0}.lesson-tools .button{width:44px;min-height:44px}.lesson-main{padding-inline:16px}.lesson>footer{padding:10px 16px max(14px,calc(var(--sb) + 4px));gap:12px}.lesson-mid{gap:14px;min-height:42px}.step .board.whole{width:100%}}
 @media(hover:none) and (min-width:700px){.nav-item{min-height:44px}.nodus-actions .icon-button{width:42px;min-height:42px}.app:not(.immersive){grid-template-rows:calc(54px + var(--st)) minmax(0,1fr)}.nodus-badge{top:calc(var(--st) + 27px)}}
 /* The part of the keyboard that is played, on phones and tablets */
 .key-window{width:100%;overflow:hidden;border-radius:3px 3px 9px 9px}.key-strip{height:100%;margin-inline:auto}.key-window .key span,.step .key-window .key span,.drill .key-window .key span{font-size:clamp(8.5px,calc(var(--key)*.36),15px)}.key-bar{height:26px;display:grid;align-items:center;touch-action:none;cursor:pointer}.key-bar i{display:block;position:relative;height:6px;border-radius:3px;background:var(--sunk);margin-inline:4px}.key-bar b{position:absolute;inset-block:0;border-radius:3px;background:var(--accent)}
@@ -267,7 +267,7 @@ html:not(.phone) .order-by{display:contents}.order-by>svg{display:none}
 .balloon-in{position:relative;max-height:var(--room,60vh);overflow-y:auto;overscroll-behavior:contain;border-radius:18px;background:var(--surface);padding:14px}
 .balloon .filters{display:grid;grid-template-columns:1fr 1fr;padding:2px;background:none}.balloon .filters .field{min-width:0}.balloon .filters select{width:100%;min-height:44px;text-overflow:ellipsis}.balloon .filters>.button,.balloon .ticks>.button{grid-column:1/-1;justify-content:center;min-height:44px}
 .ticks{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px}.ticks h3{grid-column:1/-1;margin:10px 8px 2px;font-size:13px;font-weight:600;color:var(--mute)}.ticks .button{margin-top:8px}
-.tick{min-width:0;white-space:nowrap;min-height:46px;border:0;border-radius:10px;background:none;color:var(--ink);padding:0 8px;display:flex;align-items:center;gap:10px;text-align:left;font-size:15px;font-weight:500}.tick:active{background:var(--sunk)}.tick i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--mute);color:var(--onaccent)}.tick[aria-checked=true] i{background:var(--accent);border-color:var(--accent)}
+.ticks .tick{min-width:0;white-space:nowrap;min-height:46px;border:0;border-radius:10px;background:none;color:var(--ink);padding:0 8px;display:flex;align-items:center;gap:10px;text-align:left;font-size:15px;font-weight:500}.ticks .tick:active{background:var(--sunk)}.ticks .tick i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--mute);color:var(--onaccent)}.ticks .tick[aria-checked=true] i{background:var(--accent);border-color:var(--accent)}
 .handheld .search-row>.button,.handheld .search-row>.order-by>select{min-height:46px}.handheld .search-row>.icon-button{width:46px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .phone .search-row>.search{flex-basis:100%}.phone .search-row>.button:not(.icon-button){flex:1 1 0;justify-content:center;padding-inline:8px}.phone .search-row>.order-by{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.phone .order-by>svg{display:block}.phone .order-by>select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px}.phone .order-by:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
 /* The first minutes: clear of the notch, and on a phone on its side one bar on top so that the rest is for the page */
@@ -329,7 +329,7 @@ img.tile{object-fit:cover;background:var(--soft)}.person-edit .segmented{justify
 /* Lessons on phones and tablets: everything in sight, the keys always whole */
 .step-head,.step-say,.drill-head{display:contents}
 .handheld .lesson-main{container-type:size}
-.handheld .staff-card{min-height:0;height:var(--ideal,120px)}.handheld .staff-card .sheet-scroll{display:grid;align-content:safe center;max-height:none}.handheld .staff-card .sheet>.sheet-page>svg{max-width:none}
+.handheld .staff-card{min-height:0;height:var(--ideal,120px)}.handheld .staff-card .sheet-scroll{display:grid;align-content:safe center;max-height:none}.handheld .staff-card .sheet>.sheet-page>svg{max-width:none}.handheld .staff-card .sheet{padding-block:var(--spare,0)}.handheld .staff-card .sheet-scroll{scrollbar-width:none}.handheld :is(.step,.drill){animation-name:appear}@keyframes appear{from{opacity:0}}
 .handheld .step-play{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(88px,max-content) auto;max-height:100%;justify-items:center}.handheld .step-play>.play-staff{display:contents}.handheld .step-play>.step-head{display:block}.handheld .step-play .staff-card{max-height:100%;order:0}.handheld .step-play .play-staff>.row{order:-1}.handheld .step-play .step-head{order:-2}
 .handheld .step .keyboard,.handheld .drill .keyboard{height:clamp(110px,27cqh,190px)!important}.handheld .step-head .demo svg[role=img]{max-height:42cqh}.handheld .step>.staff-figure .sheet>svg{max-height:30cqh}.handheld .hands-figure:not(.small) figure{width:min(170px,24cqh,36vw)}.handheld .hands-figure.small figure{width:min(104px,16cqh)}.handheld .step{gap:min(20px,2.4cqh)}
 @media(max-height:499px){.handheld .lesson>header>div{display:flex;align-items:baseline;gap:10px}.handheld .lesson>header{padding-block:0}.handheld .lesson-main{padding-block:0 2px}
@@ -365,3 +365,67 @@ img.tile{object-fit:cover;background:var(--soft)}.person-edit .segmented{justify
 .lesson-tools{display:flex;align-items:center;gap:4px;flex:none}
 .lesson-tools [data-testid=voice][aria-pressed=false]{color:var(--muted);opacity:.7}
 @media(max-width:560px) and (max-height:700px){.handheld .step-read:has(>.staff-figure) .demo svg[role=img]{max-height:20cqh}.handheld .step-read:has(>.hear) .demo svg[role=img]{max-height:27cqh}.handheld .step-read .demo figcaption p{min-height:2.6em}}
+/* iOS makes text bigger by itself when the phone is turned. The sizes here are already chosen for each position */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* It is an app and not a page: two fingers do not enlarge it */
+.handheld,.handheld body{touch-action:pan-x pan-y}
+.stage-here{font-style:normal}.stages .stage-n{white-space:pre-wrap}
+/* A phone on its side: little height, so everything outside lessons and practice is closer together */
+@media(max-height:499px){
+.handheld .app:not(.immersive){--side-w:54px;grid-template-rows:calc(44px + var(--st)) minmax(0,1fr)}
+.handheld .sidebar .nav-item{min-height:36px}.handheld .sidebar .nav-item svg{width:17px;height:17px}
+.handheld .page{padding:12px 20px 20px;gap:14px;font-size:14px}.handheld .page h1{font-size:21px}.handheld .page h2{font-size:15.5px}
+.handheld .page .lead{font-size:14px;line-height:1.45;max-width:none}.handheld .page-head{gap:8px 20px;align-items:center}.handheld .page-head>div:first-child{gap:2px;flex:1 1 220px}.handheld .page-head p{font-size:13px;line-height:1.4}
+.handheld .page .button{min-height:36px;padding-inline:12px;font-size:13.5px}.handheld .page .button.big{min-height:38px;padding-inline:16px;font-size:14px}
+.handheld .page .segmented button{min-height:32px;font-size:13px;padding-inline:12px}
+.handheld .page .card,.handheld .page .panel,.handheld .page .next-step,.handheld .page .theory-part{padding:12px 16px}.handheld .page .panel{gap:12px}
+.handheld .page .panel-head{padding-bottom:10px;gap:12px}.handheld .page .panel-icon{width:34px;height:34px;border-radius:9px}
+.handheld .page .hero{padding:12px 18px;gap:16px;border-radius:13px}.handheld .page .hero .harmonia-mark,.handheld .page .hero .harmonia-mark img{width:42px!important;height:42px!important}.handheld .page .hero .kicker{display:none}.handheld .page .hero h1+p{margin-top:2px;font-size:13px}
+.handheld .page .next-step{flex-wrap:nowrap;gap:16px}.handheld .page .next-step>.button{flex:none}.handheld .page .next-step h2{font-size:16px;margin:2px 0}.handheld .page .next-step p{font-size:13px}
+.handheld .page .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding-bottom:12px}.handheld .page .stats>button{padding:9px 11px;gap:4px}.handheld .page .stats b,.handheld .page .totals dd,.handheld .page .course-sum strong{font-size:20px}.handheld .page .stats b small,.handheld .page .totals small,.handheld .page .course-sum small{font-size:13px}
+.handheld .page .totals{gap:10px 32px}.handheld .page .totals dt{font-size:13px}
+.handheld .page .two{gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}.handheld .page .two h2{margin-bottom:6px}
+.handheld .page .course-sum{gap:10px}.handheld .page .course-sum .bar{width:90px}
+.handheld .page .stages{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-block:0 4px}.handheld .page .stages button{padding:9px 10px;gap:2px;border-radius:10px}.handheld .page .stages b{font-size:14px}.handheld .page .stages span,.handheld .page .stages small{font-size:11.5px;line-height:1.35}
+.handheld .page .modules>li{padding:14px 0;gap:8px 24px}.handheld .page .module-n{width:32px;height:32px;border-radius:9px;font-size:14px}
+.handheld .page .lessons button,.handheld .page .theory-part li button{min-height:38px;padding-block:4px}
+.handheld .page .search,.handheld .page select{min-height:38px}.handheld .page .search input{height:36px}
+.handheld .page .sight-due,.handheld .page .path-next{padding:8px 14px;gap:12px}.handheld .page .sight-due b,.handheld .page .path-next b{font-size:14px;line-height:1.35}.handheld .page .sight-due small,.handheld .page .path-next small{font-size:12.5px;display:block;line-height:1.35}
+.handheld .page .gym{grid-template-columns:188px minmax(0,1fr);gap:16px}.handheld .page .gym nav h2{font-size:12px;padding:0 10px 2px}.handheld .page .gym nav button{min-height:36px;padding:4px 10px;font-size:13.5px;line-height:1.3}.handheld .page .gym nav em{font-size:11.5px}
+.handheld .page .gym-card{min-height:min(270px,calc(100vh - 118px));gap:10px;top:8px}
+.handheld .page .gym nav{flex-direction:column;overflow:visible;margin:0;padding:0;gap:12px}.handheld .page .gym nav>div{display:flex;flex-direction:column;min-width:0}.handheld .page .gym nav h2{display:flex}.handheld .page .gym nav button{width:100%;border:0;border-radius:8px;white-space:normal}
+.handheld .page .settings-grid nav{flex-direction:column;overflow:visible;margin:0;padding:0}
+.handheld .page.exercises .sight-due{order:1}.handheld .page.exercises{padding-top:8px}.handheld .page .gym-card{position:sticky}
+.handheld .page .settings-grid{grid-template-columns:170px minmax(0,1fr);gap:24px}.handheld .page .settings-grid nav button{min-height:36px;padding:0 10px;font-size:13.5px}
+.handheld .page .starters>div:last-child{gap:10px}.handheld .page .starters button{padding:9px 12px}
+.handheld .page.topic-page article{font-size:15px;line-height:1.6;gap:12px}.handheld .page.topic-page article h1{font-size:22px;margin:0}
+.handheld .page>.back{margin-bottom:-4px;min-height:30px;align-self:flex-start;border-color:transparent;padding-inline:0 8px}
+.handheld .page .stages .stage-n{display:none}.handheld .page .stages .stage-here{display:inline-block;font-style:normal}.handheld .page .stages .stage-here::first-letter{text-transform:uppercase}
+.handheld .page .gym nav .row{flex-wrap:nowrap;gap:8px}.handheld .page .gym nav .row svg{flex:none}
+.handheld .page.exercises{gap:9px}.handheld .page.exercises .page-head{flex-wrap:nowrap}.handheld .page.exercises .page-head p{display:none}.handheld .page.exercises .page-head>div:first-child{flex:1}.handheld .page.exercises .head-side{flex-wrap:nowrap;gap:16px}
+.handheld .page.exercises .sight-due{padding:6px 14px}.handheld .page.exercises .sight-due>span{display:flex;align-items:baseline;gap:10px;white-space:nowrap;overflow:hidden}.handheld .page.exercises .sight-due small{overflow:hidden;text-overflow:ellipsis}
+.handheld .page .gym-card .drill{gap:4px 20px}.handheld .page .gym-card .drill .keyboard{height:clamp(96px,30vh,132px)!important}.handheld .page .gym-card .drill:has(>.staff-figure) .keyboard{height:clamp(92px,27vh,120px)!important}.handheld .page .gym-card .drill .lead{font-size:13px;line-height:1.3}.handheld .page .gym-card .drill>.staff-figure .sheet>svg{max-height:74px}.handheld .page.exercises .card.gym-card{padding:10px 14px}
+.handheld .modal-box{max-height:calc(100vh - 16px);border-radius:14px}.handheld .modal-box header{padding:8px 8px 0 16px}.handheld .modal-content{padding:10px 16px 14px;gap:12px}
+}
+/* A phone held upright: a size down for titles and cards, so that more fits at once */
+@media(max-width:560px){
+.handheld .page{padding:16px 16px 24px;gap:20px;font-size:14.5px}.handheld .page h1{font-size:24px}.handheld .page h2{font-size:16.5px}.handheld .page .lead{font-size:15px;line-height:1.5}.handheld .page-head{gap:12px}.handheld .page-head>div:first-child{gap:5px}.handheld .page-head p{font-size:14px;line-height:1.45}
+.handheld .page .button{min-height:40px;font-size:14px;padding-inline:13px}.handheld .page .button.big{min-height:44px}
+.handheld .page .card,.handheld .page .panel,.handheld .page .next-step,.handheld .page .theory-part{padding:15px}
+.handheld .page .hero{padding:15px}.handheld .page .hero .harmonia-mark,.handheld .page .hero .harmonia-mark img{width:50px!important;height:50px!important}.handheld .page .hero h1{font-size:21px}
+.handheld .page .next-step{gap:12px}.handheld .page .next-step h2{font-size:17px}
+.handheld .page .stats b,.handheld .page .totals dd,.handheld .page .course-sum strong{font-size:23px}.handheld .page .totals{display:grid;grid-template-columns:repeat(3,auto);gap:12px 20px;justify-content:space-between}
+.handheld .page .two{gap:14px}
+.handheld .page .course-sum{gap:10px 8px;width:100%}.handheld .page .course-sum .bar{flex:1 1 55%;width:auto}.handheld .page .course-sum .button{flex:1 1 auto;padding-inline:9px;font-size:13px;gap:6px}
+.handheld .page .stages{gap:9px}.handheld .page .stages button{padding:11px 13px;gap:3px}.handheld .page .stages b{font-size:15.5px}
+.handheld .page .gym-card{min-height:min(400px,50vh);gap:12px}
+.handheld .page.exercises{gap:14px}.handheld .page.exercises .page-head{gap:12px}.handheld .page.exercises .page-head p{display:none}.handheld .page.exercises .page-head>div:first-child{flex:1}.handheld .page.exercises .head-side{display:contents}.handheld .page.exercises .head-side>.segmented{flex:1 0 100%}.handheld .page.exercises .head-side>.segmented button{flex:1}
+.handheld .page.topic-page article{font-size:16px;line-height:1.62;gap:15px}.handheld .page.topic-page article h1{font-size:25px}
+.handheld .page .gym nav button{min-height:38px;padding:5px 14px;font-size:14px}
+.handheld .page .drill .choices button{min-height:46px;padding:6px 18px;font-size:15px}
+.handheld .page .piece-top>.cover{aspect-ratio:16/10}.handheld .page.piece .piece-top .row>.big{min-height:46px}
+}
+
+/* A tablet on its side: the exercise whole at first sight, with its keyboard */
+@media(min-width:700px) and (min-height:500px) and (max-height:900px) and (orientation:landscape){.handheld .page.exercises{padding-top:20px;gap:18px}.handheld .page.exercises .page-head{flex-wrap:nowrap;align-items:center}.handheld .page.exercises .page-head p{display:none}.handheld .page.exercises .sight-due{order:1}.handheld .page.exercises .gym-card{padding:18px 22px;min-height:0;top:12px}.handheld .page.exercises .drill .keyboard{height:clamp(130px,24vh,190px)!important}}
+@media(min-width:700px) and (max-width:860px){.handheld .nodus-actions{gap:2px;padding-right:4px}.handheld .nodus-actions .icon-button{width:38px}.handheld .nodus-actions .today-pill{padding-inline:10px;margin-right:2px}}

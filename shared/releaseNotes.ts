@@ -10,6 +10,19 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.5.0",
+    date: "2026-12-26",
+    highlights: [
+      { category: "new", scope: "course", es: "La voz ahora te acompaña mientras tocas: te anima, te dice qué tecla has tocado y hacia qué lado está la buena. Tiene muchas frases distintas, en español y en inglés.", en: "The voice now keeps you company while you play: it cheers you on, says which key you played and which way the right one is. It has many different phrases, in English and in Spanish." },
+      { category: "new", scope: "sound", es: "Elige en Ajustes la velocidad de la voz, de 0,75 a 1,50.", en: "Choose the speed of the voice in Settings, from 0.75 to 1.50." },
+      { category: "enhancement", scope: "general", es: "En el iPhone, todas las pantallas se adaptan mejor: más compactas en horizontal y más finas en vertical.", en: "On iPhone, every screen fits better: more compact on its side and finer upright." },
+      { category: "enhancement", scope: "library", es: "El compositor escribe a la vez las partes de una pieza larga, y te avisa si el nivel de razonamiento elegido la hará tardar.", en: "The composer writes the parts of a long piece at the same time, and tells you when the chosen reasoning level will make it slow." },
+      { category: "fix", scope: "course", es: "En el iPhone y el iPad, las partituras de las lecciones salen enteras, centradas y a buen tamaño.", en: "On iPhone and iPad, the scores of the lessons are whole, centred and a good size." },
+      { category: "fix", scope: "midi", es: "Con un piano conectado al iPhone o al iPad, la voz y el metrónomo suenan por el altavoz del dispositivo.", en: "With a piano connected to an iPhone or iPad, the voice and the metronome come out of the device’s speaker." },
+      { category: "fix", scope: "course", es: "Con el avance automático, al terminar bien un paso pasas al siguiente aunque sigas tocando.", en: "With auto-advance, once a step is done well you move on to the next even if you keep playing." },
+    ],
+  },
+  {
     version: "0.4.0",
     date: "2026-12-26",
     highlights: [

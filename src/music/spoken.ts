@@ -1,3 +1,4 @@
+import { coachTexts } from "./coach";
 import type { Lesson } from "./lesson";
 /** What the voice of the lessons says: the text on the screen, with its symbols written as they are read aloud. */
 export type VoiceLanguage = "es" | "en";
@@ -13,8 +14,10 @@ export function voiceKey(text: string) {
 /** The title and the text of a step, as one thing to say. */
 export const stepText = ([title, body]: readonly [string, string]) => (body ? `${title}\n${body}` : title);
 
-/** All that is read aloud in a lesson: each step, and why an answer is right. The drills write their own questions and have no voice. */
-export const lessonTexts = (l: Pick<Lesson, "steps">, lang: VoiceLanguage) => l.steps.flatMap((s) => (s.do === "drill" ? [] : [stepText(s[lang]), ...("why" in s && s.why ? [s.why[lang === "es" ? 0 : 1]] : [])]));
+/** Everything there is a recording of: the lessons, and what the teacher says beside them. */
+export const allTexts = (lessons: readonly Pick<Lesson, "steps">[], lang: VoiceLanguage) => [...new Set([...lessons.flatMap((l) => lessonTexts(l, lang)), ...coachTexts().map((x) => x[lang === "es" ? 0 : 1])])];
+/** All that is read aloud in a lesson: each step, the hint when it goes wrong and why an answer is right. The drills write their own questions and have no voice. */
+export const lessonTexts = (l: Pick<Lesson, "steps">, lang: VoiceLanguage) => l.steps.flatMap((s) => (s.do === "drill" ? [] : [stepText(s[lang]), ...("hint" in s && s.hint ? [s.hint[lang === "es" ? 0 : 1]] : []), ...("why" in s && s.why ? [s.why[lang === "es" ? 0 : 1]] : [])]));
 
 const NUMBER = { es: ["", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete"], en: ["", "one", "two", "three", "four", "five", "six", "seven"] };
 const ROMAN: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7 };

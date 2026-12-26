@@ -82,11 +82,11 @@ test("a theme is recognised in another key and with other lengths, and another t
   const a = [bar("C5:1 E5:1 G5:2"), bar("A5:1 G5:1 E5:2")]; assert.ok(alike(a, [bar("G5:.5 B5:.5 D6:3"), bar("E6:2 D6:1 B5:1")]) > 0.9); assert.ok(alike(a, [bar("G5:1 F5:1 E5:1 D5:1"), bar("C5:1 B4:1 A4:2")]) < 0.45);
 });
 /** A model that writes what it is asked for: a walk of its own in each part. */
-function pen(o: { slip?: (n: number) => boolean; fail?: (n: number) => boolean } = {}) {
+function pen(o: { slip?: (n: number) => boolean; fail?: (n: number, s?: Step) => boolean } = {}) {
   const seen: Step[] = []; let n = 0; const dice = random(11);
   const music = (count: number, beats: number, seed: number): RawBar[] => { let at = 3 + (seed % 3); return Array.from({ length: count }, () => { const S = ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6"], q = Array.from({ length: beats * 2 }, () => { at = Math.max(0, Math.min(7, at + Math.floor(dice() * 5) - 2)); return `${S[at]}:.5`; }); return { right: q.join(" "), left: Array.from({ length: beats }, (_, k) => (k ? "E3+G3:1" : "C3:1")).join(" ") }; }); };
   const f = async (_: unknown, s?: Step) => {
-    n++; seen.push(s!); if (o.fail?.(n)) throw new Error("quota"); if (s!.kind === "plan") return JSON.stringify(plan(FORM)); const p = s!.plan.parts[s!.index]; if (o.slip?.(n)) return JSON.stringify({ bars: music(p.bars - 2, (p.beats * 4) / p.unit, n), second_ending: [] });
+    n++; seen.push(s!); if (o.fail?.(n, s)) throw new Error("quota"); if (s!.kind === "plan") return JSON.stringify(plan(FORM)); const p = s!.plan.parts[s!.index]; if (o.slip?.(n)) return JSON.stringify({ bars: music(p.bars - 2, (p.beats * 4) / p.unit, n), second_ending: [] });
     const own = p.returns ? s!.done[p.returns - 1].slice(0, p.bars) : []; return JSON.stringify({ bars: [...own, ...music(p.bars - own.length, (p.beats * 4) / p.unit, n)], second_ending: p.repeat ? music(1, 4, 3) : [] });
   };
   return { f, seen };
@@ -100,8 +100,11 @@ test("a piece of five minutes: planned, written in parts, joined and played to t
 });
 test("a part with the wrong number of bars is written again", async () => { let told = 0; const m = pen({ slip: (n) => n === 3 }); await compose(long, async (r, s) => { if (r?.problems.some((x) => /must be exactly/.test(x))) told++; return m.f(r, s); }, measure); assert.equal(told, 1); });
 test("what was written before a failure is not paid for twice", async () => {
-  const draft: Draft = { done: [] }, a = pen({ fail: (n) => n === 4 }); await assert.rejects(compose(long, a.f, measure, undefined, draft), /quota/); assert.equal(draft.done.length, 2);
-  const b = pen(); await compose(long, b.f, measure, undefined, draft); assert.ok(b.seen.every((s) => s.kind === "part" && s.index >= 2)); assert.equal(draft.done.length, 5);
+  const draft: Draft = { done: [] }, a = pen({ fail: (_, s) => s?.kind === "part" && s.index === 2 }); await assert.rejects(compose(long, a.f, measure, undefined, draft), /quota/); assert.deepEqual(Array.from(draft.done, Boolean), [true, true, false, true, true]);
+  const b = pen(); await compose(long, b.f, measure, undefined, draft); assert.ok(b.seen.every((s) => s.kind === "part" && s.index === 2)); assert.equal(draft.done.filter(Boolean).length, 5);
+});
+test("the parts that do not need one another are written at the same time, and a local model writes one by one", async () => {
+  for (const [together, most] of [[4, 3], [1, 1]]) { const m = pen(); let now = 0, peak = 0; await compose(long, async (r, s) => { peak = Math.max(peak, ++now); await new Promise((f) => setTimeout(f, 5)); now--; return m.f(r, s); }, measure, undefined, { done: [] }, together); assert.equal(peak, most); const at = (i: number) => m.seen.findIndex((s) => s.kind === "part" && s.index === i); assert.ok(at(3) > at(1)); for (const s of m.seen) if (s.kind === "part" && s.index > 1) assert.ok(s.done[1].length, "the theme is known"); }
 });
 test("a return that nobody recognises and a contrast that copies go back", () => {
   const p = plan([part({ bars: 4 }), part({ bars: 4, role: "contrast" }), part({ bars: 4, returns: 1 })]), theme = [bar("C5:1 E5:1 G5:2"), bar("A5:1 G5:1 E5:2"), bar("F5:1 A5:1 C6:2"), bar("G5:2 C5:2")], down = [bar("G5:1 F5:1 E5:1 D5:1"), bar("C5:1 B4:1 A4:2"), bar("F5:1 E5:1 D5:2"), bar("C5:4")], one = { bars: theme, second: [] };

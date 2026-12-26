@@ -71,16 +71,16 @@ const tutor = z.object({
 const bar = z.object({ right: z.string().max(2000), left: z.string().max(2000) }), written = z.array(bar).max(40), figure = z.number().int().min(1).max(300);
 const step = z.discriminatedUnion("kind", [z.object({ kind: z.literal("plan") }), z.object({ kind: z.literal("part"), index: z.number().int().min(0).max(15), done: z.array(written).max(16), plan: z.object({ title: z.string().max(200), description: z.string().max(600), pedal: z.boolean(), motif: written,
   parts: z.array(z.object({ name: z.string().max(80), role: z.enum(ROLES), bars: figure, returns: z.number().int().min(0).max(16), exact: z.boolean(), repeat: z.boolean(), tonic: z.enum(TONICS), mode: z.enum(["major", "minor"]), beats: figure, unit: figure, bpm: figure, character: z.string().max(600) })).min(1).max(16) }) })]).optional();
-const retry = z.object({ answer: z.string().max(60000), problems: z.array(z.string().max(400)).max(30) }).optional(), asking = new Map<string, AbortController>();
+const retry = z.object({ answer: z.string().max(60000), problems: z.array(z.string().max(400)).max(30) }).optional(), asking = new Map<string, Set<AbortController>>();
 const aiState = () => ai.keyStatus();
 async function askAi(id: string, model: z.infer<typeof choice>, text: { system: string; prompt: string }, schema: { name: string; schema: object }) {
-  const s = store.settings().ai, stop = new AbortController(); asking.get(id)?.abort(); asking.set(id, stop);
-  try { return await ai.complete({ choice: model, profiles: s.profiles, remoteEnabled: s.remoteEnabled, ...text, schema }, stop.signal); } finally { if (asking.get(id) === stop) asking.delete(id); }
+  const s = store.settings().ai, stop = new AbortController(), all = asking.get(id) ?? new Set<AbortController>(); all.add(stop); asking.set(id, all); // The parts of a long piece are asked for at once.
+  try { return await ai.complete({ choice: model, profiles: s.profiles, remoteEnabled: s.remoteEnabled, ...text, schema }, stop.signal); } finally { all.delete(stop); if (!all.size) asking.delete(id); }
 }
 const settings = z.object({
   language: z.enum(LANGUAGE_CODES), theme: z.enum(["system", "light", "dark"]), paper: z.enum(["theme", "white"]), goalMinutes: z.number().int().min(5).max(180), weekDays: z.number().int().min(3).max(7), theory: z.enum(["with", "apart", "only"]), onboarded: z.boolean(), experience: z.enum(["none", "some", "good"]), placed: z.object({ level: z.number().min(0).max(10), lesson: z.string().max(60), at: z.number().min(0) }),
   notes: z.enum(["names", "letters"]), showNames: z.boolean(), fingers: z.enum(["off", "keys", "score"]), view: z.enum(["score", "falling", "both"]), scroll: z.enum(["vertical", "horizontal"]), scoreSize: z.number().min(25).max(90), keyboardRange: z.enum(["full", "fit"]), piano: z.union([z.literal(0), z.literal(49), z.literal(61), z.literal(73), z.literal(76), z.literal(88)]), asWritten: z.array(z.string().max(80)).max(5000),
-  output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol, voice: vol }), voice: z.boolean(),
+  output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol, voice: vol }), voice: z.boolean(), voiceRate: z.number().min(0.75).max(1.5),
   countIn: z.boolean(), autoNext: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
   midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16) }),
@@ -112,7 +112,7 @@ function openProfile(id: string) {
   profiles.person(id); if (id === profiles.active) return profiles.state();
   const fresh = !fs.existsSync(profiles.data(id)), room = roomOf(store.settings()), next = new Store(profiles.data(id));
   try { if (fresh) next.setSettings(room); next.settings(); next.progress(); profiles.use(id); } catch (e) { next.close(); throw e; }
-  for (const a of asking.values()) a.abort(); asking.clear();
+  for (const all of asking.values()) for (const a of all) a.abort(); asking.clear();
   void sync.invite(false); store.close(); store = next; ai = openAi(id); nativeTheme.themeSource = store.settings().theme; menu();
   setImmediate(() => { if (win && !win.isDestroyed()) win.webContents.reload(); });
   return profiles.state();
@@ -186,7 +186,7 @@ const handlers: { [K in Command]: Handler<K> } = {
   aiModelInfo: { schema: choice, run: (x) => { const s = store.settings().ai; return ai.info(x, s.profiles, s.remoteEnabled, AbortSignal.timeout(40_000)); } },
   aiCompose: { schema: z.object({ id, choice, request: compose, retry, step }), run: (x) => askAi(x.id, x.choice, composePrompt(x.request as ComposeRequest, x.retry, x.step as Step | undefined), schemaOf(x.step as Step | undefined)) },
   aiTutor: { schema: z.object({ id, choice, request: tutor, retry }), run: (x) => askAi(x.id, x.choice, tutorPrompt(x.request as TutorRequest, x.retry), x.request.only ? ROUND_SCHEMA : SESSION_SCHEMA) },
-  aiCancel: { schema: z.object({ id }), run: (x) => { asking.get(x.id)?.abort(); } },
+  aiCancel: { schema: z.object({ id }), run: (x) => { for (const a of asking.get(x.id) ?? []) a.abort(); } },
   readerStatus: { schema: none, run: () => readerState() },
   readerGet: { schema: none, run: () => { reader.get(); return readerState(); } },
   readerCancel: { schema: none, run: () => { reader.cancel(); return readerState(); } },
@@ -331,5 +331,5 @@ else {
     app.on("activate", () => { if (!win) createWindow(); });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
-  app.on("will-quit", () => { for (const a of asking.values()) a.abort(); reader?.cancel(); sync?.close(); updates?.close(); notices?.close(); try { store?.close(); } catch { /* already closed */ } });
+  app.on("will-quit", () => { for (const all of asking.values()) for (const a of all) a.abort(); reader?.cancel(); sync?.close(); updates?.close(); notices?.close(); try { store?.close(); } catch { /* already closed */ } });
 }

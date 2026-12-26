@@ -1,9 +1,10 @@
 /** The one synth and the one MIDI connection of the window, and where each sound goes. */
+import { nowPlaying } from "./web/nowPlaying";
 import { MidiHub, type MidiMessage } from "./engine/midi";
 import { Synth, type AudioOut, type Bus } from "./engine/synth";
 import type { Settings } from "../shared/api";
 import { NATIVE } from "./device";
-import { onRoute, throughSpeaker } from "./web/midi";
+import { lookForPianos, onRoute, throughSpeaker } from "./web/midi";
 
 export const hub = new MidiHub();
 export const synth = new Synth((p) => new URL(p, document.baseURI).href);
@@ -19,6 +20,8 @@ class Router implements AudioOut {
   listening = false; headphones = false; hush = false;
   /** The voice of the lesson is on: the microphone would take it for notes. */
   reading = false;
+  /** How fast it reads: 1 is as it was recorded. */
+  voiceRate = 1;
   /** The app is about to play something. */
   onPlay: (() => void) | null = null;
   onSound: ((midi: number, wait: number, seconds: number) => void) | null = null;
@@ -84,17 +87,19 @@ hub.onMessage((m: MidiMessage) => {
 });
 export function applySound(s: Settings) {
   if (out.output !== s.output) out.silence();
-  out.output = s.output; out.echo = s.echoKeys; out.volumes = s.volumes;
+  out.output = s.output; out.echo = s.echoKeys; out.volumes = s.volumes; out.voiceRate = s.voiceRate ?? 1;
+  // What the app itself makes sound (the voice, the metronome, the piano of this device) comes out of this device, and not of the sound card a piano with a cable also is: the notes for the piano go by MIDI.
   // Only here: the piano keeps quiet and the app plays its keys. If the app does not play them either, somebody has to.
-  hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(s.output !== "piano");
+  hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(true);
   for (const b of ["performance", "accompaniment", "metronome", "voice"] as const) synth.setVolume(b, s.volumes[b]);
 }
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => hub.rest(true)); window.addEventListener("pageshow", () => hub.rest(false));
   if (NATIVE) {
+    nowPlaying();
     let busy = false; const mend = () => { if (busy || document.visibilityState !== "visible") return; busy = true; void synth.mend().finally(() => { busy = false; }); };
-    document.addEventListener("visibilitychange", () => { hub.rest(document.visibilityState !== "visible"); mend(); });
-    onRoute(mend); setInterval(mend, 2500);
+    document.addEventListener("visibilitychange", () => { hub.rest(document.visibilityState !== "visible"); mend(); if (document.visibilityState === "visible") void lookForPianos(); });
+    onRoute(() => { mend(); void lookForPianos(); }); setInterval(mend, 2500);
   }
 }
 /** Plays a few notes at once or in a row: lessons, exercises and the sound check. */

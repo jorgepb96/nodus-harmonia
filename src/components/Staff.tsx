@@ -15,6 +15,7 @@ import { Board } from "./Board";
 import { fitRange, type KeyboardHandle } from "./Keyboard";
 import { useT } from "../i18n";
 import { useApp } from "../state";
+import { useHelp } from "../voice";
 import { useRoom } from "./KeyWindow";
 import { Button } from "./ui";
 
@@ -35,10 +36,10 @@ export function useExample(x: Example | { study: string }, width: number, range:
 const READABLE = 0.5;
 export const beatOf = (x?: Example) => 60 / (x?.bpm ?? 84);
 export const hear = (x: Example) => { out.silence(); return playSequence(toSound(x), beatOf(x)); };
-/** Leaves only what is drawn on a page, without its margins, and says its size. */
+/** Leaves only what is drawn on a page, without its margins, and says its size. Safari also measures the moulds of the signs, which are not drawn. */
 function trim(svg: SVGSVGElement) {
   const own = svg.style.cssText; svg.style.cssText = `width:${svg.getAttribute("width")}px;height:${svg.getAttribute("height")}px;max-width:none;max-height:none`;
-  const all = svg.getBoundingClientRect(), k = Number(svg.getAttribute("width")) / all.width, r = [...svg.querySelectorAll("path,use,polygon,rect,polyline,ellipse,text")].filter((e) => !e.closest(".placeholder")).map((e) => e.getBoundingClientRect()).filter((b) => b.width + b.height > 0); svg.style.cssText = own; if (!r.length || !all.width) return null;
+  const all = svg.getBoundingClientRect(), k = Number(svg.getAttribute("width")) / all.width, r = [...svg.querySelectorAll("path,use,polygon,rect,polyline,ellipse,text")].filter((e) => !e.closest(".placeholder,defs")).map((e) => e.getBoundingClientRect()).filter((b) => b.width + b.height > 0); svg.style.cssText = own; if (!r.length || !all.width) return null;
   const x = (Math.min(...r.map((b) => b.left)) - all.left) * k - 6, y = (Math.min(...r.map((b) => b.top)) - all.top) * k - 6, w = (Math.max(...r.map((b) => b.right)) - all.left) * k + 6 - x, h = (Math.max(...r.map((b) => b.bottom)) - all.top) * k + 6 - y;
   // The drawing inside keeps its own size when the window onto it shrinks.
   for (const inner of svg.querySelectorAll("svg")) for (const side of ["width", "height"]) inner.setAttribute(side, svg.getAttribute(side)!);
@@ -58,14 +59,14 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { 
   const t = useT(), { settings } = useApp(), [card, room] = useRoom<HTMLDivElement>(), width = HANDHELD && room && room < 560 ? Math.max(440, Math.round(room / 15.6) * 20) : 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
   const notes = got?.model.notes.length ? got.model.notes.map((n) => n.midi) : [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
   const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); onDone(r, ok); };
-  const p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r }, { onPass: judged }, tap);
+  const help = useHelp(), p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r }, { onPass: judged, onJudge: (e) => { if (mode !== "wait") return; help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); } }, tap);
   // On a phone or a tablet the passage takes the room there is, without its margins: whole if it can still be read, or else line by line, each one whole.
   const model = got?.model;
   useLayoutEffect(() => {
     const box = card.current, view = box?.querySelector<HTMLElement>(".sheet-scroll"); if (!HANDHELD || !model || !box || !view) return;
     const pages = [...box.querySelectorAll<SVGSVGElement>(".sheet-page > svg")].flatMap((svg) => { const cut = trim(svg); return cut ? [{ svg, ...cut }] : []; }); if (!pages.length) return;
     const scale = pages[0].svg.getBoundingClientRect().height / pages[0].h || 1, line = Math.max(...[...box.querySelectorAll(".system")].map((e) => e.getBoundingClientRect().height)) / scale, w = Math.max(...pages.map((x) => x.w)), h = pages.reduce((n, x) => n + x.h, 0);
-    const fit = () => { const wide = Math.min(1.5, (box.clientWidth - 20) / w); box.style.setProperty("--ideal", `${Math.ceil(h * wide) + 14}px`); const whole = Math.min(wide, (box.clientHeight - 12) / h), k = whole >= Math.min(wide, READABLE) ? whole : Math.min(wide, Math.max(0.42, (box.clientHeight - 12) / line)); for (const x of pages) { x.svg.style.width = `${x.w * k}px`; x.svg.style.height = `${x.h * k}px`; } sheet.current?.forget(); };
+    const fit = () => { const wide = Math.min(1.5, (box.clientWidth - 20) / w); box.style.setProperty("--ideal", `${Math.ceil(h * wide) + 14}px`); const whole = Math.min(wide, (box.clientHeight - 12) / h), k = whole >= Math.min(wide, READABLE) ? whole : Math.min(wide, Math.max(0.42, (box.clientHeight - 12) / line)); for (const x of pages) { x.svg.style.width = `${x.w * k}px`; x.svg.style.height = `${x.h * k}px`; } view.style.setProperty("--spare", k === whole ? "0px" : `${Math.max(0, (box.clientHeight - line * k) / 2)}px`); sheet.current?.forget(); };
     fit(); const o = new ResizeObserver(fit); o.observe(box); return () => o.disconnect();
   }, [model, card]);
   // At one's own pace there is nothing to start: the first note is already waiting.

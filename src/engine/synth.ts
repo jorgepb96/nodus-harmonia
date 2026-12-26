@@ -1,3 +1,4 @@
+import { stretch } from "./stretch";
 /** Sampled piano for the computer's own sound, with one volume per kind of sound. */
 /** Apple’s tablets and phones open AAC and not Ogg: their edition carries the same recordings that way. */
 const SOUNDS = import.meta.env?.VITE_SOUNDS ?? "ogg";
@@ -123,7 +124,8 @@ export class Synth implements AudioOut {
   }
   decode(b: ArrayBuffer) { return this.ctx.decodeAudioData(b); }
   /** A recording from beginning to end. It also ends if the sound has to be opened again half way. */
-  speak(buffer: AudioBuffer) {
+  speak(whole: AudioBuffer, rate = 1) {
+    let buffer = whole; if (rate !== 1) { const x = stretch(whole.getChannelData(0), rate, whole.sampleRate); buffer = this.ctx.createBuffer(1, x.length, whole.sampleRate); buffer.copyToChannel(x, 0); }
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), { ctx } = this; src.buffer = buffer; src.connect(gain).connect(this.buses.voice);
     let over = () => {}; const ended = new Promise<void>((ok) => { const id = setTimeout(ok, buffer.duration * 1000 + 1500); over = () => { clearTimeout(id); ok(); }; }); src.onended = () => { gain.disconnect(); over(); }; src.start();
     return { ended, stop: () => { gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02); try { src.stop(ctx.currentTime + 0.1); } catch { /* it had ended */ } over(); } };
