@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Expand, ExternalLink, Footprints, Heart, Feather, Pause, Piano, Play, Trash2 } from "lucide-react";
 import type { Session } from "../../shared/api";
 import { BeforeNow } from "../components/BeforeNow";
+import { NotesCard } from "../components/Pencil";
 import { Performances } from "../components/Performances";
 import { CollectButton } from "../components/Collections";
 import { changeOf } from "./Composer";
@@ -60,6 +61,7 @@ export function Piece({ work: id, version }: { work: string; version?: string })
         {eases.length > 0 && <div className="easier"><Feather size={18} /><p>{t("¿Se te hace difícil? La app puede sacar de esta partitura una versión más sencilla: la melodía con el bajo que ya tiene, en un tono cómodo.", "Too hard? The app can draw a simpler version from this score: the tune over the bass it already has, in a comfortable key.")}</p><div className="row">{eases.map((k) => <Button key={k} data-ease={k} disabled={making !== ""} aria-busy={making === k} onClick={() => ease(k)}>{making === k ? t("Preparando…", "Preparing…") : k === "easy" ? t("Versión fácil", "Easy version") : t("Versión intermedia", "Intermediate version")}</Button>)}</div></div>}</section>}
       <section className="two"><div><h2>{t("Qué trabaja", "What it trains")}</h2><p className="tags">{v.techniques.length ? v.techniques.map((k) => <span key={k}>{t(...TECHNIQUES[k])}</span>) : <span>{t("Lectura", "Reading")}</span>}</p><dl><dt>{t("Mano derecha", "Right hand")}</dt><dd><Meter n={v.levelR} /></dd><dt>{t("Mano izquierda", "Left hand")}</dt><dd><Meter n={v.levelL} /></dd></dl></div>
         <div><h2>{t("Tus últimas veces", "Your last times")}</h2>{past.length ? <History past={past.slice(0, 20)} /> : <p className="muted">{t("Aún no la has practicado.", "You have not practised it yet.")}</p>}</div></section>
+      <NotesCard key={v.id} work={work} version={v} />
       <BeforeNow piece={v.id} />
       <Performances piece={v.id} title={title} />
       <section className="credits"><h2>{t("Créditos y licencia", "Credits and licence")}</h2>

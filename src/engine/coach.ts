@@ -3,6 +3,7 @@
  * they play and answer, and decides what comes next. Pure functions over the
  * saved progress, so the plan is always explained by the data.
  */
+import { hardDue, type Annotation } from "../../shared/annotations.ts";
 import { MAX_STARS } from "../../shared/stars.ts";
 import type { Hand } from "./model.ts";
 import type { PracticeResult } from "./practice.ts";
@@ -127,7 +128,13 @@ export function adaptSpeed(speed: number, recent: { hit: number; total: number; 
 }
 
 /** A few bars that went wrong another day, with what they were played with. Written bars, inclusive. */
-export interface Trouble { piece: string; from: number; to: number; hands: Hand[]; mode: "wait" | "tempo"; speed: number }
+export interface Trouble { piece: string; from: number; to: number; hands: Hand[]; mode: "wait" | "tempo"; speed: number; /** The player marked them. */ marked?: boolean }
+/** Bars marked with the pencil whose turn has come: what somebody says is hard goes before what the app works out. */
+export function hardTrouble(notes: Annotation[], sessions: CoachInput["sessions"], dayStart: number, known: (id: string) => boolean = () => true): Trouble | undefined {
+  const x = hardDue(notes, sessions, dayStart + 864e5 - 1, known); if (!x) return undefined;
+  const { piece, from, to } = x.note, last = sessions.find((s) => s.piece === piece && s.result.bars.some((b) => b.written === from))?.result, still = x.good === 0;
+  return { piece, from, to, hands: still || !last ? ["R", "L"] : last.hands, mode: still || !last ? "wait" : last.mode, speed: still || !last || last.mode === "wait" ? 1 : last.speed, marked: true };
+}
 /** What slipped before today and has not gone well since: the memory of a passage settles between one day and the next. */
 export function troubleOf(sessions: CoachInput["sessions"], dayStart: number, known: (id: string) => boolean = () => true): Trouble | undefined {
   const seen = new Map<string, Hand[][]>(), old = sessions.filter((s) => s.at < dayStart && s.at > dayStart - 14 * 864e5 && !s.piece.startsWith("st.") && known(s.piece));
@@ -172,6 +179,7 @@ export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks:
   if (x.experience === "none" && x.lessonsDone < 15 && !x.sessions.length) {
     const type = x.lessonsDone < 7 ? "high" : day % 2 ? "name" : "find";
     out.push({ kind: "exercise", type, level: 1, skill: EXERCISE_SKILL[type], minutes: 3 });
+    if (due.passage?.marked) out.push({ kind: "passage", minutes: 3, ...due.passage });
     if (x.lessonsDone >= 9 && picks[0]) out.push({ kind: "piece", piece: picks[0], minutes: 5 });
     return out;
   }

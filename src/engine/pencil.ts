@@ -14,7 +14,8 @@ export function ownFingers(model: ScoreModel, notes: readonly Annotation[]): Rec
   return out;
 }
 interface Box { x: number; y: number; r: number; b: number }
-const NS = "http://www.w3.org/2000/svg", put = (tag: string, a: Record<string, string | number>, text?: string) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) if (/^(fill|stroke|font)/.test(k)) e.style.setProperty(k, k === "font-size" ? `${v}px` : String(v)); else e.setAttribute(k, String(v)); // As a style: the page has one of its own that wins over attributes. if (text) e.textContent = text; return e; };
+// Colours go as a style: the page has one of its own that wins over attributes.
+const NS = "http://www.w3.org/2000/svg", put = (tag: string, a: Record<string, string | number>, text?: string) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a)) if (/^(fill|stroke|font)/.test(k)) e.style.setProperty(k, k === "font-size" ? `${v}px` : String(v)); else e.setAttribute(k, String(v)); if (text) e.textContent = text; return e; };
 /** Draws the marks inside the page itself, so that they go wherever it goes. The page has to be laid out, though it may be out of sight. */
 export function drawPencil(root: Element, model: ScoreModel, notes: readonly Annotation[]) {
   root.querySelectorAll("g.pencil").forEach((e) => e.remove());
@@ -32,10 +33,12 @@ export function drawPencil(root: Element, model: ScoreModel, notes: readonly Ann
   const layer = new Map<Element, { under: SVGElement; over: SVGElement }>(), on = (page: SVGGElement) => { let l = layer.get(page); if (!l) { l = { under: put("g", { class: "pencil" }), over: put("g", { class: "pencil" }) }; page.prepend(l.under); page.append(l.over); layer.set(page, l); } return l; };
   const busy: { row: number; x: number; r: number; y: number }[] = [];
   /** A label over the line, above any other that is already there. */
-  const label = (row: number, page: SVGGElement, x: number, right: number, y: number, text: string, ink: string, paper: string) => {
-    const w = Math.min(text.length * 118 + 200, 4200), at = Math.max(0, Math.min(x, right - w)); let top = y - 330; while (busy.some((b) => b.row === row && b.x < at + w + 60 && b.r > at - 60 && Math.abs(b.y - top) < 290)) top -= 310;
+  const label = (row: number, page: SVGGElement, x: number, right: number, y: number, bottom: number, text: string, ink: string, paper: string) => {
+    const full = text.length * 138 + 220, w = Math.min(full, Math.max(1500, right - 40)), at = Math.max(0, Math.min(x, right - w)), free = (top: number) => !busy.some((b) => b.row === row && b.x < at + w + 60 && b.r > at - 60 && Math.abs(b.y - top) < 330); let top = y - 350; while (!free(top)) top -= 350;
+    // At the top of the page there is no room above: it goes under the line.
+    if (top < 0) { top = bottom + 230; while (!free(top)) top += 350; }
     busy.push({ row, x: at, r: at + w, y: top }); const { over } = on(page);
-    over.append(put("rect", { x: at, y: top, width: w, height: 280, rx: 90, fill: paper, stroke: ink, "stroke-width": 12, "stroke-opacity": 0.45 }), put("text", { x: at + 100, y: top + 198, "font-size": 205, "font-family": "Inter, -apple-system, 'Segoe UI', sans-serif", "font-weight": 600, fill: ink, ...(text.length * 118 + 200 > 4200 ? { textLength: w - 200, lengthAdjust: "spacingAndGlyphs" } : {}) }, text));
+    over.append(put("rect", { x: at, y: top, width: w, height: 320, rx: 100, fill: paper, stroke: ink, "stroke-width": 12, "stroke-opacity": 0.45 }), put("text", { x: at + 110, y: top + 228, "font-size": 240, "font-family": "Inter, -apple-system, 'Segoe UI', sans-serif", "font-weight": 600, fill: ink, ...(full > w ? { textLength: w - 220, lengthAdjust: "spacingAndGlyphs" } : {}) }, text));
   };
   for (const n of [...marks].sort((a, b) => a.from - b.from || a.at - b.at)) {
     const rows = new Map<number, { page: SVGGElement; x: number; r: number; y: number; b: number; top: number; right: number }>();
@@ -44,8 +47,8 @@ export function drawPencil(root: Element, model: ScoreModel, notes: readonly Ann
     for (const [row, q] of rows) {
       const { under, over } = on(q.page);
       if (n.kind === "hard") { under.append(put("rect", { class: "hard", x: q.x - 20, y: q.y - 190, width: q.r - q.x + 40, height: q.b - q.y + 380, rx: 110, fill: "#F5C04A", "fill-opacity": 0.24, stroke: "#C98A00", "stroke-opacity": 0.75, "stroke-width": 20, "stroke-dasharray": "90 60" })); }
-      if (n.kind === "passage") { const y = q.y - 260; over.append(put("path", { class: "passage", d: `M${q.x} ${y + 110}V${y}H${q.r}V${y + 110}`, fill: "none", stroke: "#7C3AED", "stroke-width": 26, "stroke-linejoin": "round" })); if (first && n.text) label(row, q.page, q.x, q.right, y, n.text, "#5B21B6", "#F3EEFF"); }
-      if (n.kind === "text" && first && n.text) label(row, q.page, q.x, q.right, q.y - 120, n.text, "#8A5A00", "#FFF6DC");
+      if (n.kind === "passage") { const y = q.y - 260; over.append(put("path", { class: "passage", d: `M${q.x} ${y + 110}V${y}H${q.r}V${y + 110}`, fill: "none", stroke: "#7C3AED", "stroke-width": 26, "stroke-linejoin": "round" })); if (first && n.text) label(row, q.page, q.x, q.right, y, q.b, n.text, "#5B21B6", "#F3EEFF"); }
+      if (n.kind === "text" && first && n.text) label(row, q.page, q.x, q.right, q.y - 260, q.b, n.text, "#8A5A00", "#FFF6DC");
       first = false;
     }
   }

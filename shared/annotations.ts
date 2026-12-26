@@ -1,5 +1,5 @@
 /** What a player writes on a score with a pencil: the hard bars, a reminder, a passage with a name, another finger. */
-import { INTERVALS } from "./review";
+import { INTERVALS } from "./review.ts";
 export interface Annotation {
   id: string; piece: string; at: number;
   /** `text` is a reminder over a bar; `passage` keeps some bars at hand with their own name. */
