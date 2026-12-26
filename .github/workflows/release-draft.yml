@@ -197,12 +197,13 @@ jobs:
           # to Apple's ticket service (error 68) would fail a notarized build.
           HARMONIA_RETRY_MACOS_STAPLING: "1"
         run: node --require "$GITHUB_WORKSPACE/scripts/macos-stapler-retry.cjs" node_modules/electron-builder/cli.js --${{ matrix.target }} --${{ matrix.arch }} --config build/electron-builder.release.cjs --publish never
-      # Every desktop flow on the DMG, NSIS and AppImage; ZIP, DEB and RPM
-      # carry the same files and get a launch check.
+      # This code has already passed every flow. What is new here is the signed
+      # package: it has to install, start, be practised with and be heard.
       - name: Validate installed packages
         run: ${{ matrix.target == 'linux' && 'xvfb-run -a ' || '' }}node scripts/packaged-e2e.mjs
         env:
           HARMONIA_PACKAGED_SMOKE: "1"
+          HARMONIA_PACKAGED_PRIMARY: launch
       - uses: actions/upload-artifact@v7
         with:
           name: signed-${{ matrix.target }}-${{ matrix.arch }}

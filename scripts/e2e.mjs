@@ -709,9 +709,13 @@ part("improvise", async (h) => {
   await page.getByTestId("jam-study").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); assert.equal(await data(page, ".practice", "version"), "st.prog.twofive.charleston.5");
 });
 
-const words = process.argv.slice(2), todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
+const words = process.argv.slice(2), lost = words.filter((w) => !Object.keys(parts).some((n) => n.includes(w))); if (lost.length) { console.error(`No part is called ${lost.join(", ")}`); process.exit(1); }
+const todo = Object.entries(parts).filter(([n]) => !words.length || words.some((w) => n.includes(w))), failed = [], T0 = Date.now(), WORKERS = Number(process.env.WORKERS ?? 4);
 fs.mkdirSync(path.join(ROOT, "test-results/e2e"), { recursive: true }); process.chdir(ROOT);
-todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); const total = todo.length;
+todo.sort((a, b) => (b[1].options.seconds ?? 90) - (a[1].options.seconds ?? 90)); 
+// SHARD=2/6: the second of six machines that share the whole. The longest are dealt first, one to each; those judged by the clock are dealt apart, as they run one by one.
+if (process.env.SHARD) { const [k, n] = process.env.SHARD.split("/").map(Number); assert.ok(k >= 1 && k <= n, "SHARD=k/n"); const deal = (list) => list.filter((_, i) => i % n === k - 1), clock = todo.filter(([, x]) => x.options.alone), rest = todo.filter(([, x]) => !x.options.alone); todo.splice(0, todo.length, ...deal(rest), ...deal(clock)); }
+const total = todo.length;
 // What is judged against the sound clock goes last and by itself: on a small machine another copy of the app would upset it.
 const alone = process.env.CI ? todo.filter(([, x]) => x.options.alone) : [], shared = todo.filter((x) => !alone.includes(x));
 const work = async (todo) => {

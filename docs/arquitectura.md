@@ -82,3 +82,5 @@ Ventana sin Node, con aislamiento, sandbox y política de contenido. Los canales
 Más detalle en [pruebas](pruebas.md).
 
 **El piano de todas estas pruebas es simulado.** No dicen nada de un cable, un controlador o un teclado reales; eso se anota aparte en la [hoja de ruta](hoja-de-ruta.md).
+
+En cada PR, siete máquinas de Linux se reparten todos los recorridos (`SHARD=k/n`) y cada sistema ejecuta, con la app instalada, los que dependen de él: ventanas, archivos, MIDI, micrófono y sonido. Al publicar solo se comprueba que cada paquete firmado se instala, arranca, deja practicar y suena, porque el código ya ha pasado. Una vez por semana todos los recorridos se ejecutan en todos los sistemas.
