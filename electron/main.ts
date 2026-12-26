@@ -80,7 +80,7 @@ const settings = z.object({
   countIn: z.boolean(), autoNext: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
   midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16) }),
-  seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
+  sections: z.array(z.string().max(20)).max(20), seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
 }).partial().strict();
 const analysis = z.object({ notes: count, seconds: z.number(), level: z.number().min(1).max(IMPOSSIBLE), print: z.string().max(200) }).passthrough();
 const none = z.undefined().or(z.null()).transform(() => undefined);

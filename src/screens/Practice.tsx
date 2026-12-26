@@ -8,6 +8,9 @@ import { fitRange, Keyboard, type KeyboardHandle } from "../components/Keyboard"
 import { ScoreView } from "../components/ScoreView";
 import { useMidi } from "../components/Shell";
 import { Button, Segmented, Slider, Switch } from "../components/ui";
+import { HANDHELD } from "../device";
+import { heldOf, spanOf } from "../engine/span";
+import { KEY, KeyWindow, useRoom } from "../components/KeyWindow";
 import { fitsIn, keysOf, rangeFor } from "../engine/fit";
 import type { Hand as HandName, ScoreModel } from "../engine/model";
 import type { PracticeResult, Suggestion } from "../engine/practice";
@@ -57,6 +60,11 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
     const [first, last] = small && !fit ? [21, 108] : keysOf(settings.piano); if (!model || settings.keyboardRange !== "fit") return [first, last];
     const m = model.notes.map((n) => n.midi), [a, b] = fitRange(Math.min(...m), Math.max(...m)); return [Math.max(first, a), Math.min(last, b)];
   }, [model, settings.keyboardRange, settings.piano, small, fit]);
+  const [strip, room] = useRoom<HTMLDivElement>(), span = useMemo(() => {
+    if (!HANDHELD || !model || !room) return null; const mine = model.notes.filter((n) => !played || (n.ms >= model.measures[played.from].ms && n.ms < (model.measures[played.to + 1]?.ms ?? Infinity))), notes = mine.length ? mine : model.notes;
+const chords = new Map<number, number[]>(); for (const n of notes) chords.set(n.ms, [...(chords.get(n.ms) ?? []), n.midi]);
+    return spanOf(notes.map((n) => n.midi), room, KEY.good, KEY.least, [21, 108], heldOf([...chords.values()]));
+  }, [model, room, played]);
   const toggle = useCallback(() => { setPanel(false); setTurn(null); p.toggle(); }, [p]), leave = useCallback(() => { p.reset(); back(); }, [p, back]);
   const tempo = useCallback((d: number) => setSpeed((v) => Math.max(0.3, Math.min(1.5, Math.round((v + d) * 20) / 20))), []);
   // The tempo that moved by itself is where the buttons carry on from.
@@ -121,7 +129,7 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
           <Switch label={t("La app toca la otra mano", "The app plays the other hand")} checked={accompany} onChange={setAccompany} /><Switch label={t("Tempo que se adapta", "Tempo that adapts")} hint={t("Baja si te atascas y sube cuando vas seguro.", "It eases off when you struggle and picks up when you are sure.")} checked={adaptive} onChange={setAdaptive} />
           {(isStudy(found.version.id) || route.lesson) && <AutoSwitch hint />}
           <Switch label={t("Compás de entrada", "Count-in")} checked={settings.countIn} onChange={(countIn) => setSettings({ countIn })} /><Switch label={t("Nombres en las teclas", "Names on the keys")} checked={settings.showNames} onChange={(showNames) => setSettings({ showNames })} />
-          <Switch label={settings.piano && settings.piano !== 88 ? t(`Las ${settings.piano} teclas`, `All ${settings.piano} keys`) : t("Las 88 teclas", "All 88 keys")} hint={t("Si no, solo la zona que usa la pieza.", "Otherwise, only the part the piece uses.")} checked={settings.keyboardRange === "full"} onChange={(v) => setSettings({ keyboardRange: v ? "full" : "fit" })} />
+          {!HANDHELD && <Switch label={settings.piano && settings.piano !== 88 ? t(`Las ${settings.piano} teclas`, `All ${settings.piano} keys`) : t("Las 88 teclas", "All 88 keys")} hint={t("Si no, solo la zona que usa la pieza.", "Otherwise, only the part the piece uses.")} checked={settings.keyboardRange === "full"} onChange={(v) => setSettings({ keyboardRange: v ? "full" : "fit" })} />}
           {small && settings.piano !== 88 && <Switch id="fit" label={t("Adaptar a mi teclado", "Fit to my keyboard")} hint={t("Las notas que no tienes pasan a otra octava.", "The notes you do not have move to another octave.")} checked={fit !== null} onChange={(on) => setSettings({ asWritten: on ? settings.asWritten.filter((x) => x !== id) : [...settings.asWritten, id!] })} />}
           <Segmented small label={t("Dedos", "Fingers")} value={settings.fingers} onChange={(fingers) => setSettings({ fingers })} options={[{ value: "off", label: t("Sin dedos", "No fingers") }, { value: "keys", label: t("En las teclas", "On the keys") }, { value: "score", label: t("Y en la partitura", "On the score too") }]} /><p className="muted small">{t("Los dedos impresos se respetan; el resto es una sugerencia calculada para una mano media.", "Printed fingers are kept; the rest is a suggestion worked out for an average hand.")}</p>
           <h2><Volume2 size={16} />{t("Volumen", "Volume")}</h2>{([["performance", t("Lo que tocas", "What you play")], ["accompaniment", t("Acompañamiento", "Accompaniment")], ["metronome", t("Metrónomo", "Metronome")]] as const).map(([k, n]) => <Slider key={k} label={n} value={Math.round(settings.volumes[k] * 100)} onChange={(v) => setSettings({ volumes: { ...settings.volumes, [k]: v / 100 } })} format={(v) => `${v} %`} />)}
@@ -129,8 +137,8 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
           <h2>{t("Tamaño de la partitura", "Score size")}</h2><div className="row"><Button icon aria-label={t("Más pequeña", "Smaller")} onClick={() => setSettings({ scoreSize: Math.max(25, settings.scoreSize - 5) })}><ZoomOut size={18} /></Button><Button icon aria-label={t("Más grande", "Larger")} onClick={() => setSettings({ scoreSize: Math.min(90, settings.scoreSize + 5) })}><ZoomIn size={18} /></Button></div>
         </div>}
       </div>
-      <div className="pr-keys">{showFall && model && <FallingNotes ref={falling} model={model} low={low} high={high} />}<Keyboard ref={board} low={low} high={high} height={showFall && !showScore ? 132 : 146} names={settings.showNames ? "all" : "c"} style={settings.notes} />
-        {!midi.input && !ear && !live.active && mode !== "listen" && <p className="no-piano">{t("Sin piano conectado. Puedes tocar con el ratón o con las letras A a Ñ del ordenador; Z y X cambian de octava.", "No piano connected. You can play with the mouse or the computer keys A to L; Z and X change octave.")} <button type="button" className="link" onClick={() => go({ at: "settings", tab: "piano" })}>{t("Conectar piano o micrófono", "Connect a piano or microphone")}</button></p>}</div>
+      <div className="pr-keys" ref={strip}>{span ? <KeyWindow span={span}>{showFall && model && <FallingNotes ref={falling} model={model} low={span.low} high={span.high} />}<Keyboard ref={board} low={span.low} high={span.high} names={settings.showNames ? "all" : "c"} style={settings.notes} /></KeyWindow> : <>{showFall && model && <FallingNotes ref={falling} model={model} low={low} high={high} />}<Keyboard ref={board} low={low} high={high} height={showFall && !showScore ? 132 : 146} names={settings.showNames ? "all" : "c"} style={settings.notes} /></>}
+        {!midi.input && !ear && !live.active && mode !== "listen" && <p className="no-piano">{HANDHELD ? t("Sin piano conectado. Puedes tocar en la pantalla.", "No piano connected. You can play on the screen.") : t("Sin piano conectado. Puedes tocar con el ratón o con las letras A a Ñ del ordenador; Z y X cambian de octava.", "No piano connected. You can play with the mouse or the computer keys A to L; Z and X change octave.")} <button type="button" className="link" onClick={() => go({ at: "settings", tab: "piano" })}>{t("Conectar piano o micrófono", "Connect a piano or microphone")}</button></p>}</div>
       {result && model && <Result onNext={settings.autoNext && (route.lesson || result.whole) && result.hit === result.total && result.wrong === 0 ? after : undefined} result={result} piece={id!} model={model} title={title} before={progress.recent.filter((s) => s.piece === id).map((s) => s.result)} best={progress.pieces.find((x) => x.piece === id)?.best ?? 0} onPick={apply} onStudy={info.platform === "web" || !settings.ai.wanted ? undefined : (bars) => { setResult(null); go({ at: "composer", preset: { kind: "study", idea: `${t("Los pasajes difíciles de", "The hard passages of")} «${title}»`, level: Math.max(1, Math.min(10, found.version.level)), hands: hands.length > 1 ? "both" : hands[0], seconds: 30, passage: passageOf(model, bars) } }); }} onClose={() => { setResult(null); p.wipe(); }} onLeave={() => { setResult(null); leave(); }} />}
     </div>
   );

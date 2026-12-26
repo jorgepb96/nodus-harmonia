@@ -1,0 +1,39 @@
+# Nodus Harmonia for iPhone and iPad: the browser edition (dist-ios) inside a native window.
+# `npm run build:ios`, then `xcodegen` in this folder.
+name: NodusHarmonia
+options:
+  bundleIdPrefix: com.drakonis96.nodus
+  deploymentTarget: { iOS: "18.0" }
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+targets:
+  NodusHarmonia:
+    type: application
+    platform: iOS
+    sources:
+      - path: Harmonia
+      - { path: ../dist-ios, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drakonis96.nodus.harmonia
+        PRODUCT_NAME: Nodus Harmonia
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "0.1.3"
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: Harmonia/Info.plist
+      properties:
+        CFBundleDisplayName: Harmonia
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: { UIColorName: Launch }
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false

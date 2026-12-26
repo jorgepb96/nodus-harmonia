@@ -3708,5 +3708,21 @@
  "Left arrow": "Seta para a esquerda",
  "Right arrow": "Seta para a direita",
  "Inside a lesson you can choose where it sounds: the connected keyboard, this device or both. It starts with the keyboard; if yours makes no sound of its own, choose Device.": "Dentro de uma lição, você pode escolher por onde sai o som: o teclado conectado, este dispositivo ou os dois. No início sai no teclado; se o seu não tem som próprio, escolha Dispositivo.",
- "The left and right arrow keys go to the previous and next step of a lesson.": "As setas esquerda e direita do computador vão para a etapa anterior e a seguinte da lição."
+ "The left and right arrow keys go to the previous and next step of a lesson.": "As setas esquerda e direita do computador vão para a etapa anterior e a seguinte da lição.",
+ "Phone": "Celular",
+ "Tablet": "Tablet",
+ "Move up": "Subir",
+ "Move down": "Descer",
+ "Arrange sections": "Ordenar seções",
+ "More sections": "Mais seções",
+ "More": "Mais",
+ "Done": "Concluído",
+ "Arrange": "Ordenar",
+ "Drag to change the order. The first three are always at hand in the bar.": "Arraste para mudar a ordem. As três primeiras ficam sempre à mão na barra.",
+ "In the bar": "Na barra",
+ "Behind “More”": "Em “Mais”",
+ "Back to the first order": "Voltar à ordem inicial",
+ "If you do not have one yet, carry on: you can play on the screen.": "Se você ainda não tem um, siga em frente: dá para tocar na tela.",
+ "No piano connected. You can play on the screen.": "Nenhum piano conectado. Você pode tocar na tela.",
+ "A piano cannot be connected with a cable here yet. You can play on the screen or use the microphone.": "Aqui ainda não é possível conectar um piano por cabo. Você pode tocar na tela ou usar o microfone."
 }

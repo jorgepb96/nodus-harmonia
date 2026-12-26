@@ -1,4 +1,6 @@
 /** Sampled piano for the computer's own sound, with one volume per kind of sound. */
+/** Apple’s tablets and phones open AAC and not Ogg: their edition carries the same recordings that way. */
+const SOUNDS = import.meta.env?.VITE_SOUNDS ?? "ogg";
 export type Bus = "performance" | "accompaniment" | "metronome";
 export interface AudioOut {
   /** Seconds on the clock that everything is scheduled against. */
@@ -40,7 +42,7 @@ export class Synth implements AudioOut {
     return (this.loading ??= (async () => {
       for (const layer of [LAYERS[1], LAYERS[0], LAYERS[2]]) {
         await Promise.all(ROOTS.map(async (root) => {
-          const r = await fetch(this.url(`piano/${layer.v}/${root}.ogg`));
+          const r = await fetch(this.url(`piano/${layer.v}/${root}.${SOUNDS}`));
           if (!r.ok) throw new Error(`Piano sample ${layer.v}/${root}: ${r.status}`);
           this.buffers.set(`${layer.v}:${root}`, await this.ctx.decodeAudioData(await r.arrayBuffer()));
         }));

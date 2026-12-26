@@ -8,7 +8,7 @@ export default tseslint.config(
       "node_modules/**",
       ".venv/**",
       "dist/**",
-      "dist-web/**",
+      "dist-web/**", "dist-ios/**", "ios/**",
       "web/sw.js",
       "dist-electron/**",
       "release/**",

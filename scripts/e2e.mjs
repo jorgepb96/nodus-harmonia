@@ -605,6 +605,18 @@ part("ai tutor", withAi(async (h, ai) => {
   // After a poor attempt, a study for the bars that went wrong.
   const id = (await call(page, "progress")).imports[0].id; await page.evaluate((v) => window.__go({ at: "practice", version: v, mode: "tempo", speed: 1 }), id); await page.waitForSelector(".practice[data-ready=true]"); await page.locator(".play").click(); await playInTime(page, { skip: 2 }); await page.waitForSelector("dialog.result", { timeout: 20000 }); await page.locator("[data-suggestion=study]").click(); assert.match(await page.locator(".ask").innerText(), /se te resisten/); await page.getByTestId("compose").click(); await page.waitForSelector("[data-made]", { timeout: 30000 }); assert.match(ai.seen.at(-1).text, /<bars>\nright: /);
 }), { seconds: 260 });
+part("sections", async (h) => {
+  const { page } = h, size = (w) => h.app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 800), w), bar = () => page.locator(".tab-bar button").evaluateAll((x) => x.map((b) => b.dataset.nav ?? "more"));
+  await size(400); await page.waitForSelector(".tab-bar"); assert.equal(await page.locator(".sidebar").count(), 0); assert.deepEqual(await bar(), ["home", "course", "library", "more"]);
+  await page.getByTestId("more").click(); assert.equal(await page.locator(".more-sheet [data-nav=settings]").count(), 1); await page.getByTestId("sections-edit").click();
+  // Dragged by its handle, from “More” to the second place.
+  const at = async (n) => { const b = await page.locator(`[data-section=${n}] .grip`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, from = await at("exercises"), to = await at("course");
+  await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 12 }); await page.mouse.up(); await until("dragged", async () => String(await bar()) === "home,exercises,course,more");
+  await page.locator("[data-section=home]").getByRole("button", { name: /^(Bajar|Move down)/ }).click(); await until("moved with its button", async () => String(await bar()) === "exercises,home,course,more"); await page.screenshot({ path: "test-results/e2e/sections-order.png" });
+  await page.waitForTimeout(400); await page.reload(); await page.waitForSelector(".tab-bar"); assert.deepEqual(await bar(), ["exercises", "home", "course", "more"], "it stays");
+  await page.getByTestId("more").click(); await page.keyboard.press("Escape"); assert.equal(await page.locator(".more-sheet").count(), 0); await page.getByTestId("more").click(); await page.locator(".more-sheet [data-nav=theory]").click(); assert.equal(await page.locator(".more-sheet").count(), 0); assert.equal(await page.locator(".app").getAttribute("data-route"), "theory"); assert.equal(await page.getByTestId("more").getAttribute("aria-current"), "page");
+  await page.getByTestId("more").click(); await page.getByTestId("sections-edit").click(); await page.locator(".sheet-reset").click(); await until("as at first", async () => String(await bar()) === "home,course,library,more"); await size(1240); await page.waitForSelector(".sidebar"); assert.equal(await page.locator(".tab-bar").count(), 0);
+});
 for (const [k, [language, theme, width]] of [["es", "light", 1440], ["en", "dark", 1440], ["en", "light", 1000], ["es", "dark", 760], ["es", "light", 400], ["en", "dark", 400]].entries()) part(`look ${language} ${theme} ${width}`, async (h) => {
   const { page } = h, bad = [], look = async (name) => {
     await page.waitForTimeout(350); await page.screenshot({ path: `test-results/e2e/${k}-${name}.png` });
@@ -613,12 +625,13 @@ for (const [k, [language, theme, width]] of [["es", "light", 1440], ["en", "dark
       for (const b of root.querySelectorAll("button,select,input,a")) { const r = b.getBoundingClientRect(); if (!r.width || b.closest("[popover]:not(:popover-open)")) continue; const n = b.getAttribute("aria-label") || b.textContent.trim() || b.closest("label")?.textContent.trim() || b.title; if (!n) out.push(`${name}: no name ${b.outerHTML.slice(0, 90)}`); if ((r.right > w + 2 || r.left < -2) && !b.closest(".keyboard,.gym nav,.settings-grid nav,.chips,.mini,.sheet-scroll")) out.push(`${name}: outside ${n} ${Math.round(r.left)}-${Math.round(r.right)}`); }
       return out; }, name));
   };
-  const item = (n) => page.locator(`.sidebar nav > [data-nav=${n}]`); for (const n of ["home", "course", "exercises", "progress", "library"]) { await item(n).click(); await look(n); }
+  const visit = async (n) => { if (width >= 700) await page.locator(`.sidebar nav > [data-nav=${n}], .side-foot [data-nav=${n}]`).click(); else { if (!(await page.locator(`.tab-bar [data-nav=${n}]`).count())) await page.getByTestId("more").click(); await page.locator(`.tab-bar [data-nav=${n}], .more-sheet [data-nav=${n}]`).click(); } };
+  for (const n of ["home", "course", "exercises", "progress", "library"]) { await visit(n); await look(n); }
   await call(page, "settingsSet", { ai: { remoteEnabled: true, profiles: { custom: { baseUrl: "http://127.0.0.1:9/v1", models: ["un-modelo-con-un-nombre-bastante-largo"] } }, composer: null, tutor: null } });
-  await page.evaluate(() => window.__go({ at: "composer" })); await look("composer"); await page.evaluate(() => window.__go({ at: "tutor" })); await look("tutor"); await item("library").click();
+  await page.evaluate(() => window.__go({ at: "composer" })); await look("composer"); await page.evaluate(() => window.__go({ at: "tutor" })); await look("tutor"); await visit("library");
   await page.locator(".piece-open").first().click(); await look("piece"); await page.getByTestId("practise").click(); await page.waitForSelector(".practice[data-ready=true]", { timeout: 30000 }); await look("practice"); if (width > 860) assert.ok((await page.locator(".practice>header").boundingBox()).height < 72, "the bar of the practice is one line"); for (const g of await page.locator(".practice .segmented").all()) assert.ok((await g.boundingBox()).height < 50, "a selector is on two lines"); await page.locator(".practice .leave").click();
-  for (const t of ["piano", "sound", "practice", "ai", "general", "data", "updates", "about"]) { if (t === "piano") await page.locator(".nodus-actions .icon-button").last().click(); await page.locator(`[data-tab=${t}]`).click(); await look(`settings-${t}`); }
-  await item("course").click(); await page.locator("[data-lesson]").nth(8).click(); await look("lesson"); await page.locator(".lesson .leave").click(); if (language === "en") { await item("home").click(); const text = await page.locator(".app").innerText(); assert.doesNotMatch(text, /[¿¡]|\b(Continuar|Siguiente|Lección|Curso|Racha)\b/); }
+  for (const t of ["piano", "sound", "practice", "ai", "general", "data", "updates", "about"]) { if (t === "piano") await visit("settings"); await page.locator(`[data-tab=${t}]`).click(); await look(`settings-${t}`); }
+  await visit("course"); await page.locator("[data-lesson]").nth(8).click(); await look("lesson"); await page.locator(".lesson .leave").click(); if (language === "en") { await visit("home"); const text = await page.locator(".app").innerText(); assert.doesNotMatch(text, /[¿¡]|\b(Continuar|Siguiente|Lección|Curso|Racha)\b/); }
   assert.deepEqual(bad, []);
 }, { settings: { ...READY, language, theme, notes: language === "es" ? "names" : "letters" }, width });
 

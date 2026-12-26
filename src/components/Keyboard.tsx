@@ -3,8 +3,9 @@ import { keys } from "../audio";
 import { useLanguage, useT } from "../i18n";
 import { isBlack, noteName, whiteIndex } from "../music/theory";
 import type { Hand } from "../engine/model";
+import { follow } from "./KeyWindow";
 
-export interface KeyboardHandle { set(midi: number, cls: string, on: boolean): void; clear(cls?: string): void; flash(midi: number, cls: string, ms?: number): void; guide(notes: { midi: number; hand: Hand; finger?: number }[], fingers?: boolean): void }
+export interface KeyboardHandle { set(midi: number, cls: string, on: boolean): void; clear(cls?: string): void; flash(midi: number, cls: string, ms?: number): void; guide(notes: { midi: number; hand: Hand; finger?: number }[], fingers?: boolean, /** What comes right after: kept in sight too, if there is room. */ soon?: readonly number[]): void }
 interface Props { low?: number; high?: number; names?: "all" | "c" | "none"; style?: "names" | "letters"; height?: number; label?: string; marked?: Record<number, string>; readOnly?: boolean; onKey?: (midi: number) => void }
 /** Where each key sits, from 0 to 1, for the keyboard and for the notes that fall on it. */
 export function keyBoxes(low: number, high: number) {
@@ -33,10 +34,11 @@ export const Keyboard = memo(forwardRef<KeyboardHandle, Props>(function Keyboard
     set(m, c, on) { el(m)?.classList.toggle(c, on); },
     clear(c) { guided.current = ""; box.current?.querySelectorAll(".key").forEach((k) => { for (const x of c ? [c] : ["ok", "bad", "next", "left", "sound"]) k.classList.remove(x); }); },
     flash(m, c, ms = 380) { const k = el(m); if (!k) return; k.classList.add(c); setTimeout(() => k.classList.remove(c), ms); },
-    guide(n, fingers) {
+    guide(n, fingers, soon) {
       const key = n.map((x) => `${x.midi}${x.hand}${x.finger}`).join() + fingers; if (key === guided.current) return; guided.current = key;
       box.current?.querySelectorAll<HTMLElement>(".key.next").forEach((k) => { k.classList.remove("next", "left"); delete k.dataset.finger; });
       for (const x of n) { const k = el(x.midi); if (!k) continue; k.classList.add("next"); k.classList.toggle("left", x.hand === "L"); if (fingers && x.finger) k.dataset.finger = String(x.finger); }
+      follow(box.current, n.map((x) => x.midi), soon);
     },
   }), []);
   useEffect(() => { for (const m of keys.down.keys()) el(m)?.classList.add("down"); return keys.on((e) => el(e.midi)?.classList.toggle("down", e.type === "on")); }, [low, high]);

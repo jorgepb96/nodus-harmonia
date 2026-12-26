@@ -64,3 +64,8 @@ secrets/
 
 # Local agent/tool state
 .codex/
+
+ios/*.xcodeproj/
+ios/Harmonia/Info.plist
+ios/DerivedData/
+dist-ios/

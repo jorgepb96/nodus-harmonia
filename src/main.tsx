@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/newsreader";
 import "@fontsource-variable/newsreader/wght-italic.css";
 import "@fontsource-variable/inter";
+import "./device";
+import "./device";
 import "./app.css";
 import "./ported.css";
 import { App } from "./App";

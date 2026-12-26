@@ -7,6 +7,8 @@ import { dropped, ImportDialog } from "./components/ImportDialog";
 import { MiniPlayer } from "./components/MiniPlayer";
 import { NotificationsPanel, useAnnouncements } from "./components/NotificationsPanel";
 import { Header, Sidebar } from "./components/Shell";
+import { TabBar } from "./components/TabBar";
+import { PHONE, useMedia } from "./media";
 import { UpdateBanner, type UpdateInstallation } from "./components/UpdateBanner";
 import { WhatsNewModal } from "./components/WhatsNewModal";
 import { useLanguage, useT } from "./i18n";
@@ -32,7 +34,7 @@ import { useApp } from "./state";
 export function App() {
   const { route, go, back, info, settings, setSettings, toast, progress, notify } = useApp(), t = useT(), lang = useLanguage(), notices = useAnnouncements(), [bell, setBell] = useState<HTMLElement | null>(null), [news, setNews] = useState<"startup" | "all" | null>(null), [files, setFiles] = useState<FileIn[] | null>(null), [over, setOver] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("harmonia.sidebar") === "0"), fold = () => { setCollapsed(!collapsed); localStorage.setItem("harmonia.sidebar", collapsed ? "1" : "0"); };
-  const immersive = route.at === "practice" || route.at === "lesson" || route.at === "placement", content = useRef<HTMLDivElement>(null), at = JSON.stringify(route);
+  const phone = useMedia(PHONE), immersive = route.at === "practice" || route.at === "lesson" || route.at === "placement", content = useRef<HTMLDivElement>(null), at = JSON.stringify(route);
   // The first run has its own welcome; from then on, each new version tells what it brings, once.
   useEffect(() => { if (!settings.onboarded) return; if (!settings.seenVersion) setSettings({ seenVersion: info.version }); else if (settings.seenVersion !== info.version) setNews("startup"); }, [settings.onboarded]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNews = useCallback(() => { setNews(null); setSettings({ seenVersion: info.version }); }, [info.version, setSettings]);
@@ -62,11 +64,12 @@ export function App() {
   };
   return (
     <div className={`app ${immersive ? "immersive" : ""} ${collapsed ? "collapsed" : ""} ${info.platform === "darwin" ? "darwin" : ""}`} data-route={route.at} onDragOver={(e) => { if (!immersive && e.dataTransfer.types.includes("Files")) setOver(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={(e) => { setOver(false); if (immersive || !e.dataTransfer.files.length) return; e.preventDefault(); void dropped(e.dataTransfer).then(setFiles); }}>
-      {!immersive && <><Header unread={notices.unread} collapsed={collapsed} onCollapse={fold} onBell={(e) => { const el = e.currentTarget; setBell((b) => (b ? null : el)); }} /><Sidebar onImport={() => setFiles([])} /></>}
+      {!immersive && <><Header unread={notices.unread} collapsed={collapsed} onCollapse={fold} onBell={(e) => { const el = e.currentTarget; setBell((b) => (b ? null : el)); }} />{!phone && <Sidebar onImport={() => setFiles([])} />}</>}
       <div className="content" ref={content}>
         <ErrorBoundary key={at} message={t("Algo ha fallado en esta pantalla", "Something went wrong on this screen")} action={t("Volver a empezar", "Start again")}>{screen()}</ErrorBoundary>
         {!immersive && <MiniPlayer />}
       </div>
+      {!immersive && phone && <TabBar />}
       {!immersive && <UpdateBanner installation={installation} />}
       {bell && !immersive && <NotificationsPanel anchor={bell} onClose={() => setBell(null)} announcements={notices.announcements} enabled={notices.enabled} onMarkRead={notices.markRead} onRefresh={notices.refresh} onClear={notices.clear} onOpenSettings={() => { setBell(null); go({ at: "settings", tab: "updates" }); }} />}
       {news && !immersive && <WhatsNewModal current={info.version} notes={releaseNotesUpTo(info.version)} startup={news === "startup"} onClose={closeNews} />}

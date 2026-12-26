@@ -3708,5 +3708,21 @@
  "Left arrow": "Flèche gauche",
  "Right arrow": "Flèche droite",
  "Inside a lesson you can choose where it sounds: the connected keyboard, this device or both. It starts with the keyboard; if yours makes no sound of its own, choose Device.": "Dans une leçon, tu peux choisir où sort le son : le clavier connecté, cet appareil ou les deux. Au début, c’est le clavier ; si le tien n’a pas de son propre, choisis Appareil.",
- "The left and right arrow keys go to the previous and next step of a lesson.": "Les flèches gauche et droite de l’ordinateur vont à l’étape précédente et à la suivante de la leçon."
+ "The left and right arrow keys go to the previous and next step of a lesson.": "Les flèches gauche et droite de l’ordinateur vont à l’étape précédente et à la suivante de la leçon.",
+ "Phone": "Téléphone",
+ "Tablet": "Tablette",
+ "Move up": "Monter",
+ "Move down": "Descendre",
+ "Arrange sections": "Ordonner les sections",
+ "More sections": "Plus de sections",
+ "More": "Plus",
+ "Done": "Terminé",
+ "Arrange": "Ordonner",
+ "Drag to change the order. The first three are always at hand in the bar.": "Faites glisser pour changer l’ordre. Les trois premières restent toujours à portée de main dans la barre.",
+ "In the bar": "Dans la barre",
+ "Behind “More”": "Dans « Plus »",
+ "Back to the first order": "Revenir à l’ordre initial",
+ "If you do not have one yet, carry on: you can play on the screen.": "Si vous n’en avez pas encore, continuez : vous pouvez jouer sur l’écran.",
+ "No piano connected. You can play on the screen.": "Aucun piano connecté. Vous pouvez jouer sur l’écran.",
+ "A piano cannot be connected with a cable here yet. You can play on the screen or use the microphone.": "On ne peut pas encore brancher un piano par câble ici. Vous pouvez jouer sur l’écran ou utiliser le micro."
 }
