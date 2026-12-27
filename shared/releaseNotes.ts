@@ -10,6 +10,17 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.6.0",
+    date: "2026-12-27",
+    highlights: [
+      { category: "new", scope: "course", es: "Cada bloque de Curso, Teoría, Ejercicios y Técnica tiene su imagen: mecanismos de piano, manuscritos, huesos y tendones de la mano… Púlsala para verla entera y saber en qué fijarte.", en: "Every block of Course, Theory, Exercises and Technique has its picture: piano mechanisms, manuscripts, the bones and tendons of the hand… Click it to see it whole and learn what to look at." },
+      { category: "new", scope: "course", es: "También hay ilustraciones dentro de muchas lecciones y temas de teoría, donde ayudan a entender lo que se explica.", en: "There are also illustrations inside many lessons and theory topics, where they help to understand what is explained." },
+      { category: "enhancement", scope: "exercises", es: "Técnica y Ejercicios se presentan como Curso y Teoría: un índice por bloques, tu avance a la vista y cada estudio en su propia página.", en: "Technique and Exercises now look like Course and Theory: an index by blocks, your progress in view and each study on its own page." },
+      { category: "enhancement", scope: "library", es: "Los filtros de la biblioteca se abren en un globo y en cada lista puedes elegir una o varias opciones a la vez.", en: "The library filters open in a balloon, and in each list you can choose one or several options at once." },
+      { category: "enhancement", scope: "library", es: "El compositor con IA va en cuatro pasos: qué quieres tocar, cómo suena, cómo se toca y quién la escribe.", en: "The AI composer goes in four steps: what you want to play, how it sounds, how it plays and who writes it." },
+    ],
+  },
+  {
     version: "0.5.0",
     date: "2026-12-26",
     highlights: [

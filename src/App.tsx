@@ -39,11 +39,12 @@ import { useApp } from "./state";
 export function App() {
   const { route, go, back, info, settings, setSettings, toast, progress, notify } = useApp(), t = useT(), lang = useLanguage(), notices = useAnnouncements(), [bell, setBell] = useState<HTMLElement | null>(null), [news, setNews] = useState<"startup" | "all" | null>(null), [files, setFiles] = useState<FileIn[] | null>(null), [over, setOver] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("harmonia.sidebar") === "0"), fold = () => { setCollapsed(!collapsed); localStorage.setItem("harmonia.sidebar", collapsed ? "1" : "0"); };
-  const phone = useMedia(PHONE), immersive = route.at === "practice" || route.at === "stage" || route.at === "lesson" || route.at === "placement", content = useRef<HTMLDivElement>(null), at = JSON.stringify(route);
+  const phone = useMedia(PHONE), immersive = route.at === "practice" || route.at === "stage" || route.at === "lesson" || route.at === "placement", content = useRef<HTMLDivElement>(null), at = JSON.stringify(route), place = route.at === "technique" && route.study ? "study" : at;
   // The first run has its own welcome; from then on, each new version tells what it brings, once.
   useEffect(() => { if (!settings.onboarded) return; if (!settings.seenVersion) setSettings({ seenVersion: info.version }); else if (settings.seenVersion !== info.version) setNews("startup"); }, [settings.onboarded]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeNews = useCallback(() => { setNews(null); setSettings({ seenVersion: info.version }); }, [info.version, setSettings]);
-  useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); if (route.at === "practice" || route.at === "placement" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); }, [place]); // eslint-disable-line react-hooks/exhaustive-deps -- choosing in a study does not move the page
+  useEffect(() => { if (route.at === "practice" || route.at === "placement" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { keepAwake(immersive || route.at === "exercises" || route.at === "technique" || route.at === "improvise"); }, [at, immersive]); // eslint-disable-line react-hooks/exhaustive-deps
   const lock = useRef(false), [asked, setAsked] = useState(false), installation = useMemo<UpdateInstallation>(() => ({ requested: asked, request: async () => {
     if (lock.current) return; lock.current = true; setAsked(true);
@@ -62,7 +63,7 @@ export function App() {
   if (!settings.onboarded) return <ErrorBoundary message={t("Algo ha fallado", "Something went wrong")} action={t("Reintentar", "Try again")}><Onboarding /></ErrorBoundary>;
   const screen = () => {
     switch (route.at) {
-      case "home": return <Home />; case "course": return <Course stage={route.stage} module={route.module} key={route.module} />; case "theory": return <Theory topic={route.topic} />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique family={route.family} key={at} />;
+      case "home": return <Home />; case "course": return <Course stage={route.stage} module={route.module} key={route.module} />; case "theory": return <Theory topic={route.topic} />; case "exercises": return <Exercises type={route.type} level={route.level} />; case "progress": return <Progress />; case "technique": return <Technique study={route.study} family={route.family} key={at} />;
       case "library": return <Library genre={route.genre} text={route.text} only={route.only} collection={route.collection} key={at} />; case "piece": return <Piece work={route.work} version={route.version} key={at} />;
       case "improvise": return <Improvise id={route.id} key={at} />; case "sight": return <Sight />; case "starter": return <Starter id={route.id} key={route.id} />;
       case "composer": return <Composer preset={route.preset} collection={route.collection} key={at} />; case "tutor": return <Tutor session={route.session} />;

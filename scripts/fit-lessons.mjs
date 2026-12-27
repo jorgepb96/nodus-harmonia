@@ -1,5 +1,5 @@
 /** Every step of every lesson on phones and tablets: says which ones need scrolling. Needs `npm run build:web`.
- *    node scripts/fit-lessons.mjs [device] [lesson]      HARMONIA_SHOTS=1 keeps pictures, HARMONIA_DARK=1 in the dark */
+ *    node scripts/fit-lessons.mjs [device] [lesson]      HARMONIA_SHOTS=1 keeps pictures, HARMONIA_DARK=1 in the dark, HARMONIA_LANG=fr in another language */
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -20,7 +20,7 @@ for (const [name, kind, width, height, insets] of DEVICES) {
   const c = await browser.newContext({ viewport: { width, height }, screen: { width, height }, locale: "es-ES", hasTouch: true, isMobile: true, deviceScaleFactor: 2, colorScheme: process.env.HARMONIA_DARK === "1" ? "dark" : "light", userAgent: `Mozilla/5.0 (${kind}; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15` }), p = await c.newPage();
   await p.addInitScript(() => { const post = async (m) => (m.do === "start" ? { inputs: [], outputs: [] } : true); Object.defineProperty(window, "webkit", { value: { messageHandlers: { sync: { postMessage: post }, midi: { postMessage: post } } } }); window.__router = (go) => { window.__go = go; }; });
   const cdp = await c.newCDPSession(p); await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { ...insets, topMax: insets.top, bottomMax: insets.bottom, leftMax: insets.left, rightMax: insets.right } });
-  const base = `http://127.0.0.1:${server.address().port}/`; await p.goto(base); await p.waitForSelector(".onboarding"); await p.evaluate(async () => window.harmonia.call("settingsSet", { onboarded: true, language: "es", theme: "system", seenVersion: (await window.harmonia.call("appInfo")).version })); await p.waitForTimeout(1500); await p.reload(); await p.waitForFunction(() => window.__go);
+  const base = `http://127.0.0.1:${server.address().port}/`; await p.goto(base); await p.waitForSelector(".onboarding"); await p.evaluate(async (language) => window.harmonia.call("settingsSet", { onboarded: true, language, theme: "system", seenVersion: (await window.harmonia.call("appInfo")).version }), process.env.HARMONIA_LANG ?? "es"); await p.waitForTimeout(1500); await p.reload(); await p.waitForFunction(() => window.__go);
   for (const l of LESSONS) { if (lesson && !lesson.split(",").includes(l.id)) continue;
     await p.evaluate(() => window.__go({ at: "course" })); 
     for (let i = 0; i < l.steps.length; i++) {
@@ -29,7 +29,7 @@ for (const [name, kind, width, height, insets] of DEVICES) {
       const over = await p.evaluate(() => { const m = document.querySelector(".lesson-main"); return m.scrollHeight - m.clientHeight; });
       if (over > 1) { bad++; console.log(`${name} ${l.id} ${i + 1} ${l.steps[i].do}: ${over}`); }
       const covered = await p.evaluate(() => {
-        const out = [], main = document.querySelector(".lesson-main"), box = (e) => e.getBoundingClientRect(), parts = [...main.querySelectorAll("h1, h2, .lead, .drill-head p, .hands-figure svg, .demo svg[role=img], .demo figcaption, .staff-figure, .staff-card, .hear, .say:not(:empty), .choices button, .play-staff > .row, .board, .drill-foot > *:not(:empty), .tap-pad, .lesson-piece")].filter((e) => box(e).height > 1);
+        const out = [], main = document.querySelector(".lesson-main"), box = (e) => e.getBoundingClientRect(), parts = [...main.querySelectorAll("h1, h2, .lead, .drill-head p, .hands-figure svg, .demo svg[role=img], .demo figcaption, .staff-figure, .staff-card, .hear, .say:not(:empty), .choices button, .play-staff > .row, .board, .drill-foot > *:not(:empty), .tap-pad, .lesson-piece, .plate-figure")].filter((e) => box(e).height > 1);
         for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) { const a = box(parts[i]), b = box(parts[j]); if (parts[i].contains(parts[j]) || parts[j].contains(parts[i])) continue; if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) out.push(`${parts[i].className || parts[i].tagName} over ${parts[j].className || parts[j].tagName}`); }
         // What is drawn stays inside its card, unless the card scrolls on purpose.
         for (const c of main.querySelectorAll(".staff-figure, .staff-card")) { const v = c.querySelector(".sheet-scroll"); if (v && v.scrollHeight > v.clientHeight + 2) { out.push(`score scrolls ${v.clientHeight} of ${v.scrollHeight}`); continue; } const k = box(c); for (const e of c.querySelectorAll(".staff path, .notehead, .fing, .clef")) { const r = box(e); if (r.height > 0 && (r.top < k.top - 1 || r.bottom > k.bottom + 1 || r.left < k.left - 1 || r.right > k.right + 1)) { out.push("notes out of their card"); break; } } }

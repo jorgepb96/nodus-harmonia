@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen, BookOpenText, Check, CheckCheck, Ear, Gauge, Hand, Music, Timer } from "lucide-react";
 import { useLanguage, useT } from "../i18n";
 import { COURSE, LESSON_COUNT, nextLesson, STAGES, stageOf } from "../music/course";
+import { PlateThumb } from "../components/Plate";
 import { KnownLessons } from "../components/KnownLessons";
 import type { LessonKind, Stage } from "../music/lesson";
 import { useTheory } from "../theory/load";
@@ -33,7 +34,7 @@ export function Course({ stage, module }: { stage?: Stage; module?: string }) {
         if (stageOf(m) !== open) return null;
         const done = m.lessons.filter((l) => got.has(l.id)).length, pieces = m.pieces.flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; }), at = next?.module === i, part = theoryOf(m.id);
         return <li key={m.id} className={done === m.lessons.length ? "done" : at ? "here" : ""} id={`module-${m.id}`}>
-          <div className="module-head"><span className="module-n">{done === m.lessons.length ? <Check size={20} /> : i + 1}</span><div><h2>{t(m.es, m.en)}</h2><p>{t(m.goalEs, m.goalEn)}{m.extra ? ` ${t("Es opcional.", "It is optional.")}` : ""}</p></div><small>{done}/{m.lessons.length}</small></div>
+          <div className="module-side"><div className="module-head"><span className="module-n">{done === m.lessons.length ? <Check size={20} /> : i + 1}</span><div><h2>{t(m.es, m.en)}</h2><p>{t(m.goalEs, m.goalEn)}{m.extra ? ` ${t("Es opcional.", "It is optional.")}` : ""}</p></div><small>{done}/{m.lessons.length}</small></div><PlateThumb of="course" id={m.id} /></div>
           <ol className="lessons">{m.lessons.map((l) => { const Icon = ICON[l.kind], s = got.get(l.id); return <li key={l.id}><button type="button" className={next?.id === l.id ? "next" : ""} onClick={() => go({ at: "lesson", id: l.id })} data-lesson={l.id}><Icon size={17} aria-hidden="true" /><span>{t(l.es, l.en)}</span>{s ? <Stars n={s} size={13} /> : s === 0 ? <small className="knew"><Check size={13} />{t("Ya lo sabías", "You knew it")}</small> : next?.id === l.id ? <small>{t("Siguiente", "Next")}</small> : null}</button></li>; })}</ol>
           {part && <button type="button" className="link module-theory" data-theory={part.id} onClick={() => go({ at: "theory", topic: (part.topics.find((x) => !read.has(x.id)) ?? part.topics[0]).id })}><BookOpenText size={16} />{t("Teoría", "Theory")}: {part.title}<ArrowRight size={15} /></button>}
           {pieces.length > 0 && <div className="module-pieces"><small>{t("Para tocar después", "To play afterwards")}</small>{pieces.map((w) => <button type="button" key={w.id} onClick={() => go({ at: "piece", work: w.id })}><Cover work={w} size="s" />{titleOf(w, lang)}</button>)}</div>}
