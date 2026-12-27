@@ -374,6 +374,15 @@ part("technique", async (h) => {
   await page.evaluate(() => window.__go({ at: "progress" })); await page.waitForSelector(".page"); await page.screenshot({ path: "test-results/e2e/technique-progress.png", fullPage: true }); assert.match(await page.locator(".page").innerText(), /la menor armónica/);
 }, { seconds: 240 });
 /** Off, everything stays as it is; on, only what went without a slip moves on. */
+part("update strip", async ({ app, page }) => {
+  // As if a new version were already downloaded: a strip under the header, over the whole width, and the rest of the window complete below.
+  const status = { status: "downloaded", version: "9.9.9", currentVersion: "0.0.1", progress: 100, message: "", checkedAt: null, preferences: { automaticChecks: false, beta: false, autoDownload: false } };
+  await app.evaluate(({ ipcMain }, status) => { const all = ipcMain._invokeHandlers, was = all.get("harmonia:call"); all.set("harmonia:call", (e, command, ...x) => (command === "updateStatus" ? status : was(e, command, ...x))); }, status);
+  await page.reload(); const strip = page.locator(".update-banner"); await strip.waitFor(); await tab(page, "updates");
+  const at = () => page.evaluate(() => Object.fromEntries([["head", ".nodus-header"], ["strip", ".update-banner"], ["side", ".sidebar"], ["content", ".content"], ["foot", ".side-foot"]].map(([k, q]) => { const b = document.querySelector(q)?.getBoundingClientRect(); return [k, b && [b.left, b.top, b.right, b.bottom].map(Math.round)]; }).concat([["window", [0, 0, innerWidth, innerHeight]]])));
+  const b = await at(); await page.screenshot({ path: "test-results/e2e/update-strip.png" }); assert.equal(b.strip[1], b.head[3]); assert.deepEqual([b.strip[0], b.strip[2]], [0, b.window[2]]); assert.ok(b.strip[3] - b.strip[1] < 60, "one line"); assert.equal(b.side[1], b.strip[3]); assert.equal(b.content[1], b.strip[3]); assert.equal(b.side[3], b.window[3]); assert.equal(b.content[3], b.window[3]);
+  await strip.getByRole("button", { name: "Más tarde" }).click(); await strip.waitFor({ state: "detached" }); const c = await at(); assert.equal(c.content[1], c.head[3]); assert.equal(c.content[3], c.window[3]); assert.deepEqual(c.head, b.head);
+});
 part("profiles", async (h) => {
   const { page } = h, people = () => call(page, "profiles"), ready = async (sel) => { await page.waitForSelector(sel, { timeout: 20000 }); }, on = async (id) => until("the profile", async () => (await people().catch(() => ({}))).active === id), badge = () => page.locator(".nodus-badge");
   assert.equal(await badge().innerText(), "HARMONIA"); await call(page, "lessonDone", { id: "first-song", stars: 5 }); await call(page, "settingsSet", { goalMinutes: 45, ai: { remoteEnabled: true, profiles: {}, composer: null, tutor: null } });

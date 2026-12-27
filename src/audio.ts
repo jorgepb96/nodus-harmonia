@@ -90,7 +90,7 @@ hub.onMessage((m: MidiMessage) => {
 export function applySound(s: Settings) {
   if (out.output !== s.output) out.silence();
   out.output = s.output; out.echo = s.echoKeys; out.volumes = s.volumes; out.voiceRate = s.voiceRate ?? 1;
-  // What the app itself makes sound (the voice, the metronome, the piano of this device) comes out of this device, unless they prefer the sound card a piano with a cable also is: the notes for the piano go by MIDI.
+  // The voice comes out of this device, unless they prefer the sound card a piano with a cable also is. The rest of what the page plays goes wherever iOS says: see speak in Midi.swift.
   // Only here: the piano keeps quiet and the app plays its keys. If the app does not play them either, somebody has to.
   hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(s.voiceOut !== "piano");
   for (const b of ["performance", "accompaniment", "metronome", "voice"] as const) synth.setVolume(b, s.volumes[b]);

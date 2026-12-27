@@ -72,13 +72,12 @@ export function App() {
   };
   return (
     <div className={`app ${immersive ? "immersive" : ""} ${collapsed ? "collapsed" : ""} ${info.platform === "darwin" ? "darwin" : ""}`} data-route={route.at} onDragOver={(e) => { if (!immersive && e.dataTransfer.types.includes("Files")) setOver(true); }} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false); }} onDrop={(e) => { setOver(false); if (immersive || !e.dataTransfer.files.length) return; e.preventDefault(); void dropped(e.dataTransfer).then(setFiles); }}>
-      {!immersive && <><Header unread={notices.unread} collapsed={collapsed} onCollapse={fold} onBell={(e) => { const el = e.currentTarget; setBell((b) => (b ? null : el)); }} />{!phone && <Sidebar onImport={() => setFiles([])} />}</>}
+      {!immersive && <><div className="app-top"><Header unread={notices.unread} collapsed={collapsed} onCollapse={fold} onBell={(e) => { const el = e.currentTarget; setBell((b) => (b ? null : el)); }} /><UpdateBanner installation={installation} /></div>{!phone && <Sidebar onImport={() => setFiles([])} />}</>}
       <div className="content" ref={content}>
         <ErrorBoundary key={route.at === "stage" ? `stage ${route.version}` : at} message={t("Algo ha fallado en esta pantalla", "Something went wrong on this screen")} action={t("Volver a empezar", "Start again")}>{screen()}</ErrorBoundary>
         {!immersive && <MiniPlayer />}
       </div>
       {!immersive && phone && <TabBar />}
-      {!immersive && <UpdateBanner installation={installation} />}
       {bell && !immersive && <NotificationsPanel anchor={bell} onClose={() => setBell(null)} announcements={notices.announcements} enabled={notices.enabled} onMarkRead={notices.markRead} onRefresh={notices.refresh} onClear={notices.clear} onOpenSettings={() => { setBell(null); go({ at: "settings", tab: "updates" }); }} />}
       {news && !immersive && <WhatsNewModal current={info.version} notes={releaseNotesUpTo(info.version)} startup={news === "startup"} onClose={closeNews} />}
       {files && <ImportDialog files={files} onClose={() => setFiles(null)} />}
