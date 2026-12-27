@@ -29,17 +29,17 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
   }
 
   private func start() -> Bool {
-    if started { join(); return true }
+    if started { join(again: true); return true }
     let changed = MIDIClientCreateWithBlock("Harmonia" as CFString, &client) { @Sendable [weak self] note in
       let kind = note.pointee.messageID
-      guard kind == .msgSetupChanged || kind == .msgObjectAdded || kind == .msgObjectRemoved else { return }
+      guard [.msgSetupChanged, .msgObjectAdded, .msgObjectRemoved, .msgPropertyChanged].contains(kind) else { return }
       DispatchQueue.main.async { self?.changed() }
     }
     guard changed == noErr, MIDIOutputPortCreate(client, "out" as CFString, &output) == noErr else { return false }
     let read = MIDIInputPortCreateWithProtocol(client, "in" as CFString, ._1_0, &input) { @Sendable [weak self] list, source in
       // This runs on the system's MIDI thread; the main queue keeps the notes in their order.
-      // Which piano it came from travels as the number of its connection.
-      let from = Int32(truncatingIfNeeded: Int(bitPattern: source))
+      // Which piano it came from travels with its connection. Its number is asked for when the note arrives: the system may give it, or change it, after the piano appears.
+      let from = MIDIEndpointRef(truncatingIfNeeded: Int(bitPattern: source))
       var notes: [(bytes: [UInt32], at: MIDITimeStamp)] = []
       for packet in list.unsafeSequence() {
         for word in packet.words() where word >> 28 == 2 { notes.append(([(word >> 16) & 0xff, (word >> 8) & 0xff, word & 0xff], packet.pointee.timeStamp)) }
@@ -57,7 +57,8 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
     return true
   }
 
-  private func arrived(_ notes: [(bytes: [UInt32], at: MIDITimeStamp)], from: Int32) {
+  private func arrived(_ notes: [(bytes: [UInt32], at: MIDITimeStamp)], from endpoint: MIDIEndpointRef) {
+    let from = number(endpoint)
     let now = AVAudioTime.seconds(forHostTime: mach_absolute_time())
     let list = notes.map { note in
       let age = note.at == 0 ? 0 : max(0, now - AVAudioTime.seconds(forHostTime: note.at)) * 1000
@@ -125,9 +126,12 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
   }
 
   /// Listens to every piano there is; the page chooses which one counts.
-  private func join() {
+  /// `again` drops every connection and makes it anew, for one that has stopped bringing notes while the piano still seems to be there.
+  private func join(again: Bool = false) {
     let now = Set(sources)
-    for source in now.subtracting(joined) { MIDIPortConnectSource(input, source, UnsafeMutableRawPointer(bitPattern: Int(number(source)))) }
+    for source in joined where again || !now.contains(source) { MIDIPortDisconnectSource(input, source) }
+    if again { joined = [] }
+    for source in now.subtracting(joined) { MIDIPortConnectSource(input, source, UnsafeMutableRawPointer(bitPattern: Int(source))) }
     joined = now
   }
 

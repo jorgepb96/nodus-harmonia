@@ -4390,5 +4390,10 @@
  "Voice and metronome": "Voz e metrônomo",
  "This device": "Este aparelho",
  "The piano": "O piano",
- "With the piano on a cable. The piano needs its own sound card to play them.": "Com o piano por cabo. Para tocá-los, o piano precisa ter placa de som própria."
+ "With the piano on a cable. The piano needs its own sound card to play them.": "Com o piano por cabo. Para tocá-los, o piano precisa ter placa de som própria.",
+ "Not a single note has reached me from your piano. I have connected to it again: play a key to start. If nothing happens, unplug the cable and plug it in again.": "Nenhuma nota do seu piano chegou até mim. Conectei-me a ele de novo: toque uma tecla para começar. Se nada acontecer, desconecte o cabo e conecte-o outra vez.",
+ "Not a single note has reached me from your piano. I have connected to it again: try once more. If it is still the same, unplug the cable and plug it in again.": "Nenhuma nota do seu piano chegou até mim. Conectei-me a ele de novo: tente outra vez. Se continuar igual, desconecte o cabo e conecte-o outra vez.",
+ "On iPhone and iPad, the piano no longer stays connected without its notes being heard, and the connection is made again by itself.": "No iPhone e no iPad, o piano não fica mais conectado sem que suas notas sejam ouvidas, e a conexão se refaz sozinha.",
+ "If no note arrives from your piano, or you play without waiting for the count, the app tells you.": "Se nenhuma nota chega do seu piano, ou se você toca sem esperar a contagem, o app avisa.",
+ "At the end of a lesson, play C to go to the next one or D to go back to the course.": "No fim de uma lição, toque dó para ir à próxima ou ré para voltar ao curso."
 }

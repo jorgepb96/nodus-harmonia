@@ -17,6 +17,8 @@ import { fitRange, type KeyboardHandle } from "./Keyboard";
 import { useT } from "../i18n";
 import { useApp } from "../state";
 import { useHelp, useReading } from "../voice";
+import { lookForPianos } from "../web/midi";
+import { useMidi } from "./Shell";
 import { useRoom } from "./KeyWindow";
 import { Button } from "./ui";
 
@@ -60,7 +62,9 @@ export function StaffFigure({ example, label, small, tight }: { example: Example
 export function PlayStaff({ example, mode, guide, hands, goal = 70, first, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; hands?: ("R" | "L")[]; goal?: number; /** It is heard once by itself before playing. */ first?: boolean; onDone: (r: PracticeResult, ok: boolean) => void }) {
   const t = useT(), { settings } = useApp(), [card, room] = useRoom<HTMLDivElement>(), width = HANDHELD && room && room < 560 ? Math.max(440, Math.round(room / 15.6) * 20) : 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null), [passed, setPassed] = useState(false), tune = useTune(example);
   const notes = got?.model.notes.length ? got.model.notes.map((n) => n.midi) : [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
-  const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); setPassed(ok); onDone(r, ok); };
+  // Not one key in the whole passage, with a piano there: more likely that it is not heard than that nobody played.
+  const piano = Boolean(useMidi().input), pressed = useRef(0), [deaf, setDeaf] = useState(false);
+  const judged = (r: PracticeResult) => { if (mode !== "wait" && piano && !pressed.current) { setDeaf(true); p.wipe(); void lookForPianos(); return; } const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); setPassed(ok); onDone(r, ok); };
   const help = useHelp(), p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r, hearing: (m) => following.at(tune, m) }, { onPass: judged, onJudge: (e) => { if (mode !== "wait") return; help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); } }, tap);
   // On a phone or a tablet the passage takes the room there is, without its margins: whole if it can still be read, or else line by line, each one whole.
   const model = got?.model;
@@ -74,16 +78,16 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, first, onDon
   // At one's own pace there is nothing to start: the first note is already waiting.
   const { start, live } = p;
   useEffect(() => { if (got && mode === "wait") { const id = setTimeout(() => void start(), 60); return () => clearTimeout(id); } }, [got, mode, start]);
-  const begin = () => { offered.current = true; setRest(0); out.silence(); setLast(null); setPassed(false); void start(); };
+  const begin = () => { offered.current = true; setDeaf(false); setRest(0); out.silence(); setLast(null); setPassed(false); pressed.current = 0; void start(); };
   // It sounds by itself once, when the voice has finished; from then on it is paused, resumed and heard again with its button.
   const reading = useReading(), sounds = useFollowed(tune), [rest, setRest] = useState(0), offered = useRef(!first), busy = live.active && (mode !== "wait" || live.hit > 0);
   const listen = (from = 0) => { offered.current = true; setRest(0); p.reset(); hear(example, from); if (mode === "wait") setTimeout(() => void start(), 40); }, latest = useRef(listen); latest.current = listen;
   useEffect(() => { if (offered.current || !got || reading) return; if (busy || last) { offered.current = true; return; } const id = setTimeout(() => latest.current(), 700); return () => clearTimeout(id); }, [got, reading, busy, last]);
   // Whoever starts to play has heard enough.
-  useEffect(() => keys.on((e) => { if (e.type !== "on" || e.source === "mic") return; offered.current = true; setRest(0); if (mode === "wait" && following.tune() === tune) out.silence(); }), [mode, tune]);
+  useEffect(() => keys.on((e) => { if (e.type !== "on") return; pressed.current++; setDeaf(false); if (e.source === "mic") return; offered.current = true; setRest(0); if (mode === "wait" && following.tune() === tune) out.silence(); }), [mode, tune]);
   const pause = () => { const at = following.beat; out.silence(); setRest(Math.floor(at)); };
   const word = sounds ? t("Pausar", "Pause") : rest ? t("Seguir oyendo", "Keep listening") : t("Oír cómo suena", "Hear it");
-  const astray = last && !passed && (last.loose ?? 0) >= last.total / 3 ? t("Las notas están bien, pero fuera del pulso. Entra justo después de la cuenta y sigue los golpes del metrónomo.", "The notes are right, but off the beat. Come in right after the count and stay with the clicks of the metronome.") : null;
+  const astray = deaf ? t("No me ha llegado ninguna nota de tu piano. He vuelto a conectarlo: toca una tecla para empezar. Si no pasa nada, desenchufa el cable y vuelve a enchufarlo.", "Not a single note has reached me from your piano. I have connected to it again: play a key to start. If nothing happens, unplug the cable and plug it in again.") : last && !passed && mode === "tempo" && ((last.loose ?? 0) >= last.total / 3 || (pressed.current >= last.total * 0.7 && last.wrong <= last.total / 3)) ? t("Las notas están bien, pero fuera del pulso. Entra justo después de la cuenta y sigue los golpes del metrónomo.", "The notes are right, but off the beat. Come in right after the count and stay with the clicks of the metronome.") : null;
   useKeyStart(got !== null && mode !== "wait" && !live.active && !passed, begin, last ? 1500 : 400);
   return (
     <div className="play-staff" data-running={live.running} data-ready={got !== null}>
