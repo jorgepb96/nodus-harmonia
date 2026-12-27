@@ -4375,5 +4375,10 @@
  "A voice reads each step of the course. You can also silence it from the lesson itself.": "Une voix lit chaque étape du cours. Tu peux aussi la couper depuis la leçon.",
  "Encouragement and help from the voice": "Encouragements et aide de la voix",
  "It cheers you on while you play and tells you which way to go when you slip.": "Elle t’encourage pendant que tu joues et te dit de quel côté aller quand tu te trompes.",
- "Do not read aloud": "Ne pas lire à voix haute"
+ "Do not read aloud": "Ne pas lire à voix haute",
+ "When you listen to an example, the line now moves along its score too, and it always reaches the final bar line: the last notes and the rests take their full beats.": "Quand tu écoutes un exemple, la ligne avance aussi sur sa partition, et elle va toujours jusqu’à la barre finale : les dernières notes et les silences durent tous leurs temps.",
+ "Play any key to start an exercise in time: you hear the count-in and off you go.": "Joue n’importe quelle touche pour commencer un exercice en mesure : tu entends le décompte et c’est parti.",
+ "Answer questions with options from the piano: C, D, E, F… are the options from left to right, in any octave.": "Réponds aux questions à choix depuis le piano : do, ré, mi, fa… sont les options de gauche à droite, dans n’importe quelle octave.",
+ "With auto-advance on, explanations move on by themselves when the voice has finished reading them.": "Avec l’avance automatique, les explications passent toutes seules quand la voix a fini de les lire.",
+ "In Settings you can switch off the reading of the lessons and the encouragement separately.": "Dans les Réglages, tu peux désactiver séparément la lecture des leçons et les encouragements."
 }
