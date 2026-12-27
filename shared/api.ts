@@ -12,7 +12,7 @@ import type { CustomSession } from "../src/music/custom";
 import type { Review } from "./review";
 import type { Annotation, NewAnnotation } from "./annotations";
 import type { Performance } from "./performances";
-import type { People, Person } from "./profiles";
+import type { Face, People, Person } from "./profiles";
 
 export type Language = "es" | "en" | "fr" | "pt";
 export type SoundOutput = "computer" | "piano" | "both";
@@ -65,7 +65,7 @@ export interface Progress {
 }
 export interface SyncPeer { device: string; name: string; /** Last time their data were joined; 0, never. */ at: number; /** Awake and on the line right now; only the computer knows. */ near?: boolean }
 /** The computer waits to be found and the phone looks for it; a browser can do neither. */
-export interface SyncState { role: "host" | "guest" | "none"; on: boolean; name: string; peers: SyncPeer[]; open: boolean; /** Where this computer can be reached, to write it by hand on the phone. */ address?: string; asking: { name: string; code: string } | null; found: { id: string; name: string }[]; busy: boolean; error: string }
+export interface SyncState { role: "host" | "guest" | "none"; on: boolean; name: string; peers: SyncPeer[]; open: boolean; /** Where this computer can be reached, to write it by hand on the phone. */ address?: string; asking: { name: string; code: string } | null; found: { id: string; name: string }[]; busy: boolean; error: string; /** Just linked and with no namesake there: which of them is the person here? Nothing is joined until they say. */ who?: { name: string; people: Face[] } }
 export interface AppInfo { version: string; platform: string; arch: string; electron: string; chrome: string; userData: string; tests: boolean }
 export interface ImportInput { title: string; composer: string; analysis: Analysis; data: Uint8Array; license?: string; source?: string; pack?: string; ai?: Generated; collection?: string }
 
@@ -81,7 +81,7 @@ export interface Commands {
   profileUse: { in: { id: string }; out: People };
   profileRemove: { in: { id: string }; out: People };
   syncStatus: { in: void; out: SyncState }; /** Looks for others, or lets itself be found. */ syncOpen: { in: { open: boolean }; out: SyncState }; syncJoin: { in: { id: string }; out: SyncState };
-  /** Whether the figures on both screens are the same. */ syncAnswer: { in: { ok: boolean }; out: SyncState }; syncForget: { in: { device: string }; out: SyncState }; syncNow: { in: void; out: SyncState };
+  /** Whether the figures on both screens are the same. */ syncAnswer: { in: { ok: boolean }; out: SyncState }; syncForget: { in: { device: string }; out: SyncState }; /** Who one is on the computer just linked; null, nobody there. */ syncWho: { in: { id: string | null }; out: SyncState }; syncNow: { in: void; out: SyncState };
   settingsGet: { in: void; out: Settings };
   settingsSet: { in: Partial<Settings>; out: Settings };
   progress: { in: void; out: Progress };

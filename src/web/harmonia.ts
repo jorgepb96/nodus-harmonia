@@ -2,12 +2,12 @@
 import { Store } from "../../electron/store";
 import { dayOf } from "../../shared/streak";
 import type { Command, Commands, HarmoniaApi, ReaderState, SyncState } from "../../shared/api";
-import { FIRST, opened, roomOf, saved, tidy, without, type People } from "../../shared/profiles";
+import { faceOf, FIRST, opened, roomOf, saved, tidy, without, type People } from "../../shared/profiles";
 import { version } from "../../package.json";
 import { disk, loadSqlite } from "./sqlite";
 import { canSync, Guest } from "./guest";
 
-const LIST = "/profiles.json", fileOf = (id: string) => (id === FIRST ? "/harmonia.db" : `/profiles/${id}/harmonia.db`), READS = new Set<Command>(["profiles", "profileSave", "profileUse", "profileRemove", "syncStatus", "syncOpen", "syncJoin", "syncAnswer", "syncForget", "syncNow", "appInfo", "settingsGet", "progress", "sessionsOf", "pathOf", "sightLog", "takesOf", "performancesOf", "performanceRead", "fileSave", "importRead", "aiStatus", "readerStatus", "updateStatus", "announcementsList", "micAccess", "openExternalLink", "chooseFiles", "backupExport"]);
+const LIST = "/profiles.json", fileOf = (id: string) => (id === FIRST ? "/harmonia.db" : `/profiles/${id}/harmonia.db`), READS = new Set<Command>(["profiles", "profileSave", "profileUse", "profileRemove", "syncStatus", "syncOpen", "syncJoin", "syncAnswer", "syncForget", "syncWho", "syncNow", "appInfo", "settingsGet", "progress", "sessionsOf", "pathOf", "sightLog", "takesOf", "performancesOf", "performanceRead", "fileSave", "importRead", "aiStatus", "readerStatus", "updateStatus", "announcementsList", "micAccess", "openExternalLink", "chooseFiles", "backupExport"]);
 const base = () => new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open("nodus-harmonia", 1); r.onupgradeneeded = () => r.result.createObjectStore("files"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const kept = async (db: IDBDatabase, name: string) => new Promise<Uint8Array | undefined>((ok, no) => { const r = db.transaction("files").objectStore("files").get(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const keep = (db: IDBDatabase, name: string, data: Uint8Array | null) => new Promise<void>((ok, no) => { const x = db.transaction("files", "readwrite", { durability: "strict" }); if (data) x.objectStore("files").put(data, name); else x.objectStore("files").delete(name); x.oncomplete = () => ok(); x.onabort = x.onerror = () => no(x.error); });
@@ -26,7 +26,7 @@ export async function openInBrowser(): Promise<"ready" | "busy"> {
   const save = () => { clearTimeout(timer); timer = undefined; if (!dirty) return writing; dirty = false; store.backup("/copy"); const data = disk.get("/copy")!; writing = writing.then(() => keep(db, FILE, data)).catch((e) => { dirty = true; console.error("Harmonia could not save", e); }); return writing; };
   const changed = () => { dirty = true; timer ??= setTimeout(() => void save(), 400); };
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void save(); }); window.addEventListener("pagehide", () => void save());
-  const guest = canSync() ? new Guest({ store, profile: people.active, changed: () => listeners.forEach((l) => l("sync")), merged: () => { changed(); listeners.forEach((l) => l("data")); },
+  const guest = canSync() ? new Guest({ store, profile: people.active, people: () => people.list.map(faceOf), put: async (p) => { await write(saved(people, p)); listeners.forEach((l) => l("data")); }, changed: () => listeners.forEach((l) => l("sync")), merged: () => { changed(); listeners.forEach((l) => l("data")); },
     read: async () => { const b = await kept(db, "/sync.json"); return b && JSON.parse(new TextDecoder().decode(b)); }, write: (x) => keep(db, "/sync.json", new TextEncoder().encode(JSON.stringify(x))) }) : null, nobody: SyncState = { role: "none", on: false, name: "", peers: [], open: false, asking: null, found: [], busy: false, error: "" };
   await guest?.start().catch((e) => console.error(e));
   const off = (): never => { throw new Error("Esta función solo está en la aplicación de ordenador."); }, reader = (): ReaderState => ({ ready: false, busy: false, done: 0, total: 0, error: "" }), notices = () => ({ enabled: false, announcements: [] }), updates = () => ({ preferences: { automaticChecks: false, beta: false, autoDownload: false }, status: "disabled" as const, currentVersion: version, version: null, progress: null, message: "", checkedAt: null });
@@ -39,7 +39,7 @@ export async function openInBrowser(): Promise<"ready" | "busy"> {
       if (!(await kept(db, fileOf(id)))) { const s = new Store("/new"); s.setSettings(roomOf(store.settings())); s.backup("/copy"); s.close(); disk.delete("/new"); await keep(db, fileOf(id), disk.get("/copy")!); }
       const next = await write(opened(people, id, Date.now())); setTimeout(() => location.reload(), 0); return next;
     },
-    syncStatus: () => guest?.state() ?? nobody, syncOpen: ({ open }) => guest?.open(open) ?? nobody, syncJoin: ({ id }) => guest?.join(id) ?? nobody, syncAnswer: ({ ok }) => guest?.answer(ok) ?? nobody, syncForget: ({ device }) => guest?.forget(device) ?? nobody, syncNow: () => guest?.now() ?? nobody,
+    syncStatus: () => guest?.state() ?? nobody, syncOpen: ({ open }) => guest?.open(open) ?? nobody, syncJoin: ({ id }) => guest?.join(id) ?? nobody, syncAnswer: ({ ok }) => guest?.answer(ok) ?? nobody, syncForget: ({ device }) => guest?.forget(device) ?? nobody, syncWho: ({ id }) => guest?.who(id) ?? nobody, syncNow: () => guest?.now() ?? nobody,
     profileRemove: async ({ id }) => { const next = await write(without(people, id)); await keep(db, fileOf(id), null); return next; },
     settingsGet: () => store.settings(), settingsSet: (s) => store.setSettings(s), progress: () => store.progress(),
     sessionAdd: (x) => store.addSession(x.piece, x.result, x.notes), takesOf: (x) => store.takesOf(x.piece), noteSave: (x) => store.noteSave(x), noteRemove: (x) => store.noteRemove(x.id), performanceAdd: (x) => store.performanceAdd(x), performancesOf: (x) => store.performancesOf(x.piece), performanceRead: (x) => store.performanceRead(x.id), performanceRemove: (x) => store.performanceRemove(x.id), fileSave: (x) => handOver(x.name, x.data),

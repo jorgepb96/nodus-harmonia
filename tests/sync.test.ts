@@ -8,7 +8,7 @@ import dgram from "node:dgram";
 import { addresses, answer, Beacon, questions, SERVICE } from "../electron/mdns";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "harmonia-sync-")); let n = 0; test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const until = async (f: () => unknown) => { for (let i = 0; i < 200; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error("never"); };
-function host() { const store = new Store(path.join(dir, `${++n}.db`)), file = path.join(dir, `${n}.json`), make = () => new Sync({ file, name: "Mac", changed: () => {}, profile: () => "main", quiet: true, lock: { available: () => true, encrypt: (s) => Buffer.from(s).reverse(), decrypt: (b) => Buffer.from(b).reverse().toString() }, data: (_p, f) => f(store) }); return { store, file, sync: make(), make }; }
+function host() { const store = new Store(path.join(dir, `${++n}.db`)), file = path.join(dir, `${n}.json`), make = () => new Sync({ file, name: "Mac", changed: () => {}, profile: () => "main", quiet: true, lock: { available: () => true, encrypt: (s) => Buffer.from(s).reverse(), decrypt: (b) => Buffer.from(b).reverse().toString() }, data: (_p, f) => f(store), people: () => [{ id: "main", name: "", icon: "user", colour: "violet" }], welcome: () => {}, adopt: () => {} }); return { store, file, sync: make(), make }; }
 const dial = (port: number) => new Promise<Line>((ok) => { const s = net.connect(port, "127.0.0.1", () => ok(new Line(s))); });
 /** What the phone does. */
 async function join(port: number, device: string, say: { ok?: boolean; lie?: boolean } = {}) {
@@ -17,7 +17,7 @@ async function join(port: number, device: string, say: { ok?: boolean; lie?: boo
 }
 async function swap(port: number, device: string, key: Buffer, store: Store) {
   const line = await dial(port), which = createHash("sha256").update(key.toString("base64")).digest("hex").slice(0, 16); line.json({ v: 1, do: "sync", device, which, n: "abc" }); const h = await line.ask(); if (h.error) throw new Error(String(h.error)); const about = `abc|${String(h.n)}`; line.send(seal(key, "hello", `hello|${about}`)); assert.equal(unseal(key, await line.read(), `welcome|${about}`).toString(), "hello"); line.most = 1e8;
-  line.send(seal(key, JSON.stringify({ bundle: store.bundle(device), scores: store.scoresHere() }), `phone|${about}`)); store.take(device, JSON.parse(unseal(key, await line.read(), `mac|${about}`).toString()).bundle); line.socket.end();
+  line.send(seal(key, JSON.stringify({ people: [], to: "main", data: store.bundle(device), scores: store.scoresHere() }), `phone|${about}`)); store.take(device, JSON.parse(unseal(key, await line.read(), `mac|${about}`).toString()).bundle); line.socket.end();
 }
 const ID = "0123456789abcdef";
 test("sync: linked by the same figures on both, then the data are joined, also after opening the app again", async () => {

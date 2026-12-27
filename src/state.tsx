@@ -53,7 +53,7 @@ export function AppProvider({ children, loading }: { children: ReactNode; loadin
     })();
     const off = bindTyping(), wake = () => void synth.resume();
     window.addEventListener("pointerdown", wake); window.addEventListener("keydown", wake);
-    const change = window.harmonia.onChange((scope) => { if (scope === "data") void Promise.all([window.harmonia.call("settingsGet"), window.harmonia.call("progress")]).then(([s, p]) => { current.current = s; setSettingsState(s); applySound(s); hub.configure(s.midi); mic.configure(s.mic); setProgress(p); }); });
+    const change = window.harmonia.onChange((scope) => { if (scope === "data") void Promise.all([window.harmonia.call("settingsGet"), window.harmonia.call("progress"), window.harmonia.call("profiles")]).then(([s, p, who]) => { setPeople(who); current.current = s; setSettingsState(s); applySound(s); hub.configure(s.midi); mic.configure(s.mic); setProgress(p); }); });
     return () => { off(); change(); window.removeEventListener("pointerdown", wake); window.removeEventListener("keydown", wake); };
   }, [notify]);
   const setSettings = useCallback((p: Partial<Settings>) => {
