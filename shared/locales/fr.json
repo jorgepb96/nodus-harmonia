@@ -4381,5 +4381,14 @@
  "Answer questions with options from the piano: C, D, E, F… are the options from left to right, in any octave.": "Réponds aux questions à choix depuis le piano : do, ré, mi, fa… sont les options de gauche à droite, dans n’importe quelle octave.",
  "With auto-advance on, explanations move on by themselves when the voice has finished reading them.": "Avec l’avance automatique, les explications passent toutes seules quand la voix a fini de les lire.",
  "In Settings you can switch off the reading of the lessons and the encouragement separately.": "Dans les Réglages, tu peux désactiver séparément la lecture des leçons et les encouragements.",
- "On iPhone and iPad, the lists of the library filters open in full.": "Sur iPhone et iPad, les listes des filtres de la bibliothèque s’ouvrent en entier."
+ "On iPhone and iPad, the lists of the library filters open in full.": "Sur iPhone et iPad, les listes des filtres de la bibliothèque s’ouvrent en entier.",
+ "Keep listening": "Continuer l’écoute",
+ "The notes are right, but off the beat. Come in right after the count and stay with the clicks of the metronome.": "Les notes sont justes, mais hors du temps. Entre juste après le décompte et suis les clics du métronome.",
+ "Each passage sounds once before you play it, and you can pause it, carry on or start whenever you like.": "Chaque passage est joué une fois avant ton tour ; tu peux le mettre en pause, reprendre ou commencer quand tu veux.",
+ "Right notes played off the beat no longer turn red but amber, and the app explains what happened.": "Les notes justes jouées hors du temps ne sont plus en rouge mais en ambre, et l’app explique ce qui s’est passé.",
+ "On iPhone and iPad, with a piano on a cable, choose in Settings whether the voice and the metronome sound on the device or on the piano.": "Sur iPhone et iPad, avec un piano branché par câble, choisis dans les Réglages si la voix et le métronome sortent de l’appareil ou du piano.",
+ "Voice and metronome": "Voix et métronome",
+ "This device": "Cet appareil",
+ "The piano": "Le piano",
+ "With the piano on a cable. The piano needs its own sound card to play them.": "Avec le piano branché par câble. Pour les faire sortir du piano, il lui faut sa propre carte son."
 }

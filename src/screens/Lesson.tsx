@@ -71,7 +71,7 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
             {step.fingers && <Hands show={step.fingers} small={step.do !== "read"} />}{step.demo && <DemoFigure id={step.demo} />}{PLATE_IN_LESSON[id]?.[i] && <PlateFigure id={PLATE_IN_LESSON[id][i]} />}</div>}
             {step.do === "read" && <ReadStep step={step} done={isDone} finish={finish} />}
             {step.do === "press" && <PressStep step={step} done={isDone} finish={finish} />}
-            {step.do === "play" && <PlayStaff example={step.staff!} mode={step.mode ?? "wait"} guide={step.guide} hands={step.hands} goal={step.goal} onDone={(r, ok) => { tell([cue(ok ? "passage" : "again")], 600); if (ok) finish(r.accuracy >= 70 || step.mode === "tap", r.hit === r.total && r.wrong === 0); }} />}
+            {step.do === "play" && <PlayStaff example={step.staff!} mode={step.mode ?? "wait"} guide={step.guide} hands={step.hands} goal={step.goal} first onDone={(r, ok) => { tell([cue(ok ? "passage" : "again")], 600); if (ok) finish(r.accuracy >= 70 || step.mode === "tap", r.hit === r.total && r.wrong === 0); }} />}
             {step.do === "ask" && <AskStep step={step} done={isDone} finish={finish} />}
             {step.do === "drill" && <Drill type={step.type as ExerciseType} level={step.level} n={step.n} kinds={step.kinds} roots={step.roots} onEnd={(right) => { finish(right / step.n >= 0.6); move(1); }} />}
             {step.do === "piece" && <PieceStep step={step} done={isDone} finish={finish} onOpen={(to) => { stay({ at: "lesson", id, step: i, done }); go(to); }} />}

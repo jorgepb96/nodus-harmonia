@@ -15,7 +15,9 @@ class Following {
   get on() { return this.now !== null; }
   tune = () => this.now?.tune ?? null;
   /** To be called right after `playSequence`; `map` is for what is not played in the order it is written. */
-  begin(x: Example, beat: number, map?: (beat: number) => number) { this.set({ tune: tuneOf(x), beat, t0: out.now() + 0.08, map }); }
+  begin(x: Example, beat: number, map?: (beat: number) => number, from = 0) { this.set({ tune: tuneOf(x), beat, t0: out.now() + 0.08 - from * beat, map }); }
+  /** The beat it has got to. */
+  get beat() { return this.now ? Math.max(0, (out.now() - this.now.t0) / this.now.beat) : 0; }
   stop() { this.set(null); }
   /** In milliseconds of this score, or nothing if it is not what sounds. */
   at(tune: string, model: ScoreModel): number | null {

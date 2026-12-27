@@ -37,11 +37,11 @@ test("a pedal that was not pressed is not the same as one that cannot be heard",
   assert.deepEqual(go({ hasPedal: true }), ["unused", false]); assert.deepEqual(go({}), ["silent", null]); assert.deepEqual(go({}, true), ["judged", true]);
   m.pedal = m.pedal.slice(0, 2); assert.deepEqual(go({ hasPedal: true }), ["few", null]); m.pedal = []; assert.deepEqual(go({ hasPedal: true }), ["none", null]);
 });
-test("a note outside the window is a mistake, and the written one is missed", () => {
+test("a note outside the window is missed, and its key is not a second mistake", () => {
   const m = score({ R: TUNE }), r = rig(m, { mode: "tempo" });
   r.session.start(); r.run(9, perform(m, ["R"], 1, (_, i) => (i === 5 ? { off: 230 } : {})));
   const p = r.passes[0];
-  assert.equal(p.missed, 1); assert.equal(p.wrong, 1); assert.deepEqual(r.missed.map((n) => n.midi), [midiOf("F4")]);
+  assert.equal(p.missed, 1); assert.equal(p.wrong, 0); assert.equal(p.loose, 1); assert.deepEqual(r.missed.map((n) => n.midi), [midiOf("F4")]);
 });
 test("skipped notes are missed in their own bar", () => {
   const m = score({ R: TUNE }), r = rig(m, { mode: "tempo" });
@@ -248,4 +248,10 @@ test("with the pedal down the key may be let go", () => {
 });
 test("each bar tells how much of it came off the beat", () => {
   const m = score({ R: TUNE }), r = rig(m, { mode: "tempo" }); r.session.start(); r.run(9, perform(m, ["R"], 1, (n) => ({ off: n.m === 1 ? 130 : 0 }))); const b = r.passes[0].bars; assert.deepEqual(b.map((x) => x.off), [0, 4, 0, 0]); assert.ok(b[1].offMs > 110); assert.ok(recommend(r.passes, 4, ["R"]).some((x) => x.kind === "passage"));
+});
+test("the right notes off the beat are not mistakes, but they are not in time either", () => {
+  const m = score({ R: TUNE }), go = (off: number) => { const r = rig(m, { mode: "tempo" }); r.session.start(); r.run(12, perform(m, ["R"], 1, () => ({ off }))); return r; };
+  const late = go(300), p = late.passes[0]; assert.equal(p.wrong, 0); assert.ok(p.loose! >= p.total * 0.6, JSON.stringify(p)); assert.ok(p.accuracy < 50); assert.ok(late.events.every((e) => e.state !== "wrong"));
+  assert.equal(go(0).passes[0].loose, 0);
+  const r = rig(m, { mode: "tempo" }); r.session.start(); r.run(9, [...perform(m, ["R"], 1), { at: START + 1.2, midi: 90 }]); assert.equal(r.passes[0].wrong, 1, "another key is still a mistake");
 });

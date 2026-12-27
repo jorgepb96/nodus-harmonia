@@ -79,6 +79,8 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
     },
   }), { live } = p;
   useEffect(() => () => voice.stop(), []);
+  // Whoever starts to play is listened to: what was being said about the last time ends there.
+  useEffect(() => { if (live.running) voice.stop(); }, [live.running]);
   useEffect(() => { p.repaint(); }, [pages]); // eslint-disable-line react-hooks/exhaustive-deps
   const [low, high] = useMemo(() => {
     const [first, last] = small && !fit ? [21, 108] : keysOf(settings.piano); if (!model || settings.keyboardRange !== "fit") return [first, last];

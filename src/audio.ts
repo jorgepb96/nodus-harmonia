@@ -90,9 +90,9 @@ hub.onMessage((m: MidiMessage) => {
 export function applySound(s: Settings) {
   if (out.output !== s.output) out.silence();
   out.output = s.output; out.echo = s.echoKeys; out.volumes = s.volumes; out.voiceRate = s.voiceRate ?? 1;
-  // What the app itself makes sound (the voice, the metronome, the piano of this device) comes out of this device, and not of the sound card a piano with a cable also is: the notes for the piano go by MIDI.
+  // What the app itself makes sound (the voice, the metronome, the piano of this device) comes out of this device, unless they prefer the sound card a piano with a cable also is: the notes for the piano go by MIDI.
   // Only here: the piano keeps quiet and the app plays its keys. If the app does not play them either, somebody has to.
-  hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(true);
+  hub.local(!(s.output === "computer" && s.echoKeys)); throughSpeaker(s.voiceOut !== "piano");
   for (const b of ["performance", "accompaniment", "metronome", "voice"] as const) synth.setVolume(b, s.volumes[b]);
 }
 if (typeof window !== "undefined") {
@@ -104,11 +104,11 @@ if (typeof window !== "undefined") {
     onRoute(() => { mend(); void lookForPianos(); }); setInterval(mend, 2500);
   }
 }
-/** Plays a few notes at once or in a row: lessons, exercises and the sound check. */
-export function playSequence(notes: { midi: number | number[]; at: number; len: number; vel?: number }[], beat = 0.5): number {
+/** Plays a few notes at once or in a row, or what is left of them `from` a beat on: lessons, exercises and the sound check. */
+export function playSequence(notes: { midi: number | number[]; at: number; len: number; vel?: number }[], beat = 0.5, from = 0): number {
   void synth.resume();
   const t0 = out.now() + 0.08; let end = 0;
-  for (const n of notes) for (const m of [n.midi].flat()) { out.play(m, n.vel ?? 78, t0 + n.at * beat, n.len * beat * 0.95, "accompaniment"); end = Math.max(end, (n.at + n.len) * beat); }
+  for (const n of notes) if (n.at >= from - 0.01) for (const m of [n.midi].flat()) { out.play(m, n.vel ?? 78, t0 + (n.at - from) * beat, n.len * beat * 0.95, "accompaniment"); end = Math.max(end, (n.at + n.len - from) * beat); }
   return end * 1000 + 80;
 }
 

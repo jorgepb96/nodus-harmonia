@@ -34,10 +34,10 @@ export function usePractice(model: ScoreModel | null, asked: Partial<SessionOpti
       onJudge(e) {
         last = e;
         if (e.note) { shown.current.set(e.note, e.state); parts.sheet.current?.mark(e.note.id, e.state); }
-        if (e.state === "wrong") { wrong++; streak = 0; parts.board.current?.flash(e.midi, "bad", 420); } else if (e.state !== "pending") { hit++; streak++; parts.board.current?.flash(e.midi, "ok", 420); }
+        if (e.state === "wrong") { wrong++; streak = 0; parts.board.current?.flash(e.midi, "bad", 420); } else if (e.loose) { streak = 0; parts.board.current?.flash(e.midi, "ok", 420); } else if (e.state !== "pending") { hit++; streak++; parts.board.current?.flash(e.midi, "ok", 420); }
         cb.current.onJudge?.(e); push();
       },
-      onMissed(n) { streak = 0; for (const x of n) { shown.current.set(x, "missed"); parts.sheet.current?.mark(x.id, "missed"); } push(); },
+      onMissed(n) { streak = 0; for (const x of n) { if (shown.current.has(x)) continue; /* Its key was pressed, too soon. */ shown.current.set(x, "missed"); parts.sheet.current?.mark(x.id, "missed"); } push(); },
       onPass(r, end, notes) { cb.current.onPass?.(r, end, notes); if (!end) { clear(); hit = wrong = streak = 0; } push(); },
       onSpeed() { push(); },
       // Stopped, not paused: the next pass counts from nothing.

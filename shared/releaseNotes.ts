@@ -19,6 +19,9 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { category: "enhancement", scope: "course", es: "Con el avance automático, las explicaciones pasan solas cuando la voz termina de leerlas.", en: "With auto-advance on, explanations move on by themselves when the voice has finished reading them." },
       { category: "enhancement", scope: "sound", es: "En Ajustes puedes apagar por separado la lectura de las lecciones y los ánimos de la voz.", en: "In Settings you can switch off the reading of the lessons and the encouragement separately." },
       { category: "fix", scope: "library", es: "En iPhone y iPad, las listas de los filtros de la biblioteca se despliegan enteras.", en: "On iPhone and iPad, the lists of the library filters open in full." },
+      { category: "new", scope: "course", es: "Cada pasaje suena una vez antes de tocarlo, y puedes pausarlo, seguir o empezar cuando quieras.", en: "Each passage sounds once before you play it, and you can pause it, carry on or start whenever you like." },
+      { category: "fix", scope: "practice", es: "Las notas correctas tocadas fuera del pulso ya no salen en rojo, sino en ámbar, y la app te explica qué ha pasado.", en: "Right notes played off the beat no longer turn red but amber, and the app explains what happened." },
+      { category: "new", scope: "sound", es: "En iPhone y iPad, con un piano por cable, elige en Ajustes si la voz y el metrónomo suenan por el dispositivo o por el piano.", en: "On iPhone and iPad, with a piano on a cable, choose in Settings whether the voice and the metronome sound on the device or on the piano." },
     ],
   },
   {

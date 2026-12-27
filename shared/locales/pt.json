@@ -4381,5 +4381,14 @@
  "Answer questions with options from the piano: C, D, E, F… are the options from left to right, in any octave.": "Responda às perguntas com opções pelo piano: dó, ré, mi, fá… são as opções da esquerda para a direita, em qualquer oitava.",
  "With auto-advance on, explanations move on by themselves when the voice has finished reading them.": "Com o avanço automático, as explicações passam sozinhas quando a voz termina de lê-las.",
  "In Settings you can switch off the reading of the lessons and the encouragement separately.": "Nos Ajustes, você pode desligar separadamente a leitura das lições e o incentivo da voz.",
- "On iPhone and iPad, the lists of the library filters open in full.": "No iPhone e no iPad, as listas dos filtros da biblioteca abrem por inteiro."
+ "On iPhone and iPad, the lists of the library filters open in full.": "No iPhone e no iPad, as listas dos filtros da biblioteca abrem por inteiro.",
+ "Keep listening": "Continuar ouvindo",
+ "The notes are right, but off the beat. Come in right after the count and stay with the clicks of the metronome.": "As notas estão certas, mas fora do tempo. Entre logo depois da contagem e siga os cliques do metrônomo.",
+ "Each passage sounds once before you play it, and you can pause it, carry on or start whenever you like.": "Cada trecho soa uma vez antes de você tocar, e você pode pausar, continuar ou começar quando quiser.",
+ "Right notes played off the beat no longer turn red but amber, and the app explains what happened.": "As notas certas tocadas fora do tempo não ficam mais vermelhas, e sim âmbar, e o app explica o que aconteceu.",
+ "On iPhone and iPad, with a piano on a cable, choose in Settings whether the voice and the metronome sound on the device or on the piano.": "No iPhone e no iPad, com um piano por cabo, escolha nos Ajustes se a voz e o metrônomo soam no aparelho ou no piano.",
+ "Voice and metronome": "Voz e metrônomo",
+ "This device": "Este aparelho",
+ "The piano": "O piano",
+ "With the piano on a cable. The piano needs its own sound card to play them.": "Com o piano por cabo. Para tocá-los, o piano precisa ter placa de som própria."
 }

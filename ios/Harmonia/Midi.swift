@@ -105,16 +105,18 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
   private func route() {
     let session = AVAudioSession.sharedInstance(), pianos = destinations.map { end in Set([kMIDIPropertyDisplayName, kMIDIPropertyName, kMIDIPropertyModel, kMIDIPropertyManufacturer].flatMap { words(text(end, $0)) }) }
     let names = Set(destinations.flatMap { [text($0, kMIDIPropertyDisplayName), text($0, kMIDIPropertyModel)] }).subtracting([""])
-    // The two halves of the same piano do not always have the same name: one word of its make or model is enough.
-    let isPiano = { [self] (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && (names.contains { port.portName.contains($0) || $0.contains(port.portName) } || pianos.contains { !$0.isDisjoint(with: words(port.portName)) }) }
-    let toPiano = session.currentRoute.outputs.contains(where: isPiano)
+    // The two halves of the same piano do not always have the same name, so with a piano there any sound card on the cable is taken for it, unless it says that it goes on the head.
+    let ears = ["headphone", "headset", "earphone", "earpod", "airpod", "buds"]
+    let isPiano = { [self] (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && (!ears.contains { port.portName.lowercased().contains($0) } || names.contains { port.portName.contains($0) || $0.contains(port.portName) } || pianos.contains { !$0.isDisjoint(with: words(port.portName)) }) }
+    let toPiano = !destinations.isEmpty && session.currentRoute.outputs.contains(where: isPiano)
     if speaker, toPiano {
       do {
-        if !forced || session.category != .playAndRecord { try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .mixWithOthers]); try session.setActive(true) }
+        if !forced || session.category != .playAndRecord { try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .mixWithOthers]) }
+        try session.setActive(true)
         try session.overrideOutputAudioPort(.speaker)
         forced = true
       } catch { /* It keeps sounding through the piano. */ }
-    } else if forced, !speaker || !(session.availableInputs ?? []).contains(where: isPiano) {
+    } else if forced, !speaker || destinations.isEmpty { // Not by its inputs: many pianos have none.
       forced = false
       try? session.overrideOutputAudioPort(.none)
       try? session.setCategory(.playback, options: [.mixWithOthers])
