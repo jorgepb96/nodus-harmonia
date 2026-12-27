@@ -18,6 +18,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { category: "new", scope: "exercises", es: "Responde a las preguntas con opciones desde el piano: do, re, mi, fa… son las opciones de izquierda a derecha, en cualquier octava.", en: "Answer questions with options from the piano: C, D, E, F… are the options from left to right, in any octave." },
       { category: "enhancement", scope: "course", es: "Con el avance automático, las explicaciones pasan solas cuando la voz termina de leerlas.", en: "With auto-advance on, explanations move on by themselves when the voice has finished reading them." },
       { category: "enhancement", scope: "sound", es: "En Ajustes puedes apagar por separado la lectura de las lecciones y los ánimos de la voz.", en: "In Settings you can switch off the reading of the lessons and the encouragement separately." },
+      { category: "fix", scope: "library", es: "En iPhone y iPad, las listas de los filtros de la biblioteca se despliegan enteras.", en: "On iPhone and iPad, the lists of the library filters open in full." },
     ],
   },
   {
