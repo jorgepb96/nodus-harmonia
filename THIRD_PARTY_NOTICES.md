@@ -12,7 +12,7 @@ Cambios: se han elegido 1.679 partituras, se han corregido títulos y autores en
 
 ## Imágenes
 
-Las carátulas son reproducciones de obras en dominio público o CC0 de **Wikimedia Commons**, recortadas y comprimidas. Título, autor, licencia y página de cada una están en `public/library/art.json` y en la ficha de cada obra.
+Las carátulas son reproducciones de obras en dominio público o CC0 de **Wikimedia Commons**, recortadas y comprimidas. Título, autor, licencia y página de cada una están en `public/library/art.json` y en la ficha de cada obra. Las ilustraciones de los bloques, las lecciones y los temas también son de dominio público o CC0; sus datos están en `src/plates.ts` y en la ventana de cada una.
 
 ## Sonido
 

@@ -46,8 +46,10 @@ export function shelve(works: Work[], imports: ImportedPiece[]): Work[] {
 }
 export interface Found { work: Work; version: Version }
 export type Sort = "level" | "title" | "composer" | "popular" | "short" | "recent";
-export interface Query { text: string; genres: Genre[]; levels: [number, number]; hands: 0 | 1 | 2; technique: Technique | ""; length: "" | "short" | "medium" | "long"; only: "" | "favourites" | "started" | "mastered" | "new" | "mine"; composer: string; sort: Sort; /** One of the player's own collections. */ collection: string; /** Only what fits, as it is, on a piano with these keys. */ keys: PianoKeys | 0 }
-export const ANY: Query = { text: "", genres: [], levels: [1, 10], hands: 0, technique: "", length: "", only: "", composer: "", sort: "popular", collection: "", keys: 0 };
+export type Length = "short" | "medium" | "long";
+export type Only = "favourites" | "started" | "mastered" | "new" | "mine";
+export interface Query { text: string; genres: Genre[]; /** In each of these, any of what is chosen will do; nothing chosen, everything. 10 also takes in what nobody can play. */ levels: number[]; hands: (1 | 2)[]; technique: Technique[]; length: Length[]; only: Only[]; composer: string[]; sort: Sort; /** The player's own collections. */ collection: string[]; /** Only what fits, as it is, on a piano with these keys. */ keys: PianoKeys | 0 }
+export const ANY: Query = { text: "", genres: [], levels: [], hands: [], technique: [], length: [], only: [], composer: [], sort: "popular", collection: [], keys: 0 };
 export interface Marks { favourite: Set<string>; stars: Map<string, number>; last: Map<string, number>; collections?: Map<string, Set<string>>; /** Played in time, with the rhythm in its place. */ mastered?: Set<string> }
 
 class Backed<V> extends Map<string, V> { constructor(private more: (id: string) => V | undefined) { super(); } override get(id: string) { return super.get(id) ?? this.more(id); } }
@@ -73,29 +75,24 @@ export class Shelf {
   }
   /** The version of a work that answers to the filters, the easiest first when one is asked for. */
   private fits(v: Version, q: Query) {
-    if (v.level < q.levels[0] || (v.level > q.levels[1] && q.levels[1] < 10)) return false;
+    if (q.levels.length && !q.levels.includes(Math.min(10, v.level))) return false;
     if (q.keys && !fitsIn(v, q.keys)) return false;
-    if (q.hands && v.hands !== q.hands) return false;
-    if (q.technique && !v.techniques.includes(q.technique)) return false;
-    if (q.length === "short" && v.seconds >= 90) return false;
-    if (q.length === "medium" && (v.seconds < 90 || v.seconds > 240)) return false;
-    return !(q.length === "long" && v.seconds <= 240);
+    if (q.hands.length && !q.hands.includes(v.hands as 1 | 2)) return false;
+    if (q.technique.length && !q.technique.some((x) => v.techniques.includes(x))) return false;
+    return !q.length.length || q.length.includes(v.seconds < 90 ? "short" : v.seconds > 240 ? "long" : "medium");
   }
   search(q: Query, m: Marks, lang: Language = "es"): Found[] {
     const words = fold(q.text).split(" ").filter(Boolean), out: { f: Found; s: number }[] = [];
     for (const w of this.works) {
       if (q.genres.length && !q.genres.includes(w.genre)) continue;
-      if (q.composer && w.composer !== q.composer) continue;
-      if (q.collection && !m.collections?.get(q.collection)?.has(w.id)) continue;
+      if (q.composer.length && !q.composer.includes(w.composer ?? "")) continue;
+      if (q.collection.length && !q.collection.some((c) => m.collections?.get(c)?.has(w.id))) continue;
       const s = words.length ? this.score(w, words) : w.rank;
       if (!s) continue;
       const vs = w.versions, stars = Math.max(-1, ...vs.map((v) => m.stars.get(v.id) ?? -1));
-      if (q.only === "favourites" && !vs.some((v) => m.favourite.has(v.id))) continue;
       const own = m.mastered ? vs.some((v) => m.mastered!.has(v.id)) : stars === MAX_STARS;
-      if (q.only === "started" && (stars < 0 || own)) continue;
-      if (q.only === "mastered" && !own) continue;
-      if (q.only === "new" && stars >= 0) continue;
-      if (q.only === "mine" && !w.mine) continue;
+      const is: Record<Only, () => boolean> = { favourites: () => vs.some((v) => m.favourite.has(v.id)), started: () => stars >= 0 && !own, mastered: () => own, new: () => stars < 0, mine: () => Boolean(w.mine) };
+      if (q.only.length && !q.only.some((x) => is[x]())) continue;
       const version = vs.find((v) => this.fits(v, q));
       if (version) out.push({ f: { work: w, version }, s });
     }

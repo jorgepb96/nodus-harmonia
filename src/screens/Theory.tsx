@@ -1,11 +1,13 @@
 /** Music and piano theory, to be read in order or looked up. Every topic can be heard and played, and none of it is required to go on. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, GraduationCap, List, Search } from "lucide-react";
 import { TheoryFigure, hush } from "../components/TheoryFigure";
+import { PlateFigure, PlateThumb } from "../components/Plate";
 import { Button } from "../components/ui";
 import { useLanguage, useT } from "../i18n";
 import { shuffle } from "../music/exercises";
 import { COURSE } from "../music/course";
+import { PLATE_IN_TOPIC } from "../plates";
 import { useApp } from "../state";
 import { useTheory } from "../theory/load";
 import { MODULES, plain, textOf, type Ask, type Block, type Part, type Topic } from "../theory/theory";
@@ -30,20 +32,20 @@ function Index({ parts, all }: { parts: Part[]; all: Topic[] }) {
         <div className="course-sum"><strong>{read.size}<small>/{all.length}</small></strong><div className="bar"><i style={{ width: `${(100 * read.size) / all.length}%` }} /></div>{next && <Button primary data-testid="theory-continue" onClick={() => go({ at: "theory", topic: next.id })}>{read.size ? t("Continuar", "Continue") : t("Empezar", "Start")}<ArrowRight size={17} /></Button>}</div></header>
       <label className="search"><Search size={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Buscar un concepto", "Search for a concept")} aria-label={t("Buscar un concepto", "Search for a concept")} /></label>
       {found ? <section className="theory-part"><p className="muted" aria-live="polite">{found.length === 1 ? t("1 tema", "1 topic") : t(`${found.length} temas`, `${found.length} topics`)}</p><ol>{found.map(row)}</ol></section>
-        : <div className="theory-parts">{parts.map((p, i) => { const n = p.topics.filter((x) => read.has(x.id)).length; return <section key={p.id} className="theory-part" data-part={p.id}><header><span className="module-n">{n === p.topics.length ? <Check size={19} /> : i + 1}</span><div><h2>{p.title}</h2><p>{p.about}</p></div><small>{n}/{p.topics.length}</small></header><ol>{p.topics.map(row)}</ol></section>; })}</div>}
+        : <div className="theory-parts">{parts.map((p, i) => { const n = p.topics.filter((x) => read.has(x.id)).length; return <section key={p.id} className="theory-part" data-part={p.id}><PlateThumb of="theory" id={p.id} /><header><span className="module-n">{n === p.topics.length ? <Check size={19} /> : i + 1}</span><div><h2>{p.title}</h2><p>{p.about}</p></div><small>{n}/{p.topics.length}</small></header><ol>{p.topics.map(row)}</ol></section>; })}</div>}
     </main>
   );
 }
 function Reader({ parts, all, at }: { parts: Part[]; all: Topic[]; at: number }) {
   const t = useT(), { go, progress, setProgress, settings, notify, active } = useApp(), x = all[at], part = parts.find((p) => p.id === x.part)!, read = progress.theory.some((r) => r.id === x.id), after = all[at + 1], before = all[at - 1], top = useRef<HTMLHeadingElement>(null);
-  const modules = settings.theory === "with" ? COURSE.filter((m) => MODULES[x.part]?.includes(m.id)) : [];
+  const plate = PLATE_IN_TOPIC[x.id], modules = settings.theory === "with" ? COURSE.filter((m) => MODULES[x.part]?.includes(m.id)) : [];
   useEffect(() => { top.current?.focus({ preventScroll: true }); active(); return () => hush(); }, [active]);
   const mark = (done: boolean) => window.harmonia.call("theoryRead", { id: x.id, done }).then(setProgress).catch((e: Error) => notify(e.message, true));
   const forward = () => { if (!read) void mark(true); go(after ? { at: "theory", topic: after.id } : { at: "theory" }); };
   return (
     <main className="page theory topic-page" data-reading={x.id}>
       <nav className="row spread"><button type="button" className="link" data-testid="theory-index" onClick={() => go({ at: "theory" })}><List size={17} />{t("Todos los temas", "All topics")}</button><span className="muted small">{part.title} · {part.topics.indexOf(x) + 1}/{part.topics.length}</span></nav>
-      <article><h1 ref={top} tabIndex={-1}>{x.title}</h1>{x.blocks.map((b, i) => <Piece key={i} b={b} />)}
+      <article><h1 ref={top} tabIndex={-1}>{x.title}</h1>{x.blocks.map((b, i) => <Fragment key={i}><Piece b={b} />{i === 0 && plate && <PlateFigure id={plate} told />}</Fragment>)}
         {x.ask.map((a, i) => <Question key={i} a={a} />)}
         {modules.length > 0 && <aside className="theory-course"><h2><GraduationCap size={18} />{t("Practícalo en el curso", "Practise it in the course")}</h2><div className="row">{modules.map((m) => <Button key={m.id} data-module={m.id} onClick={() => go({ at: "course", module: m.id })}>{t(m.es, m.en)}</Button>)}</div></aside>}
       </article>

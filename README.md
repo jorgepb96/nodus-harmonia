@@ -91,6 +91,8 @@ The **theory section** explains music and the piano in 107 topics, in thirteen p
 
 Every topic has examples you can listen to, see on the keyboard and play yourself, and a question to check what you have read. Playing is always optional: you can simply read, in order or by searching for a concept.
 
+**Pictures that explain.** Every block of the course, the theory, the exercises and the technique has its own, and many lessons and topics have one inside: how a piano action works, the tendons of the hand, a manuscript by Bach, a metronome taken apart. Click it to see it whole, with what to look at and where it comes from.
+
 At the start you choose how to study it: **together with the piano**, with links between each part of the course and its theory; **separately**; or **theory first**. You can change this in Settings.
 
 ![A theory topic about the inversions of a chord, with an example on the staff and on the keyboard](docs/screenshots/readme-theory.png)
@@ -133,13 +135,13 @@ After each attempt you see how every bar went and what will help you most now. H
 
 ### 6. Train your fingers, your eyes and your ears
 
-**Technique** offers scales, arpeggios, chords, five-finger patterns, accompaniments, coordination, rhythm and sight-reading, in all twelve keys and with fingering. There are 164 studies in order, and new music to read whenever you want. Short animations show the shape of the hand, how to let the weight drop, how the thumb passes under and when to press the pedal.
+**Technique** offers scales, arpeggios, chords, five-finger patterns, accompaniments, coordination, rhythm and sight-reading, in all twelve keys and with fingering. There are 164 studies in order, each on its own page, and new music to read whenever you want. Short animations show the shape of the hand, how to let the weight drop, how the thumb passes under and when to press the pedal.
 
 **Sight-reading** is a small weekly exam: three passages you have never played, without help and with a single try. Its level adapts to how you read.
 
 **Exercises** are short rounds of questions on the keyboard, reading, rhythm, ear and theory. There are twelve kinds at three difficulties, with new questions every time.
 
-![Technique: five-finger patterns in every key, with the score and its fingering](docs/screenshots/readme-technique.png)
+![Technique: the eight families of studies, your progress and the studies of the first one, in order](docs/screenshots/readme-technique.png)
 
 ### 7. Use the piano you have
 
@@ -240,7 +242,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. If Harmon
 
 ## Credits
 
-The scores come from public-domain and CC0 editions, the covers from **Wikimedia Commons** and the piano sound from **Salamander Grand Piano**, by Alexander Holm (CC BY 3.0). Each piece shows its source, authors and licence in the app. The full list is in the [third-party notices](THIRD_PARTY_NOTICES.md).
+The scores come from public-domain and CC0 editions, the covers and illustrations from **Wikimedia Commons** and the piano sound from **Salamander Grand Piano**, by Alexander Holm (CC BY 3.0). Each piece shows its source, authors and licence in the app. The full list is in the [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## License
 

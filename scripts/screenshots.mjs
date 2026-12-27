@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { open, playInTime, ROOT } from "./e2e-lib.mjs";
+import { choose, open, playInTime, ROOT } from "./e2e-lib.mjs";
 
 const DAY = 864e5, today = new Date().setHours(0, 0, 0, 0), noon = (k) => today - k * DAY + 12 * 36e5, OUT = path.join(ROOT, "docs/screenshots");
 const day = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -55,7 +55,7 @@ try {
   if (want("theory")) { await go({ at: "theory", topic: "inversions" }, "[data-reading=inversions]"); await page.locator(".staff-figure[data-ready=true]").first().waitFor(); await page.getByTestId("figure-keys").first().click(); await page.locator("[data-figure]").first().scrollIntoViewIfNeeded(); await shot("theory"); }
   if (want("exercises")) { await go({ at: "exercises" }, "[data-exercise]"); await shot("exercises"); }
   if (want("technique")) { await go({ at: "technique" }, ".page"); await shot("technique"); }
-  if (want("library")) { await go({ at: "library" }, ".piece-card"); await page.getByLabel("Sort by").selectOption("popular"); await page.waitForTimeout(1500); await shot("library"); }
+  if (want("library")) { await go({ at: "library" }, ".piece-card"); await choose(page, "sort", "popular"); await page.waitForTimeout(1500); await shot("library"); }
   if (want("piano")) { await go({ at: "settings", tab: "piano" }, "[data-tab=piano]"); await shot("piano"); }
   if (want("tutor")) { await set({ ai: { remoteEnabled: true, profiles: { custom: { baseUrl: "http://127.0.0.1:9/v1", models: ["local-model"] } }, composer: null, tutor: null } }); await go({ at: "tutor" }, ".idea textarea"); await page.locator(".idea textarea").fill("Reading the left hand"); await shot("tutor"); }
   const play = async (v, o, seconds, skip) => { await go({ at: "practice", version: v.id, mode: "tempo", ...o }, ".practice[data-ready=true]"); await page.getByTestId("play").click(); const playing = playInTime(page, { seconds, skip }); return playing; };

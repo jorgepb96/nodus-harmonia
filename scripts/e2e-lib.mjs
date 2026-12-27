@@ -72,3 +72,9 @@ export async function playInTime(page, { off = 0, skip = 0, vel = 80, seconds = 
     return n;
   }, { off, skip, vel, seconds });
 }
+/** Chooses in one of the app's own lists; without values, empties it. */
+export async function choose(page, id, ...values) {
+  await page.locator(`[data-ask=${id}]`).click(); const list = page.locator(".options:popover-open").last(); await list.waitFor();
+  for (const v of values.length ? values : [""]) await list.locator(`[data-value="${v}"]`).click();
+  if (await list.count() && (await list.getAttribute("class")).includes("many")) { await page.keyboard.press("Escape"); } await page.waitForFunction((id) => document.querySelector(`[data-ask=${id}]`).getAttribute("aria-expanded") !== "true", id);
+}

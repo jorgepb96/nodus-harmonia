@@ -16,6 +16,12 @@ Harmonia comparte armazón con Nodus Research, Imago y TESTify para que se recon
 - **Newsreader** solo en las carátulas, sobre obras de Wikimedia Commons.
 - **Pantalla de práctica** a ventana completa, sin menú. Se sale con la X de arriba a la derecha o con Escape.
 
+## Ilustraciones
+
+- Cada bloque de Curso, Teoría, Ejercicios y Técnica tiene una imagen distinta dentro de su sección, y algunas lecciones y temas llevan otra. Explican algo: mecanismos, anatomía de la mano, manuscritos, instrumentos.
+- Todas son de Wikimedia Commons, en dominio público o CC0. `src/plates.ts` guarda el texto, el autor, la licencia y la página de cada una; los archivos están en `public/plates`, en WebP y con menos de 200 KB.
+- En las lecciones solo van en pasos que únicamente tienen texto. Ningún paso puede necesitar desplazamiento por culpa de una imagen: se comprueba con `node scripts/fit-lessons.mjs` en móviles y tablets.
+
 ## Colores con significado
 
 | Color | Significa |

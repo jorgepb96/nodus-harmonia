@@ -10,9 +10,9 @@ export const NAMES: Record<ExerciseType, Pair> = {
   value: ["Cuánto dura cada figura", "How long each note lasts"], rhythm: ["Lee y toca el ritmo", "Read and tap the rhythm"], high: ["Agudo o grave", "High or low"], interval: ["Intervalos de oído", "Intervals by ear"],
   quality: ["Mayor o menor", "Major or minor"], dict: ["Dictado de melodía", "Melody dictation"], scale: ["Construir escalas", "Build scales"], chord: ["Construir acordes", "Build chords"],
 };
-export const GROUPS: { id: string; name: Pair; types: ExerciseType[] }[] = [
-  { id: "keyboard", name: ["Teclado", "Keyboard"], types: ["find", "name"] }, { id: "reading", name: ["Lectura", "Reading"], types: ["treble", "bass"] }, { id: "rhythm", name: ["Ritmo", "Rhythm"], types: ["value", "rhythm"] },
-  { id: "ear", name: ["Oído", "Ear"], types: ["high", "interval", "quality", "dict"] }, { id: "build", name: ["Construir", "Build"], types: ["scale", "chord"] },
+export const GROUPS: { id: string; name: Pair; about: Pair; types: ExerciseType[] }[] = [
+  { id: "keyboard", name: ["Teclado", "Keyboard"], about: ["Encontrar cada nota en el piano sin pensarlo.", "Finding every note on the piano without thinking."], types: ["find", "name"] }, { id: "reading", name: ["Lectura", "Reading"], about: ["Reconocer las notas del pentagrama y llevarlas a la tecla.", "Recognising the notes on the staff and taking them to the key."], types: ["treble", "bass"] }, { id: "rhythm", name: ["Ritmo", "Rhythm"], about: ["Cuánto dura cada figura y cuándo tocarla.", "How long each note lasts and when to play it."], types: ["value", "rhythm"] },
+  { id: "ear", name: ["Oído", "Ear"], about: ["Distinguir lo que suena, sin mirar la partitura.", "Telling what is sounding, without looking at the score."], types: ["high", "interval", "quality", "dict"] }, { id: "build", name: ["Construir", "Build"], about: ["Formar escalas y acordes desde cualquier nota.", "Forming scales and chords from any note."], types: ["scale", "chord"] },
 ];
 export interface Choice { ok: boolean; text?: Pair; /** Shown with the name of this note. */ pc?: number }
 export interface Question {
