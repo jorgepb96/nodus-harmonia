@@ -472,3 +472,5 @@ select:hover,.pick:hover{border-color:var(--mute)}
 @media(max-height:499px){.handheld .plate-figure:not(.told) img{max-height:62cqh;max-width:42cqw}.handheld .step:has(>.hear) .plate-figure:not(.told) img{max-height:52cqh}.handheld .plate-figure:not(.told) figcaption{font-size:12.5px}}
 .handheld .page .stages.families button{padding-right:68px}@media(max-width:760px),(max-height:499px){.handheld .page .stages.families button{padding-right:52px}.handheld .page .stages.families img{width:38px;right:8px;top:8px;height:calc(100% - 16px)}.handheld .page .stages.families b svg{display:none}}
 @media(min-width:761px) and (orientation:portrait){.handheld .page .stages.families{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Which white key answers with each option, while there is a piano. */
+.choices button[data-key]{position:relative}.choices button[data-key]::before{content:attr(data-key);position:absolute;top:3px;left:8px;font-size:11px;font-weight:600;line-height:1.2;color:var(--mute);pointer-events:none}

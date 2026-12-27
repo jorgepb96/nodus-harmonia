@@ -22,7 +22,7 @@ import { useLanguage, useT } from "../i18n";
 import { listen, readScore } from "../listen";
 import { useMic } from "../mic";
 import { points } from "../music/theory";
-import { usePractice } from "../practice";
+import { useKeyStart, usePractice } from "../practice";
 import { useApp, type Route } from "../state";
 
 type Kind = "tempo" | "free";
@@ -111,6 +111,7 @@ export function Stage({ route }: { route: Extract<Route, { at: "stage" }> }) {
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, [phase, kind, model, p.session, follow]);
   const start = useCallback(async () => { if (!model || phase === "playing") return; hear.stop(); setOptions(false); setReport(null); setBar(null); states.current = new Map(); paint(); aim.current = -1; setFirst(0); judge.current = new Map(); keep("kind", kind); await synth.resume(); setPhase("playing"); if (kind === "tempo") void p.start(); }, [model, phase, kind, p, hear, paint]);
+  useKeyStart(phase === "ready" && kind === "tempo" && model !== null && !options, () => void start());
   const stop = useCallback(() => { if (kind === "free") endFree(); else if (!p.finish()) setPhase("ready"); }, [kind, p, endFree]);
   const leave = useCallback(() => { p.reset(); free.current = null; back(); }, [p, back]);
   const spread = useCallback((on: boolean) => { if (HANDHELD) return; if (on) void top.current?.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); }, []);
@@ -143,7 +144,7 @@ export function Stage({ route }: { route: Extract<Route, { at: "stage" }> }) {
           {kind === "tempo" && <div className="row"><span>Tempo</span><Button icon aria-label={t("Más lento", "Slower")} disabled={speed <= 0.5} onClick={() => setSpeed(Math.round((speed - 0.05) * 20) / 20)}><ChevronDown size={18} /></Button><b>{Math.round(speed * 100)} %</b><Button icon aria-label={t("Más rápido", "Faster")} disabled={speed >= 1.3} onClick={() => setSpeed(Math.round((speed + 0.05) * 20) / 20)}><ChevronUp size={18} /></Button></div>}
           <p className="muted small">{HANDHELD ? t("Toca los bordes para pasar la página. Un pedal Bluetooth para partituras también vale.", "Touch the edges to turn the page. A Bluetooth page-turning pedal works too.") : t("Pasa la página con las flechas, la barra espaciadora o un pedal para partituras.", "Turn the page with the arrows, the space bar or a page-turning pedal.")}</p></div>}
         <Segmented label={t("Cómo tocarla", "How to play it")} value={kind} onChange={(k) => { setKind(k); stay({ ...route, kind: k }); }} options={[{ value: "tempo", label: t("A tempo", "In time") }, { value: "free", label: t("Libre", "Free") }]} />
-        <p>{!midi.input && !mic ? t("Conecta un piano o activa el micrófono para que la app pueda oírte.", "Connect a piano or switch the microphone on so that the app can hear you.") : kind === "tempo" ? t("Un compás de entrada y a tocar. Los errores, al final.", "One bar of count-in and off you go. Mistakes, at the end.") : t("Con tu tempo y tu rubato. Nada te corrige, y luego puedes escucharte.", "Your own tempo and rubato. Nothing corrects you, and you can hear yourself afterwards.")}</p>
+        <p>{!midi.input && !mic ? t("Conecta un piano o activa el micrófono para que la app pueda oírte.", "Connect a piano or switch the microphone on so that the app can hear you.") : kind === "tempo" ? t("Toca cualquier tecla: un compás de entrada y a tocar. Los errores, al final.", "Play any key: one bar of count-in and off you go. Mistakes, at the end.") : t("Con tu tempo y tu rubato. Nada te corrige, y luego puedes escucharte.", "Your own tempo and rubato. Nothing corrects you, and you can hear yourself afterwards.")}</p>
         <div className="row"><Button icon aria-expanded={options} aria-label={t("Más opciones", "More options")} onClick={() => setOptions(!options)}><SlidersHorizontal size={18} /></Button><Button primary className="big" data-testid="stage-start" onClick={() => void start()}><Play size={17} fill="currentColor" />{t("Empezar", "Start")}</Button></div></section>}
       {phase === "done" && report && <section className={`stage-report ${folded ? "folded" : ""}`} data-testid="stage-report" data-accuracy={report.accuracy} data-missed={report.free?.missed ?? report.result?.missed} data-extra={report.free?.wrong ?? report.result?.wrong} aria-live="polite">
         <button type="button" className="stage-fold" aria-expanded={!folded} aria-label={folded ? t("Mostrar el resumen", "Show the summary") : t("Ocultar el resumen", "Hide the summary")} onClick={() => setFolded(!folded)}>{folded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<b>{points(report.accuracy)} %</b><span>{t("de las notas", "of the notes")}</span>{report.result && <Stars n={report.result.stars} />}</button>

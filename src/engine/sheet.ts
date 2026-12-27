@@ -8,11 +8,13 @@ import { stepsOf, type Step } from "./model.ts";
 import type { NoteState } from "./practice.ts";
 
 interface Spot { x: number; top: number; height: number; page: number }
+/** A moment the line goes through: some notes, or the beginning of a bar where nothing is played. */
+interface Stop { ms: number; m: number; step: Step | null }
 interface BarBox { page: number; x: number; w: number; top: number; height: number; written: number }
 export class Sheet {
   private cursor: HTMLElement;
   private shade: HTMLElement;
-  private steps: Step[];
+  private stops: Stop[];
   private spots = new Map<number, Spot | null>();
   private bars: BarBox[] | null = null;
   private byId = new Map<string, Element | null>();
@@ -22,7 +24,7 @@ export class Sheet {
   /** On a single line: where the page is heading, and where it is. Kept apart because the browser rounds it. */
   private line: boolean | null = null; private goal = -1; private left = 0; private calm = matchMedia("(prefers-reduced-motion: reduce)");
   constructor(readonly root: HTMLElement, private scroller: HTMLElement, readonly model: ScoreModel) {
-    this.steps = stepsOf(model.notes.filter((n) => !n.grace));
+    this.stops = stopsOf(model);
     this.shade = this.layer("sheet-selection"); this.cursor = this.layer("sheet-cursor");
   }
   private layer(cls: string) { this.root.querySelector(`:scope > .${cls}`)?.remove(); const d = document.createElement("div"); d.className = cls; this.root.append(d); return d; }
@@ -41,24 +43,37 @@ export class Sheet {
     let s = this.spots.get(i);
     if (s !== undefined) return s;
     s = null;
-    for (const n of this.steps[i]?.notes ?? []) {
+    const stop = this.stops[i];
+    if (stop && !stop.step) s = this.opening(stop.m);
+    for (const n of stop?.step?.notes ?? []) {
       const e = this.el(n.id); if (!e) continue;
       const head = e.querySelector(".notehead") ?? e, h = this.rel(head.getBoundingClientRect()), sys = this.rel((e.closest(".system") ?? e).getBoundingClientRect());
       s = { x: h.x + h.w / 2, top: sys.y, height: sys.h, page: this.pageOf(e) }; break;
     }
     this.spots.set(i, s); return s;
   }
+  /** Where a bar that begins with a rest, or with a note that is still held, begins to count. */
+  private opening(m: number): Spot | null {
+    const id = this.model.measures[m]?.id, e = id === undefined ? null : this.el(id), box = this.boxes().find((b) => b.written === this.model.measures[m].written); if (!e || !box) return null;
+    const first = [...e.querySelectorAll(".notehead,.rest")].map((x) => this.rel(x.getBoundingClientRect())).filter((r) => r.w > 0).map((r) => r.x + r.w / 2);
+    const signs = [...e.querySelectorAll(":scope > .staff > :is(.clef,.keySig,.meterSig)")].map((x) => this.rel(x.getBoundingClientRect())).filter((r) => r.w > 0).map((r) => r.x + r.w);
+    return { x: first.length ? Math.min(...first) : Math.max(box.x, ...signs) + 10, top: box.top, height: box.height, page: box.page };
+  }
   private at = 0;
-  /** Moves the cursor to a position in the music, gliding between notes on the same line. */
+  /** Moves the cursor to a position in the music, gliding from note to note and, where the line or the piece ends, up to its last bar line. */
   place(ms: number, glide: boolean, follow = true) {
-    const s = this.steps;
+    const s = this.stops;
     if (!s.length) return;
     if (this.at >= s.length || s[this.at].ms > ms) this.at = 0;
     while (this.at + 1 < s.length && s[this.at + 1].ms <= ms + 0.5) this.at++;
-    const a = this.spot(this.at), b = glide ? this.spot(this.at + 1) : null;
+    const a = this.spot(this.at), from = s[this.at], to = s[this.at + 1];
     if (!a) return;
     let x = a.x;
-    if (b && Math.abs(b.top - a.top) < 4 && b.x > a.x) x += (b.x - a.x) * Math.max(0, Math.min(1, (ms - s[this.at].ms) / (s[this.at + 1].ms - s[this.at].ms)));
+    if (glide) {
+      const b = to ? this.spot(this.at + 1) : null, bars = this.model.measures, here = bars[from.m]?.written, there = to && bars[to.m]?.written, end = to?.ms ?? this.model.totalMs;
+      const goal = b && Math.abs(b.top - a.top) < 4 && b.x > a.x && (there === here || there === here + 1) ? b.x : this.boxes().filter((k) => k.written === here).map((k) => k.x + k.w)[0] ?? a.x;
+      if (goal > a.x && end > from.ms) x += (goal - a.x) * Math.max(0, Math.min(1, (ms - from.ms) / (end - from.ms)));
+    }
     this.cursor.style.transform = `translate(${x}px,${a.top - 6}px)`; this.cursor.style.height = `${a.height + 12}px`; this.cursor.style.opacity = "1";
     if (follow && this.oneLine) this.slide(x + this.root.offsetLeft);
     else if (follow && Math.abs(this.row - a.top) > 4) {
@@ -120,6 +135,12 @@ export class Sheet {
     for (const q of rows.values()) { const d = document.createElement("i"); Object.assign(d.style, { left: `${q.x - 3}px`, width: `${q.r - q.x + 6}px`, top: `${q.top - 8}px`, height: `${q.h + 16}px` }); this.shade.append(d); }
   }
   reveal(written: number) { const b = this.boxes().find((x) => x.written === written); if (b) this.scroller.scrollTo(this.oneLine ? { left: Math.max(0, b.x + this.root.offsetLeft - 40) } : { top: Math.max(0, b.top + this.root.offsetTop - 40) }); }
+}
+/** Every bar has its beginning among them, so that silences take the time they are written with. */
+export function stopsOf(model: ScoreModel): Stop[] {
+  const steps: Stop[] = stepsOf(model.notes.filter((n) => !n.grace)).map((step) => ({ ms: step.ms, m: step.notes[0].m, step })), all = [...steps]; let k = 0;
+  model.measures.forEach((b, m) => { while (k < steps.length && steps[k].ms < b.ms - 1) k++; if (!(k < steps.length && steps[k].ms <= b.ms + 1)) all.push({ ms: b.ms, m, step: null }); });
+  return all.sort((a, b) => a.ms - b.ms);
 }
 /** Bars as played for a stretch of bars as written: repeats inside it are kept, those outside are not. */
 export function playedRange(model: ScoreModel, a: number, b: number) {

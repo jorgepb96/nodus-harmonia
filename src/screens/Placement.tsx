@@ -9,6 +9,7 @@ import { COURSE, lessonOf, STAGES, stageOf } from "../music/course";
 import { shuffle } from "../music/exercises";
 import { firstRung, nextRung, PASS, reachedRung, RUNGS, STARTS } from "../music/placement";
 import { useApp } from "../state";
+import { useChoiceKeys } from "../choices";
 
 export function Placement() {
   const { settings, setSettings, go } = useApp(), t = useT(), lang = useLanguage();
@@ -17,6 +18,7 @@ export function Placement() {
   const settle = (i: number, ok: boolean) => { out.silence(); setScore(null); setLog((l) => ({ ...l, [i]: ok })); setAsking(ok ? i : null); };
   const order = useMemo(() => (asking === null ? [] : shuffle(RUNGS[asking].question.options.map((_, i) => i))), [asking]);
   const answer = (k: number) => { const q = RUNGS[asking!].question; out.silence(); if (k !== 0) setReview((x) => [...x, q.review]); setAsking(null); };
+  const onKey = useChoiceKeys(asking, order.length + 1, asking !== null, (i) => answer(order[i] ?? -1));
   const leave = () => { out.silence(); if (!settings.onboarded) setSettings({ onboarded: true }); go({ at: "home" }); };
   const accept = (zero = false) => { const s = zero ? STARTS[0] : start; setSettings({ onboarded: true, placed: { level: s.level, lesson: s.lesson, at: Date.now() }, experience: zero || n === 0 ? "none" : n < 3 ? "some" : "good" }); go({ at: "home" }); go({ at: "lesson", id: s.lesson }); };
   const next = review.filter((id) => (lessonOf(id)?.index ?? 0) < lesson.index);
@@ -30,7 +32,7 @@ export function Placement() {
           <PlayStaff example={rung.passage} mode="tempo" goal={PASS} onDone={(r, ok) => { if (ok) settle(at!, true); else setScore((s) => ({ rung: at!, best: Math.max(s?.best ?? 0, Math.round(r.accuracy)), tries: (s?.tries ?? 0) + 1 })); }} />
           <p className="say" aria-live="polite">{score?.rung === at ? t(`Has acertado un ${score!.best} %. Con un ${PASS} % pasas. Prueba otra vez o dilo sin problema: aún no me sale.`, `You got ${score!.best}% right. ${PASS}% is enough. Try again, or just say so: I cannot play it yet.`) : ""}</p><Button data-testid="too-hard" onClick={() => settle(at!, false)}>{t("Aún no me sale", "I cannot play it yet")}</Button></section>}
         {asking !== null && <section className="step" key={`q${asking}`}><h1>{t(RUNGS[asking].question.es, RUNGS[asking].question.en)}</h1>{RUNGS[asking].question.staff && <StaffFigure example={RUNGS[asking].question.staff!} label={t("Ejemplo en el pentagrama", "Example on the staff")} />}{RUNGS[asking].question.hear && <Button className="hear" onClick={() => hear(RUNGS[asking].question.hear!)}><Ear size={19} />{t("Escuchar", "Listen")}</Button>}
-          <div className="choices">{order.map((k) => <button type="button" key={k} data-right={k === 0} onClick={() => answer(k)}>{t(...RUNGS[asking].question.options[k])}</button>)}<button type="button" onClick={() => answer(-1)}>{t("No lo sé", "I do not know")}</button></div></section>}
+          <div className="choices">{order.map((k, i) => <button type="button" key={k} data-key={onKey(i)} data-right={k === 0} onClick={() => answer(k)}>{t(...RUNGS[asking].question.options[k])}</button>)}<button type="button" data-key={onKey(order.length)} onClick={() => answer(-1)}>{t("No lo sé", "I do not know")}</button></div></section>}
         {over && <section className="step" data-start={start.lesson}><h1>{n === 0 ? t("Empiezas desde el principio", "You begin at the beginning") : t(`Empiezas en la etapa ${stage.n}: ${stage.es}`, `You begin at stage ${stage.n}: ${stage.en}`)}</h1><p className="lead">{t("Tu primera lección", "Your first lesson")}: <b>{t(lesson.es, lesson.en)}</b>. {t("Nivel aproximado", "Approximate level")}: {start.level.toLocaleString(lang)}/10.</p>
           {next.length > 0 && <><p className="muted">{t("Antes te vendría bien repasar", "These are worth a look first")}</p><ul className="placement-review">{next.map((id) => { const l = lessonOf(id)!; return <li key={id}><button type="button" className="link" onClick={() => { setSettings({ onboarded: true, placed: { level: start.level, lesson: start.lesson, at: Date.now() }, experience: n < 3 ? "some" : "good" }); go({ at: "home" }); go({ at: "lesson", id }); }}>{t(l.es, l.en)}</button></li>; })}</ul></>}
           {n > 0 && <p className="muted">{t("Las lecciones anteriores siguen abiertas: vuelve a ellas cuando quieras. Y puedes repetir la prueba desde el curso.", "Earlier lessons stay open: go back to them whenever you like. And you can take the test again from the course.")}</p>}

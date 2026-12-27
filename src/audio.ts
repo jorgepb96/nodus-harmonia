@@ -8,7 +8,7 @@ import { lookForPianos, onRoute, throughSpeaker } from "./web/midi";
 
 export const hub = new MidiHub();
 export const synth = new Synth((p) => new URL(p, document.baseURI).href);
-export interface KeyEvent { type: "on" | "off"; midi: number; vel: number; time: number; source: "piano" | "screen" | "mic" }
+export interface KeyEvent { type: "on" | "off"; midi: number; vel: number; time: number; source: "piano" | "screen" | "mic"; /** With the letters of the computer. */ typed?: boolean }
 
 class Router implements AudioOut {
   output: Settings["output"] = "computer";
@@ -24,6 +24,8 @@ class Router implements AudioOut {
   voiceRate = 1;
   /** The app is about to play something. */
   onPlay: (() => void) | null = null;
+  /** Everything has been cut short. */
+  onSilence: (() => void) | null = null;
   onSound: ((midi: number, wait: number, seconds: number) => void) | null = null;
   volumes: Settings["volumes"] = { performance: 1, accompaniment: 1, metronome: 1, voice: 1 };
   /** With no piano listening, "through the piano" would be silence. */
@@ -44,7 +46,7 @@ class Router implements AudioOut {
   }
   private later(ms: number, f: () => void) { const t = setTimeout(() => { this.timers.delete(t); f(); }, ms); this.timers.add(t); }
   click(at: number, strong: boolean) { this.onPlay?.(); if (this.listening && !this.headphones) this.onSound?.(strong ? 93 : 86, at - synth.now(), 0.1); synth.click(at, strong); }
-  silence() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.last.clear(); synth.silence(); hub.silence(); }
+  silence() { for (const t of this.timers) clearTimeout(t); this.timers.clear(); this.last.clear(); synth.silence(); hub.silence(); this.onSilence?.(); }
 }
 export const out = new Router();
 
@@ -60,14 +62,14 @@ class Keys {
   private pedals = new Set<(down: boolean, time: number) => void>();
   on(f: (e: KeyEvent) => void) { this.listeners.add(f); return () => void this.listeners.delete(f); }
   onPedal(f: (down: boolean, time: number) => void) { this.pedals.add(f); return () => void this.pedals.delete(f); }
-  press(midi: number, vel = 84, source: KeyEvent["source"] = "screen", time = performance.now()) {
+  press(midi: number, vel = 84, source: KeyEvent["source"] = "screen", time = performance.now(), typed = false) {
     if (midi < 21 || midi > 108 || (source === "mic" && out.reading && !out.headphones)) return;
     void synth.resume();
     this.down.set(midi, vel);
     // The piano already sounds by itself: the computer only joins in when asked to.
     if (source === "mic") { /* it sounds in the room */ } else if (source === "piano" ? out.echo && out.toComputer : out.toComputer) synth.noteOn(midi, vel);
     if (source === "screen" && out.toPiano) hub.noteOn(midi, vel);
-    for (const f of this.listeners) f({ type: "on", midi, vel, time, source });
+    for (const f of this.listeners) f({ type: "on", midi, vel, time, source, typed });
   }
   release(midi: number, source: KeyEvent["source"] = "screen", time = performance.now()) {
     if (!this.down.delete(midi)) return;
@@ -121,7 +123,7 @@ export function bindTyping(): () => void {
     if (e.code === "KeyZ" || e.code === "KeyX") { typing.base = Math.max(24, Math.min(84, typing.base + (e.code === "KeyZ" ? -12 : 12))); window.dispatchEvent(new Event("harmonia-octave")); return; }
     const k = TYPING[e.code];
     if (k === undefined) return;
-    held.set(e.code, typing.base + k); keys.press(typing.base + k, 84, "screen", e.timeStamp);
+    held.set(e.code, typing.base + k); keys.press(typing.base + k, 84, "screen", e.timeStamp, true);
   };
   const up = (e: KeyboardEvent) => { const m = held.get(e.code); if (m !== undefined) { held.delete(e.code); keys.release(m, "screen", e.timeStamp); } };
   const blur = () => { for (const m of held.values()) keys.release(m); held.clear(); };

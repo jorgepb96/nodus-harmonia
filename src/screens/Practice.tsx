@@ -26,7 +26,7 @@ import { startFor } from "../engine/coach";
 import { AutoSwitch } from "../components/AutoSwitch";
 import { listen, readScore } from "../listen";
 import { noteName, points } from "../music/theory";
-import { usePractice } from "../practice";
+import { useKeyStart, usePractice } from "../practice";
 import { cue } from "../music/coach";
 import { useHelp, useTell, voice } from "../voice";
 import { useApp, type Route } from "../state";
@@ -90,6 +90,8 @@ const chords = new Map<number, number[]>(); for (const n of notes) chords.set(n.
     return spanOf(notes.map((n) => n.midi), room, KEY.good, KEY.least, [21, 108], heldOf([...chords.values()]));
   }, [model, room, played]);
   const toggle = useCallback(() => { if (route.sight && (read || p.session.current?.running)) return; setPanel(false); setTurn(null); setPencil(false); setTarget(null); p.toggle(); }, [p, route.sight, read]), leave = useCallback(() => { p.reset(); back(); }, [p, back]);
+  const counted = settings.countIn || Boolean(route.sight);
+  useKeyStart(model !== null && mode === "tempo" && counted && !live.active && !result && !panel && !pencil && !(route.sight && read), () => { setTurn(null); void p.start(); });
   const draw = useCallback((on: boolean) => { setTarget(null); setPencil(on); if (on) { setPanel(false); if (p.session.current?.running) p.session.current.pause(); } }, [p]);
   const tempo = useCallback((d: number) => !route.sight && setSpeed((v) => Math.max(0.3, Math.min(1.5, Math.round((v + d) * 20) / 20))), [route.sight]);
   // The tempo that moved by itself is where the buttons carry on from.
@@ -133,7 +135,7 @@ const chords = new Map<number, number[]>(); for (const n of notes) chords.set(n.
   const away = Boolean(step && model && (mode !== step.mode || alone !== (step.kind === "alone") || (step.mode === "tempo" && speed < step.speed - 0.011) || (wide ? range !== null : range?.from !== step.from || range.to !== step.to) || (step.mode !== "listen" && model.hands.length > 1 && !step.hands.every((h) => hands.includes(h)))));
   const silent = Boolean(step && model && step.mode === "wait" && played && !model.notes.some((n) => n.m >= played.from && n.m <= played.to && step.hands.includes(n.hand)) && model.hands.length > 1);
   const hint = live.count > 0 ? "" : mode === "listen" ? (live.running ? t("Escucha y sigue la partitura con la vista.", "Listen and follow the score with your eyes.") : t("Pulsa para escuchar. Toca un compás para empezar desde ahí.", "Press play to listen. Click a bar to start from there."))
-    : !live.active ? (mode === "wait" ? t("Pulsa empezar y toca la primera nota: la app te espera.", "Press start and play the first note: the app waits for you.") : t("Pulsa empezar: sonará un compás de entrada.", "Press start: you will hear one bar of count-in."))
+    : !live.active ? (mode === "wait" ? t("Pulsa empezar y toca la primera nota: la app te espera.", "Press start and play the first note: the app waits for you.") : counted ? t("Toca cualquier tecla o pulsa empezar: sonará un compás de entrada.", "Play any key or press start: you will hear one bar of count-in.") : t("Pulsa empezar y toca a tempo.", "Press start and play in time."))
     : alone && mode === "wait" ? (last?.state === "wrong" ? t("Esa no era", "Not that one") : t("Toca lo que sigue", "Play what comes next")) : last?.state === "wrong" && alone ? "" : last?.state === "wrong" ? `${t("Tocaste", "You played")} ${nm(last.midi)}${next.length ? `. ${t("Busca", "Look for")} ${next.map((n) => nm(n.midi)).join(" + ")}` : ""}`
     : mode === "wait" ? `${t("Toca", "Play")} ${next.map((n) => nm(n.midi)).join(" + ")}` : last?.state === "early" ? t("Un poco pronto", "A little early") : last?.state === "late" ? t("Un poco tarde", "A little late") : live.streak >= 8 ? t(`${live.streak} notas seguidas`, `${live.streak} notes in a row`) : last ? t("A tiempo", "In time") : "";
   const names = alone ? "none" : settings.showNames ? "all" : "c";

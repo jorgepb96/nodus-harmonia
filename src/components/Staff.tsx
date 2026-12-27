@@ -10,7 +10,8 @@ import { HANDHELD } from "../device";
 import { parse, toMusicXml, toSound, type Example } from "../music/notation";
 import { studyXml } from "../music/studies";
 import { playSequence, out } from "../audio";
-import { usePractice } from "../practice";
+import { useKeyStart, usePractice } from "../practice";
+import { following, useFollowed, useLine, useTune } from "../following";
 import { Board } from "./Board";
 import { fitRange, type KeyboardHandle } from "./Keyboard";
 import { useT } from "../i18n";
@@ -35,7 +36,7 @@ export function useExample(x: Example | { study: string }, width: number, range:
 /** Smaller than this, the notes of a passage are hard to read. */
 const READABLE = 0.5;
 export const beatOf = (x?: Example) => 60 / (x?.bpm ?? 84);
-export const hear = (x: Example) => { out.silence(); return playSequence(toSound(x), beatOf(x)); };
+export const hear = (x: Example) => { out.silence(); const ms = playSequence(toSound(x), beatOf(x)); following.begin(x, beatOf(x)); return ms; };
 /** Leaves only what is drawn on a page, without its margins, and says its size. Safari also measures the moulds of the signs, which are not drawn. */
 function trim(svg: SVGSVGElement) {
   const own = svg.style.cssText; svg.style.cssText = `width:${svg.getAttribute("width")}px;height:${svg.getAttribute("height")}px;max-width:none;max-height:none`;
@@ -52,14 +53,15 @@ export function StaffFigure({ example, label, small, tight }: { example: Example
     if (got) for (const svg of ref.current?.querySelectorAll<SVGSVGElement>(":scope > svg") ?? []) {
       const cut = trim(svg); if (cut) svg.style.width = `min(100%, ${cut.w * zoom}px)`;
     } }, [got, zoom]);
+  const tune = useTune(example), followed = useFollowed(tune); useLine(ref, got?.model ?? null, followed, (m) => following.at(tune, m));
   return <div className={`staff-figure ${tight ? "tight" : ""}`} style={tight ? undefined : { maxWidth: width }} role="img" aria-label={label} data-ready={got !== null}>{failed ? <p>{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : <div ref={ref} className="sheet" />}</div>;
 }
 /** A short passage to play, judged exactly like a piece. */
 export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; hands?: ("R" | "L")[]; goal?: number; onDone: (r: PracticeResult, ok: boolean) => void }) {
-  const t = useT(), { settings } = useApp(), [card, room] = useRoom<HTMLDivElement>(), width = HANDHELD && room && room < 560 ? Math.max(440, Math.round(room / 15.6) * 20) : 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null);
+  const t = useT(), { settings } = useApp(), [card, room] = useRoom<HTMLDivElement>(), width = HANDHELD && room && room < 560 ? Math.max(440, Math.round(room / 15.6) * 20) : 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null), [passed, setPassed] = useState(false), tune = useTune(example);
   const notes = got?.model.notes.length ? got.model.notes.map((n) => n.midi) : [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
-  const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); onDone(r, ok); };
-  const help = useHelp(), p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r }, { onPass: judged, onJudge: (e) => { if (mode !== "wait") return; help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); } }, tap);
+  const judged = (r: PracticeResult) => { const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); setPassed(ok); onDone(r, ok); };
+  const help = useHelp(), p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r, hearing: (m) => following.at(tune, m) }, { onPass: judged, onJudge: (e) => { if (mode !== "wait") return; help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); } }, tap);
   // On a phone or a tablet the passage takes the room there is, without its margins: whole if it can still be read, or else line by line, each one whole.
   const model = got?.model;
   useLayoutEffect(() => {
@@ -72,6 +74,8 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { 
   // At one's own pace there is nothing to start: the first note is already waiting.
   const { start, live } = p;
   useEffect(() => { if (got && mode === "wait") { const id = setTimeout(() => void start(), 60); return () => clearTimeout(id); } }, [got, mode, start]);
+  const begin = () => { out.silence(); setLast(null); setPassed(false); void start(); };
+  useKeyStart(got !== null && mode !== "wait" && !live.active && !passed, begin, last ? 1500 : 400);
   return (
     <div className="play-staff" data-running={live.running} data-ready={got !== null}>
       <div ref={card} className="staff-card">{failed ? <p role="alert">{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : got ? <ScoreView ref={sheet} pages={got.pages} model={got.model} selection={null} onSelect={() => {}} /> : <p className="muted">{t("Preparando…", "Getting ready…")}</p>}
@@ -79,7 +83,7 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, onDone }: { 
       <div className="row center">
         <Button className="quiet" aria-label={t("Oír cómo suena", "Hear it")} title={t("Oír cómo suena", "Hear it")} onClick={() => { p.reset(); hear(example); if (mode === "wait") setTimeout(() => void start(), 40); }} disabled={live.running && mode !== "wait"}><Volume2 size={18} /><span>{t("Oír cómo suena", "Hear it")}</span></Button>
         {mode === "wait" ? <Button className="quiet" aria-label={t("Empezar otra vez", "Start again")} title={t("Empezar otra vez", "Start again")} onClick={() => { p.reset(); setLast(null); void start(); }}><RotateCcw size={17} /><span>{t("Empezar otra vez", "Start again")}</span></Button>
-          : live.running ? <Button onClick={() => p.reset()}><Square size={15} fill="currentColor" />{t("Parar", "Stop")}</Button> : <Button primary onClick={() => { out.silence(); setLast(null); void start(); }}><Play size={17} fill="currentColor" />{last ? t("Otra vez", "Again") : t("Empezar", "Start")}</Button>}
+          : live.running ? <Button onClick={() => p.reset()}><Square size={15} fill="currentColor" />{t("Parar", "Stop")}</Button> : <Button primary title={t("O toca cualquier tecla del piano", "Or play any key on the piano")} onClick={begin}><Play size={17} fill="currentColor" />{last ? t("Otra vez", "Again") : t("Empezar", "Start")}</Button>}
       </div>
       <Board ref={board} low={low} high={high} need={notes} height={settings.showNames ? 168 : 160} names={guide || settings.showNames ? "all" : "none"} style={settings.notes} />
     </div>

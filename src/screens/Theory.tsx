@@ -9,6 +9,7 @@ import { shuffle } from "../music/exercises";
 import { COURSE } from "../music/course";
 import { PLATE_IN_TOPIC } from "../plates";
 import { useApp } from "../state";
+import { useChoiceKeys } from "../choices";
 import { useTheory } from "../theory/load";
 import { MODULES, plain, textOf, type Ask, type Block, type Part, type Topic } from "../theory/theory";
 
@@ -62,6 +63,9 @@ function Piece({ b }: { b: Block }) {
   return <TheoryFigure id={b.id} caption={b.caption && plain(b.caption)} />;
 }
 function Question({ a }: { a: Ask }) {
-  const t = useT(), options = useMemo(() => shuffle([a.right, ...a.wrong]), [a]), [tried, setTried] = useState<string[]>([]), done = tried.includes(a.right);
-  return <section className="theory-ask"><p className="label">{t("Comprueba lo que has leído", "Check what you have read")}</p><h2><Rich text={a.q} /></h2><div className="choices">{options.map((o) => <button type="button" key={o} data-right={o === a.right} disabled={done || tried.includes(o)} className={tried.includes(o) ? (o === a.right ? "ok" : "bad") : ""} onClick={() => setTried([...tried, o])}><Rich text={o} /></button>)}</div><p className={`say ${done ? "good" : tried.length ? "bad" : ""}`} aria-live="polite">{done ? <Rich text={a.why} /> : tried.length ? t("No es esa. Prueba otra.", "Not that one. Try another.") : ""}</p></section>;
+  const t = useT(), options = useMemo(() => shuffle([a.right, ...a.wrong]), [a]), [tried, setTried] = useState<string[]>([]), done = tried.includes(a.right), box = useRef<HTMLElement>(null);
+  const choose = (o: string) => { if (!done && !tried.includes(o)) setTried([...tried, o]); };
+  // The piano may be answering an example of the page: only with the question in sight, and nothing else to play.
+  const onKey = useChoiceKeys(a, options.length, !done, (i) => { const r = box.current?.getBoundingClientRect(); if (r && r.top >= 0 && r.bottom <= innerHeight && !document.querySelector(".theory-figure :is(.play-staff,.drill)")) choose(options[i]); });
+  return <section ref={box} className="theory-ask"><p className="label">{t("Comprueba lo que has leído", "Check what you have read")}</p><h2><Rich text={a.q} /></h2><div className="choices">{options.map((o, i) => <button type="button" key={o} data-key={onKey(i)} data-right={o === a.right} disabled={done || tried.includes(o)} className={tried.includes(o) ? (o === a.right ? "ok" : "bad") : ""} onClick={() => choose(o)}><Rich text={o} /></button>)}</div><p className={`say ${done ? "good" : tried.length ? "bad" : ""}`} aria-live="polite">{done ? <Rich text={a.why} /> : tried.length ? t("No es esa. Prueba otra.", "Not that one. Try another.") : ""}</p></section>;
 }

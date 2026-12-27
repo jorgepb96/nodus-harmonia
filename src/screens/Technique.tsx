@@ -14,6 +14,7 @@ import { Button, Segmented, Stars } from "../components/ui";
 import { startFor } from "../engine/coach";
 import { useLanguage, useT } from "../i18n";
 import { listen, useListen } from "../listen";
+import { useLine } from "../following";
 import { fitsIn } from "../engine/fit";
 import { CHORD_NAMES, COORD_NAMES, FAMILIES, FAMILY_NAMES, FAMILY_WHY, FIVE_NAMES, isMinorLoop, keyName, KEY_ORDER, LOOP_NAMES, nextStudy, OCTAVES, programme, READ_LEVELS, RHYTHM_LEVELS, SCALE_NAMES, studyFound, STYLE_NAMES, type ChordKind, type Family, type FiveKind, type LoopKind, type ScaleKind, type StyleKind } from "../music/studies";
 import { durationText } from "../music/theory";
@@ -108,6 +109,7 @@ function Study({ id }: { id: string }) {
 function StudyFigure({ id, label, hidden }: { id: string; label: string; hidden: boolean }) {
   const t = useT(), { got, failed } = useExample({ study: id }, 900), ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (got && !hidden) ref.current?.replaceChildren(...got.pages.map(drawing)); }, [got, hidden]);
+  const { found, playing } = useListen(); useLine(ref, got?.model ?? null, playing && !hidden && found?.version.id === id, () => listen.player.position);
   if (hidden) return <p className="covered"><Eye size={20} />{t("La partitura se descubre al empezar, para que la leas de verdad por primera vez.", "The score is uncovered when you start, so that you really read it for the first time.")}</p>;
   return <div className="staff-figure study-figure" role="img" aria-label={label} data-ready={got !== null}>{failed ? <p role="alert">{t("No se pudo dibujar este estudio.", "This study could not be drawn.")}</p> : <div ref={ref} className="sheet" />}</div>;
 }

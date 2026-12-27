@@ -10,6 +10,17 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.7.0",
+    date: "2026-12-27",
+    highlights: [
+      { category: "new", scope: "course", es: "Al escuchar un ejemplo, la línea recorre también su partitura, y siempre llega hasta la barra final: las últimas notas y los silencios duran sus pulsos.", en: "When you listen to an example, the line now moves along its score too, and it always reaches the final bar line: the last notes and the rests take their full beats." },
+      { category: "new", scope: "practice", es: "Toca cualquier tecla para empezar un ejercicio a tempo: suena el compás de entrada y a tocar.", en: "Play any key to start an exercise in time: you hear the count-in and off you go." },
+      { category: "new", scope: "exercises", es: "Responde a las preguntas con opciones desde el piano: do, re, mi, fa… son las opciones de izquierda a derecha, en cualquier octava.", en: "Answer questions with options from the piano: C, D, E, F… are the options from left to right, in any octave." },
+      { category: "enhancement", scope: "course", es: "Con el avance automático, las explicaciones pasan solas cuando la voz termina de leerlas.", en: "With auto-advance on, explanations move on by themselves when the voice has finished reading them." },
+      { category: "enhancement", scope: "sound", es: "En Ajustes puedes apagar por separado la lectura de las lecciones y los ánimos de la voz.", en: "In Settings you can switch off the reading of the lessons and the encouragement separately." },
+    ],
+  },
+  {
     version: "0.6.0",
     date: "2026-12-27",
     highlights: [
