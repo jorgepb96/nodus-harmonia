@@ -19,7 +19,7 @@ import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
 import { Profiles } from "./profiles";
 import { Sync } from "./sync";
-import { PROFILE_COLOURS, PROFILE_PICTURES, roomOf } from "../shared/profiles";
+import { faceOf, PROFILE_COLOURS, PROFILE_PICTURES, roomOf } from "../shared/profiles";
 import { PROVIDERS, type ApiProvider } from "../shared/ai/config";
 import { composePrompt, DRILL_TYPES, FOCUS, IMPOSSIBLE, METERS, MOODS, ROLES, ROUND_SCHEMA, schemaOf, SESSION_SCHEMA, SPEEDS, STYLES, TONICS, tutorPrompt, type ComposeRequest, type Step, type TutorRequest } from "../shared/ai/music";
 
@@ -131,10 +131,10 @@ async function removeProfile(id: string) {
 const handlers: { [K in Command]: Handler<K> } = {
   appInfo: { schema: none, run: () => ({ version: app.getVersion(), platform: process.platform, arch: process.arch, electron: process.versions.electron, chrome: process.versions.chrome, userData: app.getPath("userData"), tests: TESTS }) },
   profiles: { schema: none, run: () => profiles.state() },
-  profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_PICTURES), colour: z.enum(PROFILE_COLOURS) }), run: (x) => profiles.save(x) },
+  profileSave: { schema: z.object({ id: id.optional(), name: z.string().trim().min(1).max(40), icon: z.enum(PROFILE_PICTURES), colour: z.enum(PROFILE_COLOURS) }), run: (x) => { const r = profiles.save(x); if (!x.id) sync.people(); return r; } },
   profileUse: { schema: z.object({ id }), run: (x) => openProfile(x.id) },
   syncStatus: { schema: none, run: () => sync.state() }, syncOpen: { schema: z.object({ open: z.boolean() }), run: (x) => sync.invite(x.open) }, syncJoin: { schema: z.object({ id }), run: () => sync.state() },
-  syncAnswer: { schema: z.object({ ok: z.boolean() }), run: (x) => sync.answer(x.ok) }, syncForget: { schema: z.object({ device: id }), run: (x) => sync.forget(x.device) }, syncNow: { schema: none, run: () => sync.now() },
+  syncAnswer: { schema: z.object({ ok: z.boolean() }), run: (x) => sync.answer(x.ok) }, syncForget: { schema: z.object({ device: id }), run: (x) => sync.forget(x.device) }, syncWho: { schema: z.object({ id: id.nullable() }), run: () => sync.state() }, syncNow: { schema: none, run: () => sync.now() },
   profileRemove: { schema: z.object({ id }), run: (x) => removeProfile(x.id) },
   settingsGet: { schema: none, run: () => store.settings() },
   settingsSet: { schema: settings, run: (s) => { const next = store.setSettings(s); nativeTheme.themeSource = next.theme; if (s.language) menu(); return next; } },
@@ -229,7 +229,7 @@ const handlers: { [K in Command]: Handler<K> } = {
       return true;
     },
   },
-  progressReset: { schema: none, run: () => { for (const p of sync.state().peers) sync.forget(p.device); return store.reset(); } },
+  progressReset: { schema: none, run: () => { sync.dropProfile(profiles.active); return store.reset(); } },
   openExternalLink: { schema: z.object({ url: z.string().max(600) }), run: (x) => openLink(x.url) },
   updateStatus: { schema: none, run: () => updates.status() },
   updateConfigure: { schema: updatePreferencesSchema, run: async (p) => { await updates.configure(p); return updates.status(); } },
@@ -325,7 +325,8 @@ else {
     sync = new Sync({
       file: path.join(userData, "sync.json"), name: os.hostname().replace(/\.(local|lan|home)$/i, "").replace(/-/g, " ").trim().slice(0, 40) || "Nodus Harmonia", changed: () => changed("sync"), profile: () => profiles.active, quiet: TESTS && process.env.HARMONIA_E2E_BEACON !== "1",
       lock: TESTS ? { available: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() } : { available: () => safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) },
-      data: (who, f) => { if (who === profiles.active) { const r = f(store); changed("data"); return r; } const s = new Store(profiles.data(who)); try { return f(s); } finally { s.close(); } },
+      data: (who, f) => { if (who === profiles.active) { const r = f(store); changed("data"); return r; } const fresh = !fs.existsSync(profiles.data(who)), s = new Store(profiles.data(who)); try { if (fresh) s.setSettings(roomOf(store.settings())); return f(s); } finally { s.close(); } },
+      people: () => profiles.state().list.map(faceOf), welcome: (p) => { if (profiles.welcome(p)) changed("data"); }, adopt: (p) => { if (p.name && !profiles.person(p.id).name) { profiles.save(p); changed("data"); } },
     });
     menu(); createWindow(); updates.start(); notices.start();
     app.on("activate", () => { if (!win) createWindow(); });

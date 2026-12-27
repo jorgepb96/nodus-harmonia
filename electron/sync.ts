@@ -10,6 +10,7 @@ import path from "node:path";
 import { addresses, Beacon } from "./mdns";
 import type { Bundle } from "./merge";
 import type { SyncPeer, SyncState } from "../shared/api";
+import { faces, FIRST, type Face } from "../shared/profiles";
 
 export const VERSION = 1;
 const DER = Buffer.from("302a300506032b656e032100", "hex"), HELLO = 4096, MOST = 256 * 1024 * 1024;
@@ -47,10 +48,13 @@ const b32 = (x: unknown) => { const b = Buffer.from(typeof x === "string" ? x : 
 /** Shown on screen: short, and only what can be read. */
 const label = (x: unknown) => (typeof x === "string" ? x : "").replace(/[\p{C}<>]/gu, "").trim().slice(0, 40) || "Harmonia";
 
-interface Saved { device: string; on: boolean; /** The same each time, so that an address written by hand keeps working. */ port?: number; peers: (SyncPeer & { profile: string; key: string })[] }
+interface Saved { device: string; on: boolean; /** The same each time, so that an address written by hand keeps working. */ port?: number; peers: Peer[] }
+/** A link is between two devices. `profile` is who was here when it was made. */
+interface Peer extends SyncPeer { profile: string; key: string; /** It says whose data it brings, so the link is good for everybody here. */ all?: boolean; /** Who is playing on it. */ open?: string; /** Deleted or started again here: not to be brought back. */ skip?: string[] }
 interface Options {
   file: string; name: string; changed: () => void; profile: () => string; lock: { available: () => boolean; encrypt: (s: string) => Buffer; decrypt: (b: Buffer) => string };
   /** With the data of that profile, open or not. */ data: <T>(profile: string, f: (s: { bundle: (device: string, theirs?: readonly string[]) => Bundle; take: (device: string, x: Bundle) => unknown }) => T) => T;
+  /** Those who are here, and somebody who comes from the other device. */ people: () => Face[]; welcome: (p: Face) => void; /** The first time they are joined, whoever has no name here takes theirs. */ adopt: (p: Face) => void;
   /** For the tests: without telling the network. */ quiet?: boolean;
 }
 export class Sync {
@@ -63,14 +67,20 @@ export class Sync {
     this.saved = { device: isDevice(x.device) ? x.device : randomBytes(8).toString("hex"), on: x.on === true, port: Number.isInteger(x.port) && x.port! > 1023 && x.port! < 65536 ? x.port : undefined, peers: Array.isArray(x.peers) ? x.peers.filter((p) => isDevice(p.device)) : [] };
     if (this.saved.on && this.saved.peers.length) void this.listen().catch(() => {});
   }
-  state(): SyncState { return { role: "host", on: this.saved.on, name: this.o.name, peers: this.saved.peers.filter((p) => p.profile === this.o.profile()).map(({ device, name, at }) => ({ device, name, at, near: this.near.has(`${this.o.profile()}|${device}`) })), open: this.open, address: this.port ? addresses().map((a) => `${a}:${this.port}`)[0] : undefined, asking: this.asking && { name: this.asking.name, code: this.asking.code }, found: [], busy: this.calling !== undefined, error: this.error }; }
+  state(): SyncState { return { role: "host", on: this.saved.on, name: this.o.name, peers: this.mine.map(({ device, name, at }) => ({ device, name, at, near: this.mine.some((p) => p.device === device && this.awake(p)) })).filter((p, i, all) => all.findIndex((q) => q.device === p.device) === i), open: this.open, address: this.port ? addresses().map((a) => `${a}:${this.port}`)[0] : undefined, asking: this.asking && { name: this.asking.name, code: this.asking.code }, found: [], busy: this.calling !== undefined, error: this.error }; }
   /** Something has been played here: a little later, once it is quiet, whoever is waiting is told. */
   later() { clearTimeout(this.soon); this.soon = setTimeout(() => { this.poke(this.o.profile()); }, 4000); this.soon.unref?.(); }
-  private poke(profile: string, except = "") { let n = 0; for (const [k, tell] of [...this.near]) if (k.startsWith(`${profile}|`) && k !== `${profile}|${except}`) { n++; tell(); } return n; }
+  /** Those that join the data of who is here now, the latest first. */
+  private get mine() { const me = this.o.profile(); return this.saved.peers.filter((p) => (p.all ? !p.skip?.includes(me) : p.profile === me)).sort((a, b) => b.at - a.at); }
+  private awake(p: Peer) { return this.near.has(`${p.profile}|${p.device}`); }
+  /** Tells whoever has that person open; without one, everybody. */
+  private poke(profile?: string, except = "") { let n = 0; for (const p of this.saved.peers) if (p.device !== except && (!profile || (p.open ?? p.profile) === profile)) { const tell = this.near.get(`${p.profile}|${p.device}`); if (tell) { n++; tell(); } } return n; }
+  /** Somebody new here: the devices that are awake come to know. */
+  people() { this.poke(); }
   /** The person asks for it here. The phone is the one that comes: if it is not awake there is nobody to call. */
   now() {
     clearTimeout(this.calling); this.calling = undefined; this.error = "";
-    if (this.poke(this.o.profile())) { this.calling = setTimeout(() => { this.calling = undefined; this.error = "asleep"; this.o.changed(); }, 20000); this.calling.unref?.(); } else this.error = "asleep";
+    const others = this.mine.some((p) => this.awake(p)); if (this.poke(this.o.profile())) { this.calling = setTimeout(() => { this.calling = undefined; this.error = "asleep"; this.o.changed(); }, 20000); this.calling.unref?.(); } else this.error = others ? "elsewhere" : "asleep";
     this.o.changed(); return this.state();
   }
   private save() { const tmp = `${this.o.file}.tmp`; fs.writeFileSync(tmp, JSON.stringify(this.saved), { mode: 0o600 }); fs.renameSync(tmp, this.o.file); this.o.changed(); }
@@ -89,9 +99,9 @@ export class Sync {
     this.open = open; if (!open && !this.saved.peers.length) this.stop(); this.o.changed(); return this.state();
   }
   answer(ok: boolean) { this.asking?.answer(ok); return this.state(); }
-  forget(device: string) { this.saved.peers = this.saved.peers.filter((p) => !(p.device === device && p.profile === this.o.profile())); if (!this.saved.peers.length && !this.open) this.stop(); this.save(); return this.state(); }
+  forget(device: string) { this.saved.peers = this.saved.peers.filter((p) => !(p.device === device && (p.all || p.profile === this.o.profile()))); if (!this.saved.peers.length && !this.open) this.stop(); this.save(); return this.state(); }
   /** The data of a profile that is no longer here are nobody's to ask for. */
-  dropProfile(profile: string) { this.saved.peers = this.saved.peers.filter((p) => p.profile !== profile); if (!this.saved.peers.length) this.stop(); this.save(); }
+  dropProfile(profile: string) { this.saved.peers = this.saved.peers.filter((p) => p.all || p.profile !== profile); for (const p of this.saved.peers) p.skip = [...new Set([...(p.skip ?? []), profile])]; if (!this.saved.peers.length) this.stop(); this.save(); }
   private stop() { this.beacon?.close(); this.beacon = null; this.server?.close(); this.server = null; for (const c of this.lines) c.destroy(); this.port = 0; }
   close() { clearTimeout(this.closing); clearTimeout(this.calling); clearTimeout(this.soon); this.asking?.answer(false); this.stop(); }
 
@@ -127,8 +137,22 @@ export class Sync {
   }
   private async exchange(line: Line, x: Record<string, unknown>) {
     const who = await this.prove(line, x); if (!who) return; const { p, key, about } = who; line.most = MOST;
-    const got = JSON.parse(unseal(key, await line.read(120000), `phone|${about}`).toString("utf8")) as { bundle: Bundle; scores: string[] }; if (got.bundle?.v !== VERSION || got.bundle.device !== p.device) { line.send(seal(key, JSON.stringify({ error: "version" }), `mac|${about}`)); return; }
+    const got = JSON.parse(unseal(key, await line.read(120000), `phone|${about}`).toString("utf8")) as { bundle: Bundle; scores: string[]; people?: unknown; to?: unknown; me?: unknown; data?: Bundle }; if (Array.isArray(got.people)) return this.everybody(line, who, got);
+    // An older app does not say whose data it brings: only a link that was already at work goes on.
+    if (!p.at || got.bundle?.v !== VERSION || got.bundle.device !== p.device) { line.send(seal(key, JSON.stringify({ error: "version" }), `mac|${about}`)); return; }
     const back = this.o.data(p.profile, (s) => { s.take(this.saved.device, got.bundle); return s.bundle(this.saved.device, got.scores); });
     line.send(seal(key, JSON.stringify({ bundle: back }), `mac|${about}`)); p.at = Date.now(); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep") this.error = ""; this.save(); this.poke(p.profile, p.device);
+  }
+  /** First who is who on both, then the data of one, by name: those of two people are never joined. */
+  private everybody(line: Line, { p, key, about }: { p: Peer; key: Buffer; about: string }, got: { scores?: string[]; people?: unknown; to?: unknown; me?: unknown; data?: Bundle }) {
+    const say = (x: object) => line.send(seal(key, JSON.stringify(x), `mac|${about}`)), before = this.o.people().length;
+    for (const f of faces(got.people)) if (f.id !== FIRST && !p.skip?.includes(f.id) && !this.o.people().some((q) => q.id === f.id)) this.o.welcome(f);
+    p.all = true; const people = this.o.people(), to = typeof got.to === "string" ? got.to : "", known = people.some((q) => q.id === to) && !p.skip?.includes(to);
+    if (!got.data) { this.save(); say({ people, self: p.profile }); return; }
+    if (got.data.v !== VERSION || got.data.device !== p.device) { say({ error: "version" }); return; }
+    if (!known) { this.save(); say({ people, self: p.profile, gone: true }); return; }
+    const [me] = faces([got.me]); if (me) this.o.adopt({ ...me, id: to });
+    const back = this.o.data(to, (s) => { s.take(this.saved.device, got.data!); return s.bundle(this.saved.device, got.scores); });
+    p.open = to; p.at = Date.now(); say({ people: this.o.people(), self: p.profile, bundle: back }); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep" || this.error === "elsewhere") this.error = ""; this.save(); this.poke(people.length > before ? undefined : to, p.device);
   }
 }

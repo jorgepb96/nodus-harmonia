@@ -3658,7 +3658,6 @@
  "In use now": "Em uso agora",
  "Switch to another profile to delete this one": "Mude para outro perfil para excluir este",
  "Delete the profile": "Excluir o perfil",
- "Their progress, imported scores, settings and AI keys will be deleted. The other profiles do not change.": "O progresso, as partituras importadas, os ajustes e as chaves de IA serão excluídos. Os outros perfis não mudam.",
  "A backup of their data will go to the bin, without the keys.": "Uma cópia de segurança dos dados irá para a lixeira, sem as chaves.",
  "This cannot be undone.": "Isso não pode ser desfeito.",
  "Delete profile": "Excluir perfil",
@@ -3851,7 +3850,6 @@
  "Open Harmonia on the phone or tablet to sync.": "Abra o Harmonia no celular ou no tablet para sincronizar.",
  "Your Mac or PC cannot be found. Open Harmonia on it, on the same network.": "Não encontro seu Mac ou PC. Abra o Harmonia nele, na mesma rede.",
  "Connect with your Mac or PC": "Conectar com seu Mac ou PC",
- "With Harmonia open on both and on the same network, your progress is joined by itself. It goes encrypted from one to the other, never over the internet.": "Com o Harmonia aberto nos dois e na mesma rede, seu progresso se junta sozinho. Ele vai criptografado de um para o outro, sem passar pela internet.",
  "connected": "conectado",
  "Your progress is already here": "Seu progresso já está aqui",
  "Continue without connecting": "Continuar sem conectar",
@@ -4395,5 +4393,14 @@
  "Not a single note has reached me from your piano. I have connected to it again: try once more. If it is still the same, unplug the cable and plug it in again.": "Nenhuma nota do seu piano chegou até mim. Conectei-me a ele de novo: tente outra vez. Se continuar igual, desconecte o cabo e conecte-o outra vez.",
  "On iPhone and iPad, the piano no longer stays connected without its notes being heard, and the connection is made again by itself.": "No iPhone e no iPad, o piano não fica mais conectado sem que suas notas sejam ouvidas, e a conexão se refaz sozinha.",
  "If no note arrives from your piano, or you play without waiting for the count, the app tells you.": "Se nenhuma nota chega do seu piano, ou se você toca sem esperar a contagem, o app avisa.",
- "At the end of a lesson, play C to go to the next one or D to go back to the course.": "No fim de uma lição, toque dó para ir à próxima ou ré para voltar ao curso."
+ "At the end of a lesson, play C to go to the next one or D to go back to the course.": "No fim de uma lição, toque dó para ir à próxima ou ré para voltar ao curso.",
+ "Another profile is open on the other device. Open this one there too to sync it.": "Outro perfil está aberto no outro dispositivo. Abra este lá também para sincronizá-lo.",
+ "Who are you on": "Quem é você em",
+ "Your progress will be joined only with that profile’s.": "Seu progresso vai se juntar só com o desse perfil.",
+ "None: create my profile there": "Nenhum: criar meu perfil lá",
+ "Say who I am": "Dizer quem sou",
+ "Their progress, imported scores, settings and AI keys will be deleted. The other profiles do not change, and this one is kept on linked devices.": "O progresso, as partituras importadas, os ajustes e as chaves de IA serão excluídos. Os outros perfis não mudam, e este é mantido nos dispositivos vinculados.",
+ "With Harmonia open on both and on the same network, your progress is joined by itself. It goes encrypted from one to the other, never over the internet. The profiles show up on both, and each person’s data stay apart.": "Com o Harmonia aberto nos dois e na mesma rede, seu progresso se junta sozinho. Ele vai criptografado de um para o outro, sem passar pela internet. Os perfis aparecem nos dois, e os dados de cada pessoa ficam separados.",
+ "Profiles are created by themselves on both linked devices, with a single link for all of them.": "Os perfis são criados sozinhos nos dois dispositivos vinculados, com um único vínculo para todos.",
+ "Linking two devices no longer mixes the data of two people: if the names do not match, the app asks who you are.": "Vincular dois dispositivos não mistura mais os dados de duas pessoas: se os nomes não coincidem, o app pergunta quem você é."
 }

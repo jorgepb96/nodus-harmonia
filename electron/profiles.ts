@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { FIRST, isProfileId, opened, saved, tidy, without, type People, type Person } from "../shared/profiles";
+import { FIRST, isProfileId, MOST_PEOPLE, opened, saved, tidy, without, type Face, type People, type Person } from "../shared/profiles";
 
 /** Where the data of each person are, and who is using the app. */
 export class Profiles {
@@ -25,6 +25,8 @@ export class Profiles {
     this.people = next; return next;
   }
   save(p: Pick<Person, "name" | "icon" | "colour"> & { id?: string }) { if (p.id) this.person(p.id); const id = p.id ?? `p-${randomUUID()}`; return { id, people: this.write(saved(this.people, { ...p, id })) }; }
+  /** Somebody who comes from a linked device, with the same id as there. */
+  welcome(p: Face) { if (!isProfileId(p.id) || this.people.list.some((x) => x.id === p.id) || this.people.list.length >= MOST_PEOPLE) return false; this.write(saved(this.people, p)); return true; }
   use(id: string) { this.person(id); return this.write(opened(this.people, id, this.now())); }
   /** The keys first, then the name, then the data: whatever fails half way, no key is left behind. */
   remove(id: string) {

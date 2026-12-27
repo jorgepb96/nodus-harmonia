@@ -33,5 +33,14 @@ export function without(x: People, id: string): People {
   if (id === x.active) throw new Error("Cambia a otro perfil antes de borrar este.");
   return { ...x, list: x.list.filter((p) => p.id !== id) };
 }
+/** Who somebody is, as told to a linked device: never what they have done. */
+export type Face = Pick<Person, "id" | "name" | "icon" | "colour">;
+export const faceOf = ({ id, name, icon, colour }: Person): Face => ({ id, name, icon, colour });
+/** What another device says, made usable. */
+export const faces = (x: unknown): Face[] => (Array.isArray(x) ? x : []).filter((p) => p && typeof p === "object" && isProfileId(String((p as Face).id))).slice(0, MOST_PEOPLE).map((p) => faceOf(person(p as Face)));
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+/** The only one there who goes by that name. Two of the same name are nobody: people are never joined on a guess. */
+export function namesake(name: string, there: readonly Face[]): Face | undefined { const same = there.filter((p) => plain(p.name) === plain(name)); return same.length === 1 ? same[0] : undefined; }
+
 /** The room, not the person: language, theme and the piano in front of them. Nothing of what one has done, nor any AI. */
 export const roomOf = (s: Settings): Partial<Settings> => ({ language: s.language, theme: s.theme, paper: s.paper, notes: s.notes, midi: s.midi, piano: s.piano, latencyMs: s.latencyMs });
