@@ -105,3 +105,8 @@ test("the way into a piece and the reading exam are read back from the results",
   assert.deepEqual(s.pathOf("a"), [{ at: 1001, mode: "wait", hands: "R", accuracy: 96, speed: 1, from: 0, to: 3, alone: false }, { at: s.pathOf("a")[1].at, mode: "tempo", hands: "RL", accuracy: 100, speed: 0.8, from: 0, to: 100000, alone: true }].map((x, i) => ({ ...x, at: s.pathOf("a")[i].at })));
   const l = s.sightLog(); assert.equal(l.length, 1); assert.deepEqual({ ...l[0], at: 0 }, { piece: "b", at: 0, score: 81, accuracy: 100, rhythm: 90, week: "2026-W52", n: 2, level: 3.5, from: 4, to: 11 }); s.close();
 });
+test("whoever had silenced the voice is not cheered on after the switch was split in two", () => {
+  const s = open(); assert.equal(s.settings().cheer, true); s.setSettings({ voice: false }); assert.equal(s.settings().cheer, true); s.close();
+  const db = new DatabaseSync(s.file), old = JSON.parse((db.prepare("SELECT value FROM meta WHERE key='settings'").get() as { value: string }).value) as Record<string, unknown>; delete old.cheer; db.prepare("UPDATE meta SET value=? WHERE key='settings'").run(JSON.stringify(old)); db.close();
+  const again = new Store(s.file); assert.equal(again.settings().voice, false); assert.equal(again.settings().cheer, false); again.close();
+});

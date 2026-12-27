@@ -86,6 +86,8 @@ export class Store {
     const s = row ? (JSON.parse(row.value) as Partial<Settings>) : {};
     // The device was what sounded at first, and it was saved without anybody choosing it.
     if (s.output === "computer" && !s.outputSet) s.output = "piano";
+    // One switch used to silence the whole voice.
+    if (s.voice === false && s.cheer === undefined) s.cheer = false;
     return { ...DEFAULT_SETTINGS, ...s, volumes: { ...DEFAULT_SETTINGS.volumes, ...s.volumes }, midi: { ...DEFAULT_SETTINGS.midi, ...s.midi }, ai: { ...DEFAULT_SETTINGS.ai, ...s.ai }, mic: { ...DEFAULT_SETTINGS.mic, ...s.mic } };
   }
   setSettings(patch: Partial<Settings>, note = true): Settings {

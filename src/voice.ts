@@ -26,13 +26,14 @@ class Reader {
     // A page that answers with itself when a file is missing is not a recording either.
     return !r.ok || r.headers.get("content-type")?.startsWith("text/html") ? null : synth.decode(await r.arrayBuffer());
   }
-  /** Reads a text of the course, or several in a row. Without its recording, it says nothing. */
-  async say(text: string | string[], lang: VoiceLanguage, wait = 250) {
-    this.stop(); const turn = ++this.turn; this.set(true);
+  /** Reads a text of the course, or several in a row. Without its recording, it says nothing. Tells whether it got to the end. */
+  async say(text: string | string[], lang: VoiceLanguage, wait = 250): Promise<boolean> {
+    this.stop(); const turn = ++this.turn; let read = false; this.set(true);
     try {
       const [sounds] = await Promise.all([Promise.all([text].flat().map((x) => this.load(x, lang).catch(() => null))), new Promise((ok) => setTimeout(ok, wait)), synth.resume()]);
-      for (const sound of sounds) { if (turn !== this.turn) return; if (!sound) continue; const { ended, stop } = synth.speak(sound, out.voiceRate); this.cut = stop; this.said++; await ended; }
-    } catch { /* the text is on the screen */ } finally { if (turn === this.turn) { this.cut = null; this.set(false); } }
+      for (const sound of sounds) { if (turn !== this.turn) return false; if (!sound) continue; const { ended, stop } = synth.speak(sound, out.voiceRate); this.cut = stop; this.said++; await ended; read = true; }
+      return read && turn === this.turn;
+    } catch { return false; /* the text is on the screen */ } finally { if (turn === this.turn) { this.cut = null; this.set(false); } }
   }
   stop() { this.turn++; this.cut?.(); this.cut = null; this.set(false); }
   /** When it has finished, or now if it is quiet. */
@@ -43,9 +44,9 @@ out.onPlay = () => { if (voice.busy) voice.stop(); };
 export const useReading = () => useSyncExternalStore(voice.subscribe, () => voice.busy);
 
 
-/** Says to the player, if they want the voice, what the screen shows them. */
+/** Says to the player, if they want to be cheered on, what the screen shows them. */
 export function useTell() {
-  const { settings } = useApp(), lang = useLanguage(), on = settings.voice && hasVoice(lang);
+  const { settings } = useApp(), lang = useLanguage(), on = settings.cheer && hasVoice(lang);
   return useCallback((texts: (Text | null | undefined)[], wait = 350) => { const l = texts.filter((x) => !!x); if (on && l.length && hasVoice(lang)) void voice.say(l.map((x) => x[lang === "es" ? 0 : 1]), lang, wait); }, [on, lang]);
 }
 /** A microphone without headphones would not hear the player while the voice speaks: in the middle of a passage, it keeps quiet. */

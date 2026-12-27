@@ -9,6 +9,8 @@ import type { Text } from "../music/lesson";
 import { noteName } from "../music/theory";
 import { mayInterrupt, useTell, voice } from "../voice";
 import { useApp } from "../state";
+import { useChoiceKeys } from "../choices";
+import { useKeyStart } from "../practice";
 import { Board } from "./Board";
 import type { KeyboardHandle } from "./Keyboard";
 import { StaffFigure } from "./Staff";
@@ -72,6 +74,8 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   });
   const choose = (i: number) => { if (done || picks.includes(i)) return; active(); setPicks((x) => [...x, i]); if (!q.choices![i].ok) { miss(); slip(cue(q.sound ? "listen" : "no")); return; } well(misses === 0); setA({ ...START_ANSWER, done: true, right: misses === 0 }); if (q.type === "name") playSequence([{ midi: q.note!, at: 0, len: 2 }]); end(misses === 0); };
+  const onKey = useChoiceKeys(q, q.choices?.length ?? 0, Boolean(q.choices) && !done, choose);
+  useKeyStart(Boolean(q.rhythm) && !taps?.on && !done, begin, misses ? 1500 : 400);
   const label = (c: NonNullable<Question["choices"]>[number]) => (c.pc !== undefined ? nm(c.pc) : q.type === "quality" ? t(...c.text!).replace(/^./u, (x) => x.toUpperCase()) : t(...c.text!)), fill = (s: string) => s.replace("{n}", q.note !== undefined ? nm(q.note) : "");
   const named = q.staff && misses < 2 ? "" : ` ${t("Busca", "Look for")} ${nm(q.note ?? q.key ?? 60)}.`, right = log.filter(Boolean).length;
   const say = done ? (!good ? t("Completado, con algún tropiezo.", "Done, with a slip on the way.") : word ? `${q.staff && q.key !== undefined ? `${nm(q.key).replace(/^./u, (x) => x.toUpperCase())}. ` : ""}${t(...word)}` : t("Ahora sí.", "That’s it now."))
@@ -87,7 +91,7 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
       {q.staff && <StaffFigure example={q.staff} label={q.rhythm ? `${t("Ritmo", "Rhythm")}: ${q.rhythm.join(", ")}` : t("Nota en el pentagrama", "Note on the staff")} small={!q.rhythm} />}
       {q.sound && <Button className="hear" onClick={hear}><Volume2 size={19} />{t("Escuchar otra vez", "Listen again")}</Button>}
       {q.rhythm && (taps?.on ? <button type="button" className="tap-pad on" onPointerDown={(e) => { active(); tap(e.timeStamp); }}><b>{taps.beat < -0.35 ? Math.max(1, Math.min(4, Math.floor(taps.beat + 5))) : t("Toca aquí", "Tap here")}</b></button> : <>{taps?.res && <div className="taps">{taps.res.notes.map((ok, i) => <i key={i} className={ok ? "ok" : "bad"}>{ok ? <Check size={14} /> : <X size={14} />}</i>)}</div>}{!done && <Button primary className="big" onClick={begin}>{misses ? t("Repetir", "Try again") : t("Empezar", "Start")}</Button>}</>)}
-      {q.choices && <div className="choices">{q.choices.map((c, i) => <button type="button" key={i} disabled={done || picks.includes(i)} className={picks.includes(i) ? (c.ok ? "ok" : "bad") : ""} onClick={() => choose(i)}>{label(c)}</button>)}</div>}
+      {q.choices && <div className="choices">{q.choices.map((c, i) => <button type="button" key={i} data-key={onKey(i)} disabled={done || picks.includes(i)} className={picks.includes(i) ? (c.ok ? "ok" : "bad") : ""} onClick={() => choose(i)}>{label(c)}</button>)}</div>}
       <div className="drill-foot" aria-live="polite"><p className={done ? (good ? "good" : "bad") : a.bad !== null || misses ? "bad" : ""}>{say}</p>{done && <Button primary onClick={next} autoFocus>{log.length >= n ? t("Ver resultado", "See result") : t("Siguiente", "Next")}<ArrowRight size={17} /></Button>}{!done && q.rhythm && misses > 2 && !taps?.on && <Button onClick={next}>{t("Seguir con el siguiente", "Go on to the next one")}<ArrowRight size={17} /></Button>}</div>
       {!q.rhythm && (!q.choices || q.mark) && <Board ref={board} need={need} low={q.type === "bass" ? 36 : 48} high={q.type === "bass" ? 72 : 84} height={170} names={settings.showNames && !["name", "treble", "bass", "find"].includes(q.type) ? "all" : "none"} style={settings.notes} marked={q.mark && Object.fromEntries(q.mark.map((m) => [m, q.type === "name" ? (done ? nm(m) : "?") : nm(m)]))} />}
     </div>

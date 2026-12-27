@@ -10,6 +10,7 @@ import { Flag } from "../components/Flag";
 import { HarmoniaMark } from "../components/HarmoniaMark";
 import { LivingMark, type LivingMarkHandle } from "../components/LivingMark";
 import { KnownLessons } from "../components/KnownLessons";
+import { useChoiceKeys } from "../choices";
 import { hear, StaffFigure } from "../components/Staff";
 import { Button, Segmented } from "../components/ui";
 import { useLanguage, useT } from "../i18n";
@@ -81,9 +82,10 @@ export function Onboarding() {
 }
 function Ask({ at, n, onAnswer }: { at: { subject: number; rung: number }; n: number; onAnswer: (ok: boolean) => void}) {
   const t = useT(), s = SUBJECTS[at.subject], q = s.rungs[at.rung], order = useMemo(() => { const all = q.options.map((_, k) => k); return s.own ? all : shuffle(all); }, [q, s]);
+  const onKey = useChoiceKeys(q, order.length + (s.own ? 0 : 1), true, (i) => onAnswer(order[i] === 0));
   return <><p className="label">{t(...s.name)}<small>{t(`Pregunta ${n + 1}`, `Question ${n + 1}`)}</small></p><ol className="subjects" aria-hidden="true">{SUBJECTS.map((x, k) => <li key={x.id} className={k < at.subject ? "ok" : k === at.subject ? "now" : ""} />)}</ol><h1>{t(q.es, q.en)}</h1>
     {q.staff && <StaffFigure example={q.staff} small label={t("Una nota en el pentagrama", "A note on the staff")} />}{q.hear && <Button className="hear" data-testid="hear" onClick={() => hear(q.hear!)}><Ear size={19} />{t("Escuchar", "Listen")}</Button>}
-    <div className="choices quiz">{order.map((k) => <button type="button" key={k} data-right={k === 0} onClick={() => onAnswer(k === 0)}>{t(...q.options[k])}</button>)}{!s.own && <button type="button" className="unsure" data-testid="unsure" onClick={() => onAnswer(false)}>{t("No lo sé", "I do not know")}</button>}</div></>;
+    <div className="choices quiz">{order.map((k, i) => <button type="button" key={k} data-key={onKey(i)} data-right={k === 0} onClick={() => onAnswer(k === 0)}>{t(...q.options[k])}</button>)}{!s.own && <button type="button" className="unsure" data-key={onKey(order.length)} data-testid="unsure" onClick={() => onAnswer(false)}>{t("No lo sé", "I do not know")}</button>}</div></>;
 }
 const RUN = [48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84], STEP = 0.062, /** What the sound takes to come out, in milliseconds. */ LAG = 80;
 /** A quick scale up the keyboard: every note pulls its own tile of the circle, and the last chord sets all of it turning. */

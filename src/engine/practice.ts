@@ -19,6 +19,8 @@ export interface BarScore { written: number; hit: number; total: number; wrong: 
 export interface PracticeResult {
   mode: PracticeMode; hands: Hand[]; speed: number; from: number; to: number;
   total: number; hit: number; missed: number; wrong: number;
+  /** Of the missed ones, those whose key was pressed off the beat. */
+  loose?: number;
   /** 0–100. */
   accuracy: number; rhythm: number | null; dynamics: number | null; pedal: number | null; score: number;
   stars: StarCount;
@@ -44,7 +46,7 @@ export interface PracticeResult {
 /** The furthest from the beat that a note may count, in real milliseconds, at any tempo. */
 export const WINDOW = WIDEST;
 
-export interface JudgeEvent { note?: ScoreNote; midi: number; state: NoteState; deltaMs?: number; step?: number }
+export interface JudgeEvent { note?: ScoreNote; midi: number; state: NoteState; deltaMs?: number; step?: number; /** The right key, too far from its beat to count as played in time. */ loose?: boolean }
 
 export class Judge {
   readonly expected: ScoreNote[];
@@ -62,6 +64,8 @@ export class Judge {
   private played: { note: ScoreNote; vel: number }[] = [];
   private pedalSeen: { ms: number; down: boolean }[] = [];
   private wrong = 0;
+  /** Notes whose key was pressed, but nowhere near their beat. */
+  private loose = new Set<ScoreNote>();
   private sweep = 0;
   private hitStep = new Set<ScoreNote>();
   /** Notes of the next step pressed while a finger of this one is still missing: fast hands overlap. */
@@ -139,8 +143,16 @@ export class Judge {
     const e = this.tryOn(midi, vel, scoreMs);
     if (e) return e;
     if (this.adorns(midi, scoreMs)) return { midi, state: "good" };
-    this.addWrong(this.barAt(scoreMs - (this.options.latencyMs ?? 0) * this.options.speed));
+    const ms = scoreMs - (this.options.latencyMs ?? 0) * this.options.speed, stray = this.strayed(midi, ms);
+    if (stray) { this.loose.add(stray); return { note: stray, midi, state: ms < stray.ms ? "early" : "late", deltaMs: (ms - stray.ms) / this.options.speed, loose: true }; }
+    this.addWrong(this.barAt(ms));
     return { midi, state: "wrong" };
+  }
+  /** The note a key was meant for, when the tune is right and the beat is not: the nearest one not yet played, up to two beats away. */
+  private strayed(midi: number, ms: number): ScoreNote | null {
+    let best: ScoreNote | null = null, gap = Infinity;
+    for (const n of this.expected) { const d = Math.abs(ms - n.ms); if (n.midi !== midi || d >= gap || d > 2.05 * (this.beats.get(n) ?? 500) || this.loose.has(n) || !["pending", "missed"].includes(this.states.get(n)!)) continue; best = n; gap = d; }
+    return best;
   }
   /** Whether a key belongs to an ornament that is being played now. */
   private adorns(midi: number, scoreMs: number) {
@@ -228,7 +240,7 @@ export class Judge {
     const whole = total >= this.expected.length * 0.98;
     const stars = !whole || !total ? 0 : withRhythm(starsOf(score), rhythm);
     return {
-      mode, hands, speed, from: range.from, to: range.to, total, hit, missed, wrong: this.wrong,
+      mode, hands, speed, from: range.from, to: range.to, total, hit, missed, wrong: this.wrong, ...(mode === "tempo" ? { loose: considered.filter((n) => this.loose.has(n) && this.states.get(n) === "missed").length } : {}),
       accuracy: round(accuracy), rhythm: rhythm === null ? null : round(rhythm), dynamics, pedal, pedalState, ...(this.margins.length ? { goodMs: Math.round(this.margins.reduce((s, x) => s + x.good, 0) / this.margins.length) } : {}), length, joined, short, score: round(score), stars, whole: whole && total > 0 && range.from === 0 && range.to === this.model.measures.length - 1, span,
       biasMs: Math.round(biasMs), bars: [...bars.values()].sort((a, b) => a.written - b.written), seconds: Math.round(seconds),
     };
