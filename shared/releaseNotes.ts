@@ -10,6 +10,14 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.7.2",
+    date: "2026-12-27",
+    highlights: [
+      { category: "new", scope: "general", es: "Los perfiles se crean solos en los dos dispositivos vinculados, con un único vínculo para todos.", en: "Profiles are created by themselves on both linked devices, with a single link for all of them." },
+      { category: "fix", scope: "general", es: "Al vincular dos dispositivos ya no se mezclan los datos de dos personas: si los nombres no coinciden, la app pregunta quién eres.", en: "Linking two devices no longer mixes the data of two people: if the names do not match, the app asks who you are." },
+    ],
+  },
+  {
     version: "0.7.1",
     date: "2026-12-27",
     highlights: [

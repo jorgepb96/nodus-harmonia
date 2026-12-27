@@ -4400,5 +4400,7 @@
  "None: create my profile there": "Nenhum: criar meu perfil lá",
  "Say who I am": "Dizer quem sou",
  "Their progress, imported scores, settings and AI keys will be deleted. The other profiles do not change, and this one is kept on linked devices.": "O progresso, as partituras importadas, os ajustes e as chaves de IA serão excluídos. Os outros perfis não mudam, e este é mantido nos dispositivos vinculados.",
- "With Harmonia open on both and on the same network, your progress is joined by itself. It goes encrypted from one to the other, never over the internet. The profiles show up on both, and each person’s data stay apart.": "Com o Harmonia aberto nos dois e na mesma rede, seu progresso se junta sozinho. Ele vai criptografado de um para o outro, sem passar pela internet. Os perfis aparecem nos dois, e os dados de cada pessoa ficam separados."
+ "With Harmonia open on both and on the same network, your progress is joined by itself. It goes encrypted from one to the other, never over the internet. The profiles show up on both, and each person’s data stay apart.": "Com o Harmonia aberto nos dois e na mesma rede, seu progresso se junta sozinho. Ele vai criptografado de um para o outro, sem passar pela internet. Os perfis aparecem nos dois, e os dados de cada pessoa ficam separados.",
+ "Profiles are created by themselves on both linked devices, with a single link for all of them.": "Os perfis são criados sozinhos nos dois dispositivos vinculados, com um único vínculo para todos.",
+ "Linking two devices no longer mixes the data of two people: if the names do not match, the app asks who you are.": "Vincular dois dispositivos não mistura mais os dados de duas pessoas: se os nomes não coincidem, o app pergunta quem você é."
 }
