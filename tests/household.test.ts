@@ -14,7 +14,7 @@ const face = (name: string, id = FIRST): Face => ({ id, name, icon: "user", colo
 
 /** A computer with its real files. */
 function computer(first = "") {
-  const at = path.join(dir, `mac-${++n}`), profiles = new Profiles(at); if (first) profiles.save(face(first));
+  const at = path.join(dir, `mac-${++n}`); fs.mkdirSync(at); const profiles = new Profiles(at); if (first) profiles.save(face(first));
   const inside = <T,>(who: string, f: (s: Store) => T) => { const s = new Store(profiles.data(who)); try { return f(s); } finally { s.close(); } };
   const sync = new Sync({ file: path.join(at, "sync.json"), name: "Mac", changed: () => {}, profile: () => profiles.active, quiet: true, lock: { available: () => true, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() }, data: inside,
     people: () => profiles.state().list.map(faceOf), welcome: (p) => { profiles.welcome(p); }, adopt: (p) => { if (p.name && !profiles.person(p.id).name) profiles.save(p); } });
@@ -44,7 +44,7 @@ function tablet(mac: Mac, first = "") {
   let now = make(); Object.assign(now.guest, { saved: { device: "0123456789abcdef", peers: [] }, name: "iPad" });
   const wake = async () => { const x = kept as { device: string; peers: never[] }; Object.assign(now.guest, { saved: JSON.parse(JSON.stringify(x)), name: "iPad" }); (now.guest as unknown as { everyone(): void }).everyone(); };
   return {
-    sent, get guest() { return now.guest; }, get people() { return people; }, old: (on: boolean) => { old = on; }, names: () => people.list.map((p) => p.name), play: (s: number) => now.store.addActivity(s), seconds: () => now.store.progress().days[0]?.seconds ?? 0, reset: async () => { await now.guest.leave(); now.store.reset(); },
+    rename: (name: string) => { people = { ...people, list: people.list.map((p) => (p.id === people.active ? { ...p, name } : p)) }; }, sent, get guest() { return now.guest; }, get people() { return people; }, old: (on: boolean) => { old = on; }, names: () => people.list.map((p) => p.name), play: (s: number) => now.store.addActivity(s), seconds: () => now.store.progress().days[0]?.seconds ?? 0, reset: async () => { await now.guest.leave(); now.store.reset(); },
     kept: () => kept as { peers: Record<string, unknown>[] }, keep: async (f: (x: { peers: Record<string, unknown>[] }) => void) => { f(kept as never); await wake(); },
     add: (name: string) => { const id = `p-${crypto.randomUUID()}`; people = saved(people, face(name, id)); return id; }, remove: (id: string) => { people = without(people, id); },
     enter: async (id: string) => { now.store.close(); people = opened(people, id, 1); now = make(); await wake(); }, close: () => now.store.close(),
@@ -93,4 +93,11 @@ test("household: with an older app on one side, a link that worked goes on and a
 test("household: a computer does not take the data of an older app on a link just made", async () => {
   const m = computer("Jorge"), t = tablet(m, "Ana"); t.play(40); await t.link(); const real = (globalThis as unknown as { window: { webkit: { messageHandlers: { sync: { postMessage(x: object): Promise<string> } } } } }).window.webkit.messageHandlers.sync, store = new Store(path.join(dir, "old.db")); store.addActivity(9);
   const back = JSON.parse(await real.postMessage({ do: "send", id: (m.sync as unknown as { saved: { device: string } }).saved.device, device: "0123456789abcdef", profile: FIRST, body: JSON.stringify({ bundle: store.bundle("0123456789abcdef"), scores: [] }) })) as { error: string }; assert.equal(back.error, "version"); assert.equal(m.seconds(FIRST), 0); store.close(); end(m, t);
+});
+test("household: a link from before gives its name and picture to whoever had none, either way, and never the name of a device", async () => {
+  const m = computer(), t = tablet(m); await t.link(); m.play(FIRST, 50); m.profiles.save({ ...face("Jorge"), icon: "beethoven" }); m.profiles.save({ name: "Sara", icon: "fanny", colour: "red" });
+  // As the user had it: linked in 0.7.1, a name on the computer and none on the iPad.
+  await t.keep((x) => { x.peers = x.peers.filter((p) => p.profile === FIRST); delete x.peers[0].to; }); assert.equal((await t.guest.now()).error, ""); assert.deepEqual(t.names(), ["Jorge", "Sara"]); assert.equal(t.people.list[0].icon, "beethoven"); assert.equal(t.seconds(), 50); end(m, t);
+  const m2 = computer(), t2 = tablet(m2); await t2.link(); t2.rename("Eva"); await t2.guest.now(); assert.deepEqual(m2.names(), ["Eva"]); end(m2, t2);
+  const m3 = computer("Jorge"), t3 = tablet(m3); await t3.link(); await t3.guest.who(null); await t3.guest.now(); assert.deepEqual(m3.names(), ["Jorge", "iPad"]); assert.deepEqual(t3.names(), ["", "Jorge"]); end(m3, t3);
 });

@@ -72,6 +72,10 @@ export class Guest {
     this.everyone(); for (const q of open()) { const { name } = this.o.people().find((f) => f.id === q.profile)!; await this.settle(q, name ? namesake(name, free()) : undefined); }
     await this.o.write(this.saved); return true;
   }
+  /** Whoever has no name here takes the one they have there, unless it is only the name of this device, given for want of another. */
+  private async call(p: Peer, there: Face[]) {
+    for (const q of this.saved.peers) { const f = q.device === p.device && !q.off ? there.find((x) => x.id === q.to) : undefined, me = f && this.o.people().find((x) => x.id === q.profile); if (f?.name && me && !me.name && f.name !== this.name.slice(0, 40)) await this.o.put({ ...f, id: me.id }); }
+  }
   /** Those on the computer who were not here. One deleted here keeps its place in the list, and so does not come back. */
   private async greet(p: Peer, there: Face[]) {
     for (const f of there) if (!this.saved.peers.some((q) => q.device === p.device && q.to === f.id)) {
@@ -104,14 +108,14 @@ export class Guest {
         if (!(await this.meet(p))) continue;
         const all = this.o.people(), people = this.saved.peers.flatMap((q) => { const f = q.device === p.device && !q.off && q.to ? all.find((x) => x.id === q.profile) : undefined; return f ? [{ ...f, id: q.to!, name: f.name || this.name.slice(0, 40) }] : []; });
         // Named otherwise than before: an older computer, which would not look at whose they are, does not take them.
-        back = await this.tell(p, { people, to: p.to, me: p.joined ? undefined : all.find((x) => x.id === p.profile), data: bundle(), scores: store.scoresHere() });
+        back = await this.tell(p, { people, to: p.to, me: all.find((x) => x.id === p.profile && x.name !== p.name), data: bundle(), scores: store.scoresHere() });
       } catch (e) {
         // An older computer, with a link that was already at work, goes on as it did.
         if (why(e) !== "version" || !p.joined || p.to) throw e; back = await this.tell(p, { bundle: bundle(), scores: store.scoresHere() });
       }
       if (back.gone) { p.off = true; await this.o.write(this.saved); continue; }
       if (!back.bundle || back.bundle.v !== 1) throw new Error("version"); store.take(this.saved.device, back.bundle); p.at = Date.now(); p.joined = true; p.has = [...back.bundle.imports, ...(back.bundle.performances ?? [])].map((r) => String(r.id)); this.error = "";
-      if (back.people) await this.greet(p, faces(back.people)); await this.o.write(this.saved); this.o.merged();
+      if (back.people) { await this.call(p, faces(back.people)); await this.greet(p, faces(back.people)); } await this.o.write(this.saved); this.o.merged();
     } catch (e) { this.error = why(e); }
     this.busy = false; this.o.changed(); return this.state();
   }
