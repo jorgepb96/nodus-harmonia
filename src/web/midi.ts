@@ -31,6 +31,9 @@ export const bluetoothPianos = (done: string) => void handler()?.postMessage({ d
  * When the person wants to hear this device, it has to be asked for.
  */
 export const throughSpeaker = (on: boolean) => void handler()?.postMessage({ do: "speaker", on }).catch(() => {});
+/** With a piano on a cable, the app around the page reads a recording aloud and tells when it has ended. False if there is no such piano: then the page plays it. */
+export const speakAside = async (path: string, rate: number, volume: number) => { try { return (await handler()?.postMessage({ do: "speak", path, rate, volume })) === true; } catch { return false; } };
+export const hushAside = () => void handler()?.postMessage({ do: "hush" }).catch(() => {});
 let routed = () => {};
 /** The sound has changed its way out. */
 export const onRoute = (f: () => void) => { routed = f; };

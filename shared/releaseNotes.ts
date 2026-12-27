@@ -10,6 +10,15 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.7.3",
+    date: "2026-12-27",
+    highlights: [
+      { category: "fix", scope: "sound", es: "En iPhone y iPad con el piano por cable, la voz sale por el dispositivo, y por el piano suena mucho más baja si la prefieres ahí.", en: "On iPhone and iPad with the piano on a cable, the voice comes out of the device, and through the piano it is much quieter if you prefer it there." },
+      { category: "fix", scope: "general", es: "El aviso de actualización sale en una tira bajo la cabecera y ya no recorta la ventana.", en: "The update notice shows in a strip under the header and no longer cuts the window." },
+      { category: "fix", scope: "general", es: "Un perfil sin nombre toma el nombre y la imagen que tiene en el dispositivo vinculado.", en: "A profile without a name takes the name and picture it has on the linked device." },
+    ],
+  },
+  {
     version: "0.7.2",
     date: "2026-12-27",
     highlights: [

@@ -6,6 +6,8 @@ import { useLanguage } from "./i18n";
 import { cue, named, way, type Cue } from "./music/coach";
 import type { Text } from "./music/lesson";
 import { useApp } from "./state";
+import { NATIVE } from "./device";
+import { hushAside, speakAside } from "./web/midi";
 import { voiceKey, VOICES, type VoiceLanguage } from "./music/spoken";
 
 const FORMAT = import.meta.env?.VITE_SOUNDS ?? "ogg";
@@ -22,16 +24,23 @@ class Reader {
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   private set(busy: boolean) { if (this.busy === busy) return; this.busy = busy; out.reading = busy; for (const f of this.subs) f(); if (!busy) for (const f of this.waiting.splice(0)) f(); }
   private async load(text: string, lang: VoiceLanguage) {
-    const r = await fetch(new URL(`voice/${lang}/${voiceKey(text)}.${FORMAT}`, document.baseURI));
+    const path = `voice/${lang}/${voiceKey(text)}.${FORMAT}`, r = await fetch(new URL(path, document.baseURI));
     // A page that answers with itself when a file is missing is not a recording either.
-    return !r.ok || r.headers.get("content-type")?.startsWith("text/html") ? null : synth.decode(await r.arrayBuffer());
+    return !r.ok || r.headers.get("content-type")?.startsWith("text/html") ? null : { path, sound: await synth.decode(await r.arrayBuffer()) };
   }
   /** Reads a text of the course, or several in a row. Without its recording, it says nothing. Tells whether it got to the end. */
   async say(text: string | string[], lang: VoiceLanguage, wait = 250): Promise<boolean> {
     this.stop(); const turn = ++this.turn; let read = false; this.set(true);
     try {
       const [sounds] = await Promise.all([Promise.all([text].flat().map((x) => this.load(x, lang).catch(() => null))), new Promise((ok) => setTimeout(ok, wait)), synth.resume()]);
-      for (const sound of sounds) { if (turn !== this.turn) return false; if (!sound) continue; const { ended, stop } = synth.speak(sound, out.voiceRate); this.cut = stop; this.said++; await ended; read = true; }
+      for (const x of sounds) {
+        if (turn !== this.turn) return false; if (!x) continue; const { path, sound } = x;
+        if (NATIVE) {
+          this.cut = hushAside; let id: ReturnType<typeof setTimeout> | undefined; const late = new Promise<boolean>((ok) => { id = setTimeout(() => ok(true), sound.duration / out.voiceRate * 1000 + 2500); });
+          const aside = await Promise.race([speakAside(path, out.voiceRate, out.volumes.voice ** 1.6), late]); clearTimeout(id); if (turn !== this.turn) return false; if (aside) { this.said++; read = true; continue; }
+        }
+        const { ended, stop } = synth.speak(sound, out.voiceRate); this.cut = stop; this.said++; await ended; read = true;
+      }
       return read && turn === this.turn;
     } catch { return false; /* the text is on the screen */ } finally { if (turn === this.turn) { this.cut = null; this.set(false); } }
   }

@@ -75,6 +75,11 @@ final class Links: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewDel
 /// Serves the files that travel with the app, and nothing outside their folder.
 final class Files: NSObject, WKURLSchemeHandler {
   static let scheme = "harmonia"
+  /// A file of the app by its address, never one from outside it.
+  static func local(_ path: String) -> URL? {
+    let root = Bundle.main.resourceURL!.appendingPathComponent("dist-ios", isDirectory: true).standardizedFileURL, file = root.appendingPathComponent(path).standardizedFileURL
+    return file.path.hasPrefix(root.path + "/") ? file : nil
+  }
   private let root = Bundle.main.resourceURL!.appendingPathComponent("dist-ios", isDirectory: true).standardizedFileURL
   private static let types = ["js": "text/javascript", "mjs": "text/javascript", "wasm": "application/wasm", "json": "application/json", "webmanifest": "application/manifest+json", "mxl": "application/octet-stream", "woff2": "font/woff2"]
 

@@ -6,12 +6,13 @@ import WebKit
 
 /// Pianos connected over USB or Bluetooth. The page asks for them as it would in a browser that has Web MIDI (see src/web/midi.ts).
 @MainActor
-final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
+final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayerDelegate {
   static let name = "midi"
   weak var view: WKWebView?
   private var client = MIDIClientRef(), input = MIDIPortRef(), output = MIDIPortRef()
   private var joined: Set<MIDIEndpointRef> = []
   private var started = false
+  private var player: AVAudioPlayer?, spoken: CheckedContinuation<Bool, Never>?
   private var speaker = false, forced = false, watching = false
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
@@ -22,6 +23,8 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
       if let id = x["id"] as? String, let bytes = x["data"] as? [Int] { send(bytes, to: id, after: x["wait"] as? Double ?? 0) }
       return (true, nil)
     case "speaker": speaker = x["on"] as? Bool == true; watch(); route(); return (true, nil)
+    case "speak": return (await speak(x["path"] as? String ?? "", rate: x["rate"] as? Double ?? 1, volume: x["volume"] as? Double ?? 1), nil)
+    case "hush": hush(); return (true, nil)
     case "bluetooth": bluetooth(x["done"] as? String ?? "OK"); return (true, nil)
     case "awake": UIApplication.shared.isIdleTimerDisabled = x["on"] as? Bool == true; return (true, nil)
     default: return (nil, "odd")
@@ -101,16 +104,46 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
     return name.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !common.contains($0) }
   }
 
-  /// A piano with a USB cable is a sound card too, and iOS sends it everything. This brings the sound back to this device's own
-  /// speaker when the person wants it here; with headphones or any other way out, nothing is touched.
-  private func route() {
+  /// Reads a recording aloud from here, with a piano on a cable. What the page plays comes out of a process of WebKit with a sound session of its own,
+  /// which this app cannot send to the speaker: only what the app plays itself. Without such a piano it says no, and the page plays it as always.
+  private func speak(_ path: String, rate: Double, volume: Double) async -> Bool {
+    hush()
+    guard forced || onPiano, let file = Files.local(path), let p = try? AVAudioPlayer(contentsOf: file) else { return false }
+    let session = AVAudioSession.sharedInstance()
+    if speaker { route() } else { try? session.setCategory(.playback, options: [.mixWithOthers]); try? session.setActive(true) }
+    p.enableRate = true
+    p.rate = Float(min(max(rate, 0.5), 2))
+    p.delegate = self
+    p.prepareToPlay()
+    // Through the piano, a recording is much louder than its own strings at the same volume.
+    p.volume = Float(min(max(volume, 0), 1)) * (onPiano ? 0.35 : 1)
+    player = p
+    return await withCheckedContinuation { k in
+      spoken = k
+      if !p.play() { finished(false) }
+    }
+  }
+  private func hush() { player?.stop(); finished(true) }
+  private func finished(_ ok: Bool) { player = nil; let k = spoken; spoken = nil; k?.resume(returning: ok) }
+  nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    let which = ObjectIdentifier(player)
+    MainActor.assumeIsolated { if let now = self.player, ObjectIdentifier(now) == which { finished(true) } }
+  }
+
+  /// A piano with a USB cable is a sound card too, and iOS sends it everything. Whether the sound is going there now.
+  private var onPiano: Bool {
     let session = AVAudioSession.sharedInstance(), pianos = destinations.map { end in Set([kMIDIPropertyDisplayName, kMIDIPropertyName, kMIDIPropertyModel, kMIDIPropertyManufacturer].flatMap { words(text(end, $0)) }) }
     let names = Set(destinations.flatMap { [text($0, kMIDIPropertyDisplayName), text($0, kMIDIPropertyModel)] }).subtracting([""])
     // The two halves of the same piano do not always have the same name, so with a piano there any sound card on the cable is taken for it, unless it says that it goes on the head.
     let ears = ["headphone", "headset", "earphone", "earpod", "airpod", "buds"]
     let isPiano = { [self] (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && (!ears.contains { port.portName.lowercased().contains($0) } || names.contains { port.portName.contains($0) || $0.contains(port.portName) } || pianos.contains { !$0.isDisjoint(with: words(port.portName)) }) }
-    let toPiano = !destinations.isEmpty && session.currentRoute.outputs.contains(where: isPiano)
-    if speaker, toPiano {
+    return !destinations.isEmpty && session.currentRoute.outputs.contains(where: isPiano)
+  }
+
+  /// Brings what this app plays back to this device's own speaker when the person wants it here; with headphones or any other way out, nothing is touched.
+  private func route() {
+    let session = AVAudioSession.sharedInstance()
+    if speaker, onPiano {
       do {
         if !forced || session.category != .playAndRecord { try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .mixWithOthers]) }
         try session.setActive(true)
