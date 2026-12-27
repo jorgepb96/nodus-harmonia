@@ -20,7 +20,8 @@ import { shuffle } from "../music/exercises";
 import type { PracticeResult } from "../engine/practice";
 import { listen } from "../listen";
 import { stepText } from "../music/spoken";
-import { hasVoice, useReading, voice } from "../voice";
+import { cue, FREE, named, way } from "../music/coach";
+import { hasVoice, useCheer, useReading, useTell, voice } from "../voice";
 import { noteName } from "../music/theory";
 import { lessonStars } from "../../shared/stars";
 import { useApp, type Route } from "../state";
@@ -31,7 +32,9 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
   const lesson = lessonOf(id)!, { go, stay, settings, setSettings, setProgress, progress, notify, active, shelf } = useApp(), t = useT(), lang = useLanguage();
   const [i, setI] = useState(from), [done, setDone] = useState<Record<number, boolean>>(before ?? {}), saved = useRef(false), top = useRef<HTMLHeadingElement>(null), last = i >= lesson.steps.length, step = lesson.steps[i], mod = COURSE[lesson.module];
   const [auto, setAuto] = useState(false), autoNext = settings.autoNext;
-  const finish = useCallback((clean: boolean, perfect = clean) => { setDone((d) => ({ ...d, [i]: d[i] || clean })); if (perfect && autoNext) setAuto(true); }, [i, autoNext]);
+  // Done is done: with a slip on the way, a question or some keys that end well move on too.
+  const kindOf = step?.do;
+  const finish = useCallback((clean: boolean, perfect = clean) => { setDone((d) => ({ ...d, [i]: d[i] || clean })); if (autoNext && (clean || perfect || kindOf === "press" || kindOf === "ask")) setAuto(true); }, [i, autoNext, kindOf]);
   const isDone = i in done, passive = step?.do === "read", asked = lesson.steps.filter((s) => s.do !== "read").length, clean = Object.entries(done).filter(([k, v]) => v && lesson.steps[Number(k)]?.do !== "read").length;
   const stars = lessonStars(asked ? clean / asked : 1);
   const move = useCallback((d: 1 | -1) => { out.silence(); active(); setAuto(false); setI((x) => Math.max(0, Math.min(lesson.steps.length, x + d))); }, [active, lesson.steps.length]);
@@ -42,16 +45,18 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
     if (e.key === "ArrowLeft") { e.preventDefault(); if (i > 0) move(-1); } else if (step.do !== "drill") { e.preventDefault(); move(1); }
     return;
   } if (e.key === "Enter" && (isDone || passive) && !(e.target as HTMLElement).closest("button")) move(1); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [isDone, passive, move, go, last, i, step]);
+  const tell = useTell();
   // Each step is read when it appears; the drills write their own questions.
   const reading = useReading(), speaks = hasVoice(lang) && settings.voice, read = useCallback(() => { if (hasVoice(lang) && step && step.do !== "drill") void voice.say(stepText(step[lang]), lang); }, [step, lang]);
   useEffect(() => { if (speaks) read(); return () => voice.stop(); }, [speaks, read]);
+  const ending = useCheer(last, () => "end");
   const got = [...progress.lessons.map((l) => l.id), id], after = LESSONS[lesson.index + 1], next = after && !COURSE[after.module].extra ? after : nextLesson(got, id), pieces = (lesson.n === mod.lessons.length - 1 ? mod.pieces : []).flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; });
   return (
     <div className="lesson">
       <header><div><strong>{t(lesson.es, lesson.en)}</strong><small>{t("Módulo", "Module")} {lesson.module + 1}, {t("lección", "lesson")} {lesson.n + 1}</small></div>
         <ol className="steps" aria-label={`${t("Paso", "Step")} ${Math.min(i + 1, lesson.steps.length)} / ${lesson.steps.length}`}>{lesson.steps.map((_, k) => <li key={k} className={k < i ? "ok" : k === i ? "now" : ""} />)}</ol><span className="lesson-tools">{hasVoice(lang) && !last && <>{speaks && step.do !== "drill" && <Button icon data-testid="voice-again" data-reading={reading} title={reading ? t("Parar", "Stop") : t("Oír otra vez la explicación", "Hear the explanation again")} aria-label={reading ? t("Parar", "Stop") : t("Oír otra vez la explicación", "Hear the explanation again")} onClick={() => { if (reading) { voice.stop(); return; } out.silence(); read(); }}>{reading ? <Square size={15} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</Button>}<Button icon data-testid="voice" aria-pressed={settings.voice} title={settings.voice ? t("Callar la voz", "Turn the voice off") : t("Leer en voz alta", "Read aloud")} aria-label={t("Leer en voz alta", "Read aloud")} onClick={() => setSettings({ voice: !settings.voice })}><Speech size={20} /></Button></>}<Button icon className="leave" title={t("Salir", "Leave")} aria-label={t("Salir de la lección", "Leave the lesson")} onClick={() => go({ at: "course" })}><X size={20} /></Button></span></header>
       <main className="lesson-main">
-        {last ? <div className="lesson-end"><Stars n={stars} size={54} /><h1 ref={top} tabIndex={-1}>{t("Lección completada", "Lesson complete")}</h1><p>{t(lesson.es, lesson.en)}</p>
+        {last ? <div className="lesson-end"><Stars n={stars} size={54} /><h1 ref={top} tabIndex={-1}>{t("Lección completada", "Lesson complete")}</h1><p>{t(lesson.es, lesson.en)}</p>{ending && <p className="muted">{t(...ending)}</p>}
           <ul>{lesson.steps.filter((s) => s.do === "read").slice(0, 4).map((s, k) => <li key={k}><Check size={20} />{t(s.es[0], s.en[0])}</li>)}</ul>
           <div className="row center">{next ? <Button primary className="big" onClick={() => go({ at: "lesson", id: next.id })}>{t("Siguiente lección", "Next lesson")}: {t(next.es, next.en)}<ArrowRight size={18} /></Button> : null}<Button onClick={() => go({ at: "course" })}>{t("Volver al curso", "Back to the course")}</Button></div>
           {pieces.length > 0 && <div className="module-pieces"><small>{t("Ya puedes probar con", "You can now try")}</small>{pieces.map((w) => <button type="button" key={w.id} onClick={() => go({ at: "piece", work: w.id })}><Cover work={w} size="s" />{titleOf(w, lang)}</button>)}</div>}</div>
@@ -60,7 +65,7 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
             {step.fingers && <Hands show={step.fingers} small={step.do !== "read"} />}{step.demo && <DemoFigure id={step.demo} />}</div>}
             {step.do === "read" && <ReadStep step={step} done={isDone} finish={finish} />}
             {step.do === "press" && <PressStep step={step} done={isDone} finish={finish} />}
-            {step.do === "play" && <PlayStaff example={step.staff!} mode={step.mode ?? "wait"} guide={step.guide} hands={step.hands} goal={step.goal} onDone={(r, ok) => { if (ok) finish(r.accuracy >= 70 || step.mode === "tap", r.hit === r.total && r.wrong === 0); }} />}
+            {step.do === "play" && <PlayStaff example={step.staff!} mode={step.mode ?? "wait"} guide={step.guide} hands={step.hands} goal={step.goal} onDone={(r, ok) => { tell([cue(ok ? "passage" : "again")], 600); if (ok) finish(r.accuracy >= 70 || step.mode === "tap", r.hit === r.total && r.wrong === 0); }} />}
             {step.do === "ask" && <AskStep step={step} done={isDone} finish={finish} />}
             {step.do === "drill" && <Drill type={step.type as ExerciseType} level={step.level} n={step.n} kinds={step.kinds} roots={step.roots} onEnd={(right) => { finish(right / step.n >= 0.6); move(1); }} />}
             {step.do === "piece" && <PieceStep step={step} done={isDone} finish={finish} onOpen={(to) => { stay({ at: "lesson", id, step: i, done }); go(to); }} />}
@@ -80,32 +85,35 @@ function ReadStep({ step }: StepProps<"read">) {
   return <><Figure step={step} /><Hear step={step} />{step.keys && <Board ref={board} low={step.keys[0]} high={step.keys[1]} height={180} names="none" marked={marks} digits={step.digits} need={marks && Object.keys(marks).map(Number)} style={settings.notes} />}</>;
 }
 function PressStep({ step, done, finish }: StepProps<"press">) {
-  const t = useT(), lang = useLanguage(), { settings, active } = useApp(), board = useRef<KeyboardHandle>(null), [hits, setHits] = useState<number[]>([]), [bad, setBad] = useState<number | null>(null), slips = useRef(0), marks = useMarks(step);
+  const t = useT(), lang = useLanguage(), { settings, active } = useApp(), board = useRef<KeyboardHandle>(null), [hits, setHits] = useState<number[]>([]), [bad, setBad] = useState<number | null>(null), slips = useRef(0), marks = useMarks(step), tell = useTell(), [help, setHelp] = useState<Text | null>(null), cheer = useCheer(done, () => (slips.current ? "fixed" : "right"));
   const need = step.exact?.length ?? step.count ?? 1, [low, high] = step.keys ?? [48, 84], nm = (m: number) => noteName(m, lang, settings.notes);
   useEffect(() => keys.on((e) => {
     if (e.type !== "on" || done) return; active();
     const ok = (step.exact ? step.exact.includes(e.midi) : step.any!.includes(e.midi % 12)) && e.midi >= (step.low ?? 0) && e.midi <= (step.high ?? 127);
-    if (!ok) { slips.current++; setBad(e.midi); board.current?.flash(e.midi, "bad", 600); return; }
+    if (!ok) {
+      // The first time, the hint of the lesson; after that, which way to go.
+      const right = Array.from({ length: high - low + 1 }, (_, k) => low + k).filter((m) => (step.exact ? step.exact.includes(m) : step.any!.includes(m % 12)) && m >= (step.low ?? 0) && m <= (step.high ?? 127) && !hits.includes(m)), x = slips.current++ || !step.hint ? way(e.midi, right) : step.hint;
+      setHelp(x); tell([named(e.midi), x], 200); setBad(e.midi); board.current?.flash(e.midi, "bad", 600); return; }
     setBad(null); board.current?.set(e.midi, "ok", true);
     setHits((h) => { if (h.includes(e.midi)) return h; const n = [...h, e.midi]; if (n.length >= need) queueMicrotask(() => finish(slips.current <= Math.max(1, need / 3), slips.current === 0)); return n; });
-  }), [step, done, need, finish, active]);
+  }), [step, done, need, finish, active, hits, low, high, tell]);
   // Any of several keys will do: the octave in the middle is enough, unless more than one is asked for.
   const wanted = step.exact ? [...step.exact, ...Object.keys(marks ?? {}).map(Number)] : need === 1 && !marks ? (([a, b]) => [a, Math.max(a, b)])([Math.max(low, step.low ?? 60), Math.min(high, step.high ?? 127, Math.max(low, step.low ?? 60) + 11)]) : undefined;
-  const say = done ? t("Eso es.", "That’s it.") : bad !== null ? `${t("Eso es", "That’s")} ${nm(bad)}. ${step.hint ? t(...step.hint) : ""}` : need > 1 && hits.length ? `${hits.length}/${need}` : "";
+  const say = done ? (cheer ? t(...cheer) : t("Eso es.", "That’s it.")) : bad !== null ? `${t("Eso es", "That’s")} ${nm(bad)}. ${help ? t(...help) : ""}` : need > 1 && hits.length ? `${hits.length}/${need}` : "";
   return <><Figure step={step} /><Hear step={step} /><p className={`say ${done ? "good" : bad !== null ? "bad" : ""}`} aria-live="polite">{say}</p><Board ref={board} low={low} high={high} height={190} names="none" marked={marks} digits={step.digits} need={wanted} style={settings.notes} /><span hidden className="want">{JSON.stringify((step.exact ?? Array.from({ length: high - low + 1 }, (_, i) => low + i).filter((m) => step.any!.includes(m % 12) && m >= (step.low ?? 0) && m <= (step.high ?? 127))).slice(0, need))}</span></>;
 }
 function AskStep({ step, done, finish }: StepProps<"ask">) {
   const t = useT(), order = useMemo(() => shuffle(step.options.map((_, i) => i)), [step]), [tried, setTried] = useState<number[]>([]), { active } = useApp(), marks = useMarks(step), { settings } = useApp();
   useEffect(() => { if (!step.hear) return; let on = true; const id = setTimeout(() => void voice.quiet().then(() => { if (on) hear(step.hear!); }), 400); return () => { on = false; clearTimeout(id); }; }, [step]);
   // Why it is right, once it is found.
-  const lang = useLanguage(), why = done && tried.length > 0 && step.why && hasVoice(lang) && settings.voice ? step.why[lang === "es" ? 0 : 1] : null;
-  useEffect(() => { if (why && hasVoice(lang)) void voice.say(why, lang, 500); }, [why, lang]);
+  const tell = useTell(), [no, setNo] = useState<Text | null>(null), cheer = useCheer(done, () => (tried.length > 1 ? "fixed" : "right"), step.why);
   const wrong = tried.length > 0 && !tried.includes(0);
-  return <><Figure step={step} />{step.keys && <Board low={step.keys[0]} high={step.keys[1]} height={150} names="none" marked={marks} digits={step.digits} need={marks && Object.keys(marks).map(Number)} style={settings.notes} />}<Hear step={step} /><div className="choices">{order.map((k) => <button type="button" key={k} data-right={k === 0} disabled={done || tried.includes(k)} className={tried.includes(k) ? (k === 0 ? "ok" : "bad") : ""} onClick={() => { active(); setTried((x) => [...x, k]); if (k === 0) finish(tried.length === 0); }}>{t(...step.options[k])}</button>)}</div>
-    <p className={`say ${done ? "good" : wrong ? "bad" : ""}`} aria-live="polite">{done ? (step.why ? t(...step.why) : t("Correcto.", "Correct.")) : wrong ? (step.hear ? t("No es esa. Escucha otra vez.", "Not that one. Listen again.") : t("No es esa. Prueba otra.", "Not that one. Try another.")) : ""}</p></>;
+  return <><Figure step={step} />{step.keys && <Board low={step.keys[0]} high={step.keys[1]} height={150} names="none" marked={marks} digits={step.digits} need={marks && Object.keys(marks).map(Number)} style={settings.notes} />}<Hear step={step} /><div className="choices">{order.map((k) => <button type="button" key={k} data-right={k === 0} disabled={done || tried.includes(k)} className={tried.includes(k) ? (k === 0 ? "ok" : "bad") : ""} onClick={() => { active(); setTried((x) => [...x, k]); if (k === 0) { finish(tried.length === 0); return; } const x = cue(step.hear ? "listen" : "no"); setNo(x); tell([x], 200); }}>{t(...step.options[k])}</button>)}</div>
+    <p className={`say ${done ? "good" : wrong ? "bad" : ""}`} aria-live="polite">{done ? `${cheer ? `${t(...cheer)} ` : ""}${step.why ? t(...step.why) : cheer ? "" : t("Correcto.", "Correct.")}` : wrong && no ? t(...no) : ""}</p></>;
 }
 function FreeStep({ step, done, finish }: StepProps<"free">) {
-  const t = useT(), { settings, active } = useApp(), board = useRef<KeyboardHandle>(null), heard = useRef<{ midi: number; vel: number }[]>([]), pedal = useRef(false), [n, setN] = useState(0), [say, setSay] = useState(""), marks = useMarks(step), [low, high] = step.keys ?? WIDE;
+  const t = useT(), { settings, active } = useApp(), board = useRef<KeyboardHandle>(null), heard = useRef<{ midi: number; vel: number }[]>([]), pedal = useRef(false), [n, setN] = useState(0), [say, setSay] = useState<Text | null>(null), marks = useMarks(step), [low, high] = step.keys ?? WIDE, tell = useTell(), cheer = useCheer(done, () => "right"), told = useRef<Text | null>(null);
+  const ask = useCallback((x: Text) => { setSay(x); if (told.current !== x) tell([x], 200); told.current = x; }, [tell]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => { if (e.key === "Shift" && !e.repeat) keys.pedal(true, e.timeStamp); }, up = (e: KeyboardEvent) => { if (e.key === "Shift") keys.pedal(false, e.timeStamp); };
     if (step.check === "pedal") { window.addEventListener("keydown", down); window.addEventListener("keyup", up); }
@@ -116,21 +124,22 @@ function FreeStep({ step, done, finish }: StepProps<"free">) {
       heard.current.push(e); setN(heard.current.length); board.current?.flash(e.midi, "ok", 500);
       if (heard.current.length < step.notes) return;
       const last = heard.current.slice(-step.notes), mean = last.reduce((s, x) => s + x.vel, 0) / last.length, hi = last.filter((x) => x.midi >= 60), lo = last.filter((x) => x.midi < 60), av = (x: typeof last) => x.reduce((s, y) => s + y.vel, 0) / Math.max(1, x.length);
-      if (step.check === "soft" && mean > 72) { setSay(t("Aún suena fuerte. Baja la tecla más despacio y sigue.", "Still a bit loud. Lower the key more slowly and keep going.")); return; }
-      if (step.check === "loud" && mean < 80) { setSay(t("Se puede más. Deja caer el peso y sigue.", "There is more in you. Let the weight drop and keep going.")); return; }
-      if (step.check === "pedal" && !pedal.current) { setSay(t("Ahora con el pedal pisado, o con la tecla de mayúsculas.", "Now with the pedal down, or with the Shift key.")); return; }
-      if (step.check === "hands" && !(hi.length > 2 && lo.length > 2 && av(hi) > av(lo) + 6)) { setSay(t("Más diferencia: las agudas fuertes y las graves suaves.", "More contrast: the high ones loud and the low ones soft.")); return; }
-      setSay(""); finish(true);
+      if (step.check === "soft" && mean > 72) { ask(FREE.soft); return; }
+      if (step.check === "loud" && mean < 80) { ask(FREE.loud); return; }
+      if (step.check === "pedal" && !pedal.current) { ask(FREE.pedal); return; }
+      if (step.check === "hands" && !(hi.length > 2 && lo.length > 2 && av(hi) > av(lo) + 6)) { ask(FREE.hands); return; }
+      setSay(null); finish(true);
     });
     return () => { a(); b(); window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); keys.pedal(false, performance.now()); };
-  }, [step, done, finish, active, t]);
-  return <><Hear step={step} /><p className={`say ${done ? "good" : ""}`} aria-live="polite">{done ? t("Muy bien.", "Very good.") : say || (n ? `${Math.min(n, step.notes)}/${step.notes}` : "")}</p><Board ref={board} low={low} high={high} height={190} names={settings.showNames ? "all" : "none"} marked={marks} digits={step.digits} style={settings.notes} /><span hidden className="want">{JSON.stringify({ check: step.check, keys: Array.from({ length: step.notes }, (_, i) => { const k = Array.from({ length: high - low + 1 }, (_, j) => low + j).filter((m) => !step.only || step.only.includes(m % 12)); return k[Math.floor((i * 7) % k.length)]; }) })}</span></>;
+  }, [step, done, finish, active, ask]);
+  return <><Hear step={step} /><p className={`say ${done ? "good" : ""}`} aria-live="polite">{done ? (cheer ? t(...cheer) : t("Muy bien.", "Very good.")) : say ? t(...say) : (n ? `${Math.min(n, step.notes)}/${step.notes}` : "")}</p><Board ref={board} low={low} high={high} height={190} names={settings.showNames ? "all" : "none"} marked={marks} digits={step.digits} style={settings.notes} /><span hidden className="want">{JSON.stringify({ check: step.check, keys: Array.from({ length: step.notes }, (_, i) => { const k = Array.from({ length: high - low + 1 }, (_, j) => low + j).filter((m) => !step.only || step.only.includes(m % 12)); return k[Math.floor((i * 7) % k.length)]; }) })}</span></>;
 }
 /** A passage of a real work, on the practice screen. The lesson looks at what was played there. */
 export const cleared = (step: StepOf<"piece">, r: PracticeResult, bars: number) => (r.span ?? r).from <= step.from - 1 && (r.span ?? r).to >= Math.min(step.to, bars) - 1 && r.accuracy >= (step.goal ?? 70) && (step.hands ?? ["R", "L"]).every((h) => r.hands.includes(h)) && (step.mode !== "tempo" || (r.mode === "tempo" && r.speed >= (step.speed ?? 1) - 0.011));
 function PieceStep({ step, done, finish, onOpen }: StepProps<"piece"> & { onOpen: (r: Route) => void }) {
   const t = useT(), lang = useLanguage(), { shelf, progress } = useApp(), f = shelf.byVersion.get(step.version), v = f?.version, whole = v && step.from === 1 && step.to >= v.bars, tries = progress.recent.filter((s) => s.piece === step.version && v), ok = tries.some((s) => cleared(step, s.result, v!.bars)), last = tries[0]?.result;
   useEffect(() => { if (ok && !done) finish(true, last !== undefined && last.accuracy === 100); }, [ok, done, finish, last]);
+  useCheer(done, () => "passage");
   if (!f || !v) return <p role="alert">{t("Esta obra no está en la biblioteca.", "This work is not in the library.")}</p>;
   const range = whole ? {} : { from: step.from - 1, to: step.to - 1 }, hands = step.hands ?? ["R", "L"];
   return <div className="card lesson-piece" data-version={step.version} data-from={step.from} data-to={step.to}><Cover work={f.work} size="m" eager /><div><h2>{titleOf(f.work, lang)}</h2><p>{whole ? t("Entera", "Whole") : t(`Compases ${step.from} a ${step.to}`, `Bars ${step.from} to ${step.to}`)} · {hands.length > 1 ? t("dos manos", "both hands") : hands[0] === "R" ? t("mano derecha", "right hand") : t("mano izquierda", "left hand")} · {step.mode === "tempo" ? `${t("a tempo", "in time")}, ${Math.round((step.speed ?? 1) * 100)} %` : t("guiado, la app espera", "guided, the app waits")}</p>

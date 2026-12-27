@@ -224,10 +224,10 @@ export function assemble(plan: Plan, done: Written[], r: ComposeRequest): RawPie
 const slows = (w: Written) => { const s = [...w.bars, ...w.second].map((b) => `${b.right} ${b.left}`).join(" "), a = Math.max(s.lastIndexOf("!rit"), s.lastIndexOf("!accel")); return a >= 0 && a > s.lastIndexOf("!atempo"); };
 
 export type Stage = "planning" | "writing" | "checking" | "fixing" | "measuring";
-export interface At { n: number; of: number; name: string }
+export interface At { n: number; of: number; name: string; /** How many are finished: several are written at once. */ done?: number }
 export interface Composed { piece: Piece; analysis: Analysis; data: Uint8Array; tries: number }
 /** What is already written of a long piece. It survives a failure, so trying again goes on from there. */
-export interface Draft { plan?: Plan; done: Written[] }
+export interface Draft { plan?: Plan; done: (Written | undefined)[] }
 type Ask = (retry?: Retry, step?: Step) => Promise<string>; type Measure = (d: Uint8Array) => Promise<Analysis>;
 const missed = (got: number, want: number, peak = 0) => want >= IMPOSSIBLE ? `It is not impossible yet: its busiest second has ${peak} keys and at least ${BEYOND} are needed. Use thick gestures in both staves at once (run and trem with chords of three to six notes) and a faster tempo in the wild bars` : `The app measures its difficulty as ${got} of 10 and ${want} was asked for: make it ${got > want ? "easier (slower, fewer notes per second, thinner left hand, smaller leaps)" : "harder (more movement, fuller left hand, wider range)"}`;
 const bytes = (p: Piece) => new TextEncoder().encode(p.xml);
@@ -249,9 +249,9 @@ async function refine<T>(ask: (retry?: Retry) => Promise<string>, read: (answer:
   if (!best) throw new Error("compose-unusable");
   return best;
 }
-export async function compose(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void = () => {}, draft: Draft = { done: [] }): Promise<Composed> {
+export async function compose(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void = () => {}, draft: Draft = { done: [] }, together = 4): Promise<Composed> {
   const measured = async (d: Uint8Array) => { const a = await analyse(d); return { ...a, level: beyond(a, r.level) }; };
-  if (r.seconds >= LONG) return composeLong(r, ask, measured, onStage, draft);
+  if (r.seconds >= LONG) return composeLong(r, ask, measured, onStage, draft, together);
   const { value, tries } = await refine<Omit<Composed, "tries">>((retry) => ask(retry), async (answer) => {
     onStage("checking"); const { piece, problems } = readPiece(answer, r), tell = [...problems]; if (!piece) return { value: null, tell, cost: Infinity };
     onStage("measuring"); const data = bytes(piece), analysis = await measured(data), far = Math.abs(analysis.level - r.level);
@@ -261,24 +261,33 @@ export async function compose(r: ComposeRequest, ask: Ask, analyse: Measure, onS
   }, (n) => onStage(n === 1 ? "writing" : "fixing"));
   return { ...value, tries };
 }
-async function composeLong(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void, draft: Draft): Promise<Composed> {
+async function composeLong(r: ComposeRequest, ask: Ask, analyse: Measure, onStage: (s: Stage, at?: At) => void, draft: Draft, together: number): Promise<Composed> {
   let tries = 0;
   if (!draft.plan) {
     onStage("planning"); const p = await refine<Plan>((retry) => ask(retry, { kind: "plan" }), async (answer) => { const { plan, problems } = readPlan(answer, r); return { value: plan, tell: problems, cost: problems.length }; }, () => {});
     draft.plan = p.value; draft.done = []; tries += p.tries;
   }
-  const plan = draft.plan, target = partLevel(r);
-  for (let i = draft.done.length; i < plan.parts.length; i++) {
-    const p = plan.parts[i], at = { n: i + 1, of: plan.parts.length, name: p.name }; if (p.exact) { draft.done.push(draft.done[p.returns - 1]); continue; }
-    const { value, tries: n } = await refine<Written>((retry) => ask(retry, { kind: "part", plan, index: i, done: draft.done.map((d) => d.bars) }), async (answer) => {
-      onStage("checking", at); const { part, piece, problems } = readPart(answer, r, plan, i, draft.done), tell = [...problems]; if (!part || !piece) return { value: null, tell, cost: Infinity };
+  const plan = draft.plan, target = partLevel(r), blank: Written = { bars: [], second: [] }, ready = () => plan.parts.map((_, k) => draft.done[k] ?? blank);
+  const write = async (i: number) => {
+    const p = plan.parts[i], at = { n: i + 1, of: plan.parts.length, name: p.name }; if (p.exact) { draft.done[i] = draft.done[p.returns - 1]; return; }
+    const { value, tries: n } = await refine<Written>((retry) => ask(retry, { kind: "part", plan, index: i, done: ready().slice(0, i).map((d) => d.bars) }), async (answer) => {
+      onStage("checking", at); const { part, piece, problems } = readPart(answer, r, plan, i, ready().slice(0, i)), tell = [...problems]; if (!part || !piece) return { value: null, tell, cost: Infinity };
       // An introduction may well be simpler than the rest.
       const got = await analyse(bytes(piece)).catch(() => null), level = got?.level, calm = target >= IMPOSSIBLE ? ["introduction", "contrast", "bridge"] : ["introduction"], far = level === undefined || (calm.includes(p.role) && level < target) ? 0 : Math.abs(level - target); if (far >= (target >= IMPOSSIBLE ? 1 : 2)) tell.push(missed(level!, target, got?.peak));
       return { value: part, tell, cost: problems.length + far * 2 };
     }, (k) => onStage(k === 1 ? "writing" : "fixing", at));
-    draft.done.push(value); tries += n;
+    draft.done[i] = value; tries += n;
+  };
+  // A part waits only for the music it comes from: the one it brings back, or the main theme. The rest are written at the same time.
+  const source = plan.parts.map((p, i) => (p.returns ? p.returns - 1 : plan.parts.findIndex((x, k) => k < i && x.role === "theme"))), running = new Map<number, Promise<void>>(); let failed: { error: unknown } | null = null;
+  for (;;) {
+    if (!failed) for (const i of plan.parts.keys()) if (running.size < together && !draft.done[i] && !running.has(i) && (source[i] < 0 || draft.done[source[i]])) running.set(i, write(i).catch((error: unknown) => { failed ??= { error }; }).finally(() => running.delete(i)));
+    if (!running.size) break;
+    await Promise.race(running.values());
   }
-  onStage("measuring"); const { piece } = build(assemble(plan, draft.done, r), alone(r)); if (!piece) throw new Error("compose-unusable");
+  // What the others were writing is kept, for the next try.
+  if (failed) throw (failed as { error: unknown }).error;
+  onStage("measuring"); const { piece } = build(assemble(plan, ready(), r), alone(r)); if (!piece) throw new Error("compose-unusable");
   const data = bytes(piece); return { piece, data, analysis: await analyse(data), tries };
 }
 /** A few bars of an open score in the same notation, to ask for a study about them. */

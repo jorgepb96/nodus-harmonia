@@ -37,9 +37,14 @@ export const onRoute = (f: () => void) => { routed = f; };
 /** While playing a real piano nobody touches the screen, and it must not go dark. */
 export const keepAwake = (on: boolean) => void handler()?.postMessage({ do: "awake", on }).catch(() => {});
 
+let look: () => Promise<unknown> = () => Promise.resolve();
+/** Asks again which pianos there are, in case the system was late to say so. */
+export const lookForPianos = () => look().catch(() => {});
+
 const native = typeof window === "undefined" ? undefined : handler();
 if (native) {
   const bridge = midiAccess((m) => native.postMessage(m)); let asked: Promise<unknown> | null = null;
+  look = async () => { if (asked) bridge.ports(await native.postMessage({ do: "start" }) as Ports); };
   Object.assign(window, { __midi: { ports: bridge.ports, notes: bridge.notes, route: () => routed() } });
   Object.defineProperty(navigator, "requestMIDIAccess", { configurable: true, value: () => (asked ??= native.postMessage({ do: "start" }).then((x) => { bridge.ports(x as Ports); return bridge.access; }, (e) => { asked = null; throw e; })) });
 }

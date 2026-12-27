@@ -28,7 +28,7 @@ const IDEAS: Pair[] = [
   ["Un vals nostálgico y luminoso, como de película de animación", "A nostalgic, luminous waltz, like something from an animated film"],
   ["Una persecución de cine mudo, traviesa y rápida", "A silent-film chase, mischievous and quick"],
 ];
-const stageText = (s: string | null, t: T, at?: At) => { const what = stageName(s, t); return at ? `${t(`Parte ${at.n} de ${at.of}`, `Part ${at.n} of ${at.of}`)} · ${at.name}. ${what}` : what; };
+const stageText = (s: string | null, t: T, at?: At) => { const what = stageName(s, t); return at ? `${t(`${at.done ?? at.n - 1} de ${at.of} partes escritas`, `${at.done ?? at.n - 1} of ${at.of} parts written`)} · ${at.name}. ${what}` : what; };
 const stageName = (s: string | null, t: T) => (s === "planning" ? t("Pensando la forma de la pieza…", "Thinking out the shape of the piece…") : s === "fixing" ? t("Corrigiendo lo que no encaja…", "Correcting what does not fit…") : s === "checking" ? t("Revisando compás a compás…", "Checking bar by bar…") : s === "measuring" ? t("Midiendo la dificultad…", "Measuring the difficulty…") : t("Escribiendo la música…", "Writing the music…"));
 export function Working({ text, onCancel }: { text: string; onCancel: () => void }) {
   const t = useT(), [s, setS] = useState(0);

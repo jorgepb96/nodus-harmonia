@@ -77,7 +77,7 @@ In your first lesson you play a tune you already know: the *Ode to Joy*. From th
 
 You don't need to read music to start. Drawings of both hands show which finger is which, and the number of each finger appears on the keys. If you already know some music, a few **questions at the start** find your level and tick the lessons you can skip; you can untick any of them. A five-minute **level test** at the piano is also there whenever you want it.
 
-**A voice reads every step aloud** in British English and in Spanish from Spain. It gives way as soon as there is music to hear, and you can repeat it or turn it off from the lesson.
+**A voice reads every step aloud** in British English and in Spanish from Spain. It gives way as soon as there is music to hear, and you can repeat it or turn it off from the lesson. While you play it cheers you on and says which way the right key is, and its speed is up to you, from 0.75 to 1.50.
 
 Along the way you learn 35 kinds of chord in all twelve keys, by hand, by ear and from their symbols.
 

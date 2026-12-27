@@ -89,16 +89,24 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply {
     for name in [AVAudioSession.mediaServicesWereResetNotification, UIApplication.didBecomeActiveNotification] {
       center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
         let lost = note.name == AVAudioSession.mediaServicesWereResetNotification
-        MainActor.assumeIsolated { if lost { self?.forced = false }; self?.route() }
+        MainActor.assumeIsolated { if lost { self?.forced = false }; self?.route(); if !lost { self?.changed() } }
       }
     }
+  }
+
+  /// The words of a name that say whose it is: not those any device could have, which a pair of headphones may have too.
+  private func words(_ name: String) -> [String] {
+    let common: Set = ["usb", "midi", "audio", "device", "digital", "piano", "keyboard", "port", "interface", "class", "compliant", "adapter", "headphones", "headset", "inc", "ltd", "corp", "corporation", "generic", "the", "and", "output", "input", "out", "in", "session", "bluetooth"]
+    return name.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !common.contains($0) }
   }
 
   /// A piano with a USB cable is a sound card too, and iOS sends it everything. This brings the sound back to this device's own
   /// speaker when the person wants it here; with headphones or any other way out, nothing is touched.
   private func route() {
-    let session = AVAudioSession.sharedInstance(), pianos = Set(destinations.map { text($0, kMIDIPropertyDisplayName) } + destinations.map { text($0, kMIDIPropertyModel) }).subtracting([""])
-    let isPiano = { (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && pianos.contains { port.portName.contains($0) || $0.contains(port.portName) } }
+    let session = AVAudioSession.sharedInstance(), pianos = destinations.map { end in Set([kMIDIPropertyDisplayName, kMIDIPropertyName, kMIDIPropertyModel, kMIDIPropertyManufacturer].flatMap { words(text(end, $0)) }) }
+    let names = Set(destinations.flatMap { [text($0, kMIDIPropertyDisplayName), text($0, kMIDIPropertyModel)] }).subtracting([""])
+    // The two halves of the same piano do not always have the same name: one word of its make or model is enough.
+    let isPiano = { [self] (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && (names.contains { port.portName.contains($0) || $0.contains(port.portName) } || pianos.contains { !$0.isDisjoint(with: words(port.portName)) }) }
     let toPiano = session.currentRoute.outputs.contains(where: isPiano)
     if speaker, toPiano {
       do {

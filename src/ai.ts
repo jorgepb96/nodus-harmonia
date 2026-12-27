@@ -1,7 +1,7 @@
 /** Work asked of a model. It goes on when the player leaves the screen: an answer already paid for is never lost. */
 import { useSyncExternalStore } from "react";
 import { STUDY_COLLECTION, AI_COLLECTION, type Language, type Progress } from "../shared/api";
-import { PROVIDERS, type AiSettings, type ModelChoice } from "../shared/ai/config";
+import { isLoopbackUrl, PROVIDERS, type AiSettings, type ModelChoice } from "../shared/ai/config";
 import type { ComposeRequest, DrillType, Retry, Step, TutorRequest } from "../shared/ai/music";
 import { SKILLS, type CoachInput, type Profile } from "./engine/coach";
 import type { Analysis } from "./engine/difficulty";
@@ -38,15 +38,17 @@ export const favourites = (ai: AiSettings): ModelChoice[] => (Object.entries(ai.
 /** The long piece that was left half written by a failure, to go on from there: what is written has been paid for. */
 let left: { key: string; draft: Draft } | null = null;
 const same = (r: ComposeRequest, c: ModelChoice) => JSON.stringify([r, c.provider]);
-export const halfDone = (r: ComposeRequest, c: ModelChoice | null) => (c && left?.key === same(r, c) && left.draft.done.length ? { done: left.draft.done.length, of: left.draft.plan!.parts.length } : null);
+export const halfDone = (r: ComposeRequest, c: ModelChoice | null) => (c && left?.key === same(r, c) && left.draft.done.some(Boolean) ? { done: left.draft.done.filter(Boolean).length, of: left.draft.plan!.parts.length } : null);
 export const forgetHalf = () => { left = null; };
+/** A model on this computer answers one thing at a time. */
+const local = async (c: ModelChoice) => { const { ai } = await window.harmonia.call("settingsGet"), base = ai.profiles[c.provider]?.baseUrl || PROVIDERS[c.provider].baseUrl; return !!base && isLoopbackUrl(base); };
 /** Writes a piece, puts it in the library and in its collection, and returns its id. */
 export function composePiece(request: ComposeRequest, choice: ModelChoice, setProgress: (p: Progress) => void, collection: string = request.kind === "study" ? STUDY_COLLECTION : AI_COLLECTION) {
   return composing.run(async (id, alive) => {
     const engraver = new Engraver();
     try {
       const key = same(request, choice); if (left?.key !== key) left = { key, draft: { done: [] } }; const mine = left;
-      const c = await compose(request, (retry?: Retry, step?: Step) => { if (!alive()) throw new Error("cancelled"); return window.harmonia.call("aiCompose", { id, choice, request, retry, step }); }, (d): Promise<Analysis> => engraver.analyse(d), (stage, at) => alive() && composing.set({ stage, at }), mine.draft);
+      const c = await compose(request, (retry?: Retry, step?: Step) => { if (!alive()) throw new Error("cancelled"); return window.harmonia.call("aiCompose", { id, choice, request, retry, step }); }, (d): Promise<Analysis> => engraver.analyse(d), (stage, at) => alive() && composing.set({ stage, at: at && { ...at, done: mine.draft.done.filter(Boolean).length } }), mine.draft, await local(choice) ? 1 : 4);
       if (left === mine) left = null; if (!alive()) return "";
       const { base: _base, ...asked } = request; void _base;
       const r = await window.harmonia.call("importAdd", { title: c.piece.title, composer: "", analysis: c.analysis, data: c.data, ai: { model: modelName(choice), note: c.piece.description, request: asked, piece: JSON.stringify(c.piece.raw).slice(0, 120000) }, collection });

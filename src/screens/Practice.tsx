@@ -27,6 +27,8 @@ import { AutoSwitch } from "../components/AutoSwitch";
 import { listen, readScore } from "../listen";
 import { noteName, points } from "../music/theory";
 import { usePractice } from "../practice";
+import { cue } from "../music/coach";
+import { useHelp, useTell, voice } from "../voice";
 import { useApp, type Route } from "../state";
 import { Result } from "./Result";
 import { pathState, PathStrip } from "../components/Path";
@@ -64,16 +66,19 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
   useEffect(() => { if (stepId === undefined || !id) return; let on = true; void window.harmonia.call("pathOf", { piece: id }).then((x) => on && setLog((l) => (l.length > x.length ? l : x))).catch(() => {}); return () => { on = false; }; }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!model || !pane.current) return; relay(); let timer: ReturnType<typeof setTimeout>; const o = new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(relay, 180); }); o.observe(pane.current); return () => { clearTimeout(timer); o.disconnect(); }; }, [model, relay, showScore]);
   const played = useMemo(() => (model && range ? playedRange(model, range.from, range.to) : null), [model, range]);
-  const p = usePractice(model, { mode, hands, speed, range: played, loop, metronome, accompany: accompany && !alone, adaptive, countIn: settings.countIn || Boolean(route.sight) }, { sheet, board, falling, dark: alone }, {
+  const help = useHelp(), tell = useTell(), p = usePractice(model, { mode, hands, speed, range: played, loop, metronome, accompany: accompany && !alone, adaptive, countIn: settings.countIn || Boolean(route.sight) }, { sheet, board, falling, dark: alone }, {
+    // Guided: a word of help when the same place goes wrong again. Not when they asked for no help.
+    onJudge(e) { if (mode === "wait" && !alone && !route.sight) help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); },
     onPass(got, last, notes) {
       const r: PracticeResult = { ...got, ...(alone ? { alone: true } : {}), ...(route.sight ? { sight: route.sight } : {}) };
       if (!r.total || r.hit + r.wrong === 0) return; // Nobody was playing: nothing to learn from it.
       void window.harmonia.call("sessionAdd", { piece: id!, result: r, notes: r.whole && notes.length ? notes : undefined }).then(setProgress).catch((e: Error) => notify(e.message, true));
       if (stepId !== undefined) setLog((l) => [...l, attemptOf(r)]);
       if (route.sight) setRead(true);
-      if (last) setResult(r); else setTurn(r);
+      if (last) { setResult(r); if (!route.sight) tell([cue(r.stars >= 4 ? "passage" : "again")], 500); } else setTurn(r);
     },
   }), { live } = p;
+  useEffect(() => () => voice.stop(), []);
   useEffect(() => { p.repaint(); }, [pages]); // eslint-disable-line react-hooks/exhaustive-deps
   const [low, high] = useMemo(() => {
     const [first, last] = small && !fit ? [21, 108] : keysOf(settings.piano); if (!model || settings.keyboardRange !== "fit") return [first, last];

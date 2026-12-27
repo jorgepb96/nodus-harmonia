@@ -65,6 +65,8 @@ export class Sheet {
       this.row = a.top;
       const v = this.scroller, y = a.top + this.root.offsetTop, free = v.clientHeight - a.height;
       // The line being played stays in the upper part, with the next one in sight.
+      // Where only one line fits, it is right in the middle.
+      if (free < a.height * 0.9) { v.scrollTo({ top: Math.max(0, y - free / 2), behavior: this.calm.matches || v.scrollTop === 0 ? "auto" : "smooth" }); return; }
       if (y < v.scrollTop + 8 || y + a.height > v.scrollTop + v.clientHeight - Math.min(free * 0.5, a.height * 0.9)) v.scrollTo({ top: Math.max(0, y - Math.max(14, Math.min(free * 0.2, 60))), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
   }

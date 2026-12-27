@@ -39,6 +39,7 @@ struct WebScreen: UIViewRepresentable {
     view.scrollView.contentInsetAdjustmentBehavior = .never
     view.scrollView.isScrollEnabled = false
     view.allowsLinkPreview = false
+    view.scrollView.delegate = context.coordinator
     #if DEBUG
     view.isInspectable = true
     #endif
@@ -50,7 +51,10 @@ struct WebScreen: UIViewRepresentable {
 }
 
 /// The app's own pages stay here; any other address opens in the browser.
-final class Links: NSObject, WKNavigationDelegate, WKUIDelegate {
+final class Links: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate {
+  /// It is an app and not a page: two fingers do not enlarge it.
+  func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) { scrollView.pinchGestureRecognizer?.isEnabled = false }
+
   /// The system has already asked about the microphone; the page does not ask again.
   func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
     decisionHandler(origin.protocol == Files.scheme && type == .microphone ? .grant : .deny)
