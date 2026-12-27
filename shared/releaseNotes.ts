@@ -10,6 +10,15 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.7.1",
+    date: "2026-12-27",
+    highlights: [
+      { category: "fix", scope: "midi", es: "En iPhone y iPad, el piano ya no se queda conectado sin que se oigan sus notas, y la conexión se rehace sola.", en: "On iPhone and iPad, the piano no longer stays connected without its notes being heard, and the connection is made again by itself." },
+      { category: "enhancement", scope: "practice", es: "Si no llega ninguna nota de tu piano, o tocas sin esperar la cuenta, la app te lo dice.", en: "If no note arrives from your piano, or you play without waiting for the count, the app tells you." },
+      { category: "new", scope: "course", es: "Al acabar una lección, toca do para ir a la siguiente o re para volver al curso.", en: "At the end of a lesson, play C to go to the next one or D to go back to the course." },
+    ],
+  },
+  {
     version: "0.7.0",
     date: "2026-12-27",
     highlights: [

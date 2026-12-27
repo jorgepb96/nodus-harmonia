@@ -29,6 +29,7 @@ import { noteName, points } from "../music/theory";
 import { useKeyStart, usePractice } from "../practice";
 import { cue } from "../music/coach";
 import { useHelp, useTell, voice } from "../voice";
+import { lookForPianos } from "../web/midi";
 import { useApp, type Route } from "../state";
 import { Result } from "./Result";
 import { pathState, PathStrip } from "../components/Path";
@@ -71,7 +72,10 @@ export function Practice({ route }: { route: Extract<Route, { at: "practice" }> 
     onJudge(e) { if (mode === "wait" && !alone && !route.sight) help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); },
     onPass(got, last, notes) {
       const r: PracticeResult = { ...got, ...(alone ? { alone: true } : {}), ...(route.sight ? { sight: route.sight } : {}) };
-      if (!r.total || r.hit + r.wrong === 0) return; // Nobody was playing: nothing to learn from it.
+      if (!r.total || r.hit + r.wrong + (r.loose ?? 0) === 0) { // Nobody was playing, or nobody was heard: nothing to learn from it.
+        if (last && mode === "tempo" && midi.input) { p.wipe(); void lookForPianos(); notify(t("No me ha llegado ninguna nota de tu piano. He vuelto a conectarlo: prueba otra vez. Si sigue igual, desenchufa el cable y vuelve a enchufarlo.", "Not a single note has reached me from your piano. I have connected to it again: try once more. If it is still the same, unplug the cable and plug it in again."), true); }
+        return;
+      }
       void window.harmonia.call("sessionAdd", { piece: id!, result: r, notes: r.whole && notes.length ? notes : undefined }).then(setProgress).catch((e: Error) => notify(e.message, true));
       if (stepId !== undefined) setLog((l) => [...l, attemptOf(r)]);
       if (route.sight) setRead(true);

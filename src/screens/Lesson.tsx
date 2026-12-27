@@ -57,6 +57,8 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
   useEffect(() => { if (passive && auto) return keys.on((e) => { if (e.type === "on") setAuto(false); }); }, [passive, auto]);
   const ending = useCheer(last, () => "end");
   const got = [...progress.lessons.map((l) => l.id), id], after = LESSONS[lesson.index + 1], next = after && !COURSE[after.module].extra ? after : nextLesson(got, id), pieces = (lesson.n === mod.lessons.length - 1 ? mod.pieces : []).flatMap((k) => { const w = shelf.works.find((x) => x.work === k); return w ? [w] : []; });
+  // C goes on and D goes back to the course. The last notes of the lesson are not an answer.
+  const endKey = useChoiceKeys(last, 2, last, (k) => { if (k === 1) go({ at: "course" }); else if (next) go({ at: "lesson", id: next.id }); }, 1200);
   return (
     <div className="lesson">
       <header><div><strong>{t(lesson.es, lesson.en)}</strong><small>{t("Módulo", "Module")} {lesson.module + 1}, {t("lección", "lesson")} {lesson.n + 1}</small></div>
@@ -64,7 +66,7 @@ export function Lesson({ id, step: from = 0, done: before }: { id: string; step?
       <main className="lesson-main">
         {last ? <div className="lesson-end"><Stars n={stars} size={54} /><h1 ref={top} tabIndex={-1}>{t("Lección completada", "Lesson complete")}</h1><p>{t(lesson.es, lesson.en)}</p>{ending && <p className="muted">{t(...ending)}</p>}
           <ul>{lesson.steps.filter((s) => s.do === "read").slice(0, 4).map((s, k) => <li key={k}><Check size={20} />{t(s.es[0], s.en[0])}</li>)}</ul>
-          <div className="row center">{next ? <Button primary className="big" onClick={() => go({ at: "lesson", id: next.id })}>{t("Siguiente lección", "Next lesson")}: {t(next.es, next.en)}<ArrowRight size={18} /></Button> : null}<Button onClick={() => go({ at: "course" })}>{t("Volver al curso", "Back to the course")}</Button></div>
+          <div className="row center">{next ? <Button primary className="big" data-key={endKey(0)} onClick={() => go({ at: "lesson", id: next.id })}>{t("Siguiente lección", "Next lesson")}: {t(next.es, next.en)}<ArrowRight size={18} /></Button> : null}<Button data-key={endKey(1)} onClick={() => go({ at: "course" })}>{t("Volver al curso", "Back to the course")}</Button></div>
           {pieces.length > 0 && <div className="module-pieces"><small>{t("Ya puedes probar con", "You can now try")}</small>{pieces.map((w) => <button type="button" key={w.id} onClick={() => go({ at: "piece", work: w.id })}><Cover work={w} size="s" />{titleOf(w, lang)}</button>)}</div>}</div>
           : <section key={i} className={`step step-${step.do}`} data-step={i} data-do={step.do} data-done={isDone} onPointerDownCapture={passive ? () => setAuto(false) : undefined}>
             {(step.do !== "drill" || step.fingers || step.demo) && <div className="step-head">{step.do !== "drill" && <div className="step-say"><h1 ref={top} tabIndex={-1}>{t(step.es[0], step.en[0])}</h1>{step.es[1] && <p className="lead">{t(step.es[1], step.en[1])}</p>}</div>}
