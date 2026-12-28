@@ -1,0 +1,65 @@
+# Progresión del curso desde cero
+
+Por qué la primera etapa va en este orden y qué se comprueba. Revisado el 29 de diciembre de 2026. Falta que lo pruebe un profesor de piano con alumnos reales.
+
+## Qué se ha consultado
+
+Páginas públicas, reseñas y resúmenes; no se han probado los cursos de pago ni se han leído todos los estudios completos.
+
+| Fuente | Qué describe | Qué se toma |
+| --- | --- | --- |
+| Simply Piano ([reseña](https://www.pianodreamers.com/simply-piano-review/), [otra](https://pianistscompass.org/reviews/apps/simply-piano/)) | Del do central a cinco notas en una posición y, al final, una canción. Después, pocas notas por mano, dos octavas, otras posiciones y la escala | Una posición cada vez; cada grupo acaba en una canción |
+| Flowkey ([principiantes](https://www.flowkey.com/en/piano-lessons-for-beginners), [cursos](https://www.flowkey.com/en/online-piano-lessons)) | Grupos de negras y do central; una mano, la otra y luego las dos. La lectura se entrena aparte | Teclado antes que papel, y lectura con módulos propios |
+| Piano Marvel ([reseña](https://timtopham.com/piano-marvel-the-creative-online-piano-lesson-system-product-review/), [otra](https://homeschoolpicks.com/electives/piano-marvel-review-homeschool/)) | Niveles en secciones, imitación, piezas por posición y repaso | Repasos que mezclan lo anterior |
+| [Tesis de Ottawa](https://ruor.uottawa.ca/items/91b91a8b-a32c-4b1c-b5d2-6127d321ef65) | Con niños de 7 a 11 años, quienes empezaron desde el do central leyeron mejor, en la mayoría de las pruebas, que quienes empezaron por distancias | Primero, pocas notas fijas; la lectura por distancia, después |
+| [Tesis de UCL](https://discovery.ucl.ac.uk/10169386/9/Chapman_10169386_Thesis_edited.pdf) | Leer y tocar a la vez es una tarea mental compleja | Reconocer la nota antes de tocarla |
+| [Clarinetistas](https://pmc.ncbi.nlm.nih.gov/articles/PMC4989027/) | Alternar ejercicios puede ayudar; muestra pequeña | Alternar tarjetas, teclado y melodías |
+
+La evidencia sobre [espaciar el estudio](https://journals.sagepub.com/doi/abs/10.1177/0022429420908312) en música no es concluyente. No se ha encontrado ningún estudio que mida cómo retirar luces y números en principiantes de piano. Eso es una decisión propia.
+
+## Qué fallaba
+
+- Once notas de la clave de sol en tres lecciones: «Notas en las líneas» presentaba cinco de golpe y preguntaba otras que nadie había enseñado.
+- «Sin ayuda en las teclas» no era verdad: la tecla siguiente seguía iluminada, así que se aprobaba sin leer y se fallaba justo después.
+- Líneas y espacios se tocaban con la mano abierta casi una novena.
+- La primera melodía pedía ir a tempo antes de explicar el pulso.
+- Las corcheas y los puntillos llegaban antes que la primera nota escrita.
+- Las dos manos en paralelo iban antes que en espejo, que es más fácil.
+- El paso del pulgar no tenía ejercicios de preparación.
+
+## El orden
+
+| Módulo | Lecciones | Lo nuevo |
+| --- | --- | --- |
+| El sonido | 7 | Sentarse, oír y una canción por imitación |
+| Las siete notas | 12 | Dos o tres teclas por lección |
+| Dedos que obedecen | 8 | Cada dedo, cada mano y por turnos, sin leer |
+| El pulso y el ritmo | 9 | Negras, blancas, redondas y silencios |
+| Leer música | 14 | Sol, do, re, mi y fa, de una en una |
+| Más ritmo | 9 | Compás de tres, corcheas y puntillo, con notas ya sabidas |
+| El pentagrama completo | 15 | La y si, do y re, mi y fa; después líneas y espacios |
+| La clave de fa, sin prisa | 12 | Lo mismo con la izquierda |
+| Las dos claves a la vez | 7 | Cambiar de clave y leer algo nuevo |
+| Las dos manos | 11 | Turnos, espejo, nota larga, paralelo y ritmos distintos |
+| Moverse por el teclado | 17 | Elegir dedo, preparar el pulgar, pasarlo y usarlo en una melodía |
+
+Después, las teclas negras, escalas, intervalos, acordes y armonía tienen lecciones de refuerzo intercaladas.
+
+## Cómo se retiran las ayudas
+
+1. **Con luces:** se ilumina la tecla y se ve su nombre.
+2. **Tarjetas:** decir el nombre de la nota y después tocarla, solo con notas ya enseñadas. La que se falla vuelve dos tarjetas más tarde.
+3. **Sin luces:** solo la partitura. Si se falla dos veces la misma nota, se ilumina.
+4. **Sin números:** la partitura solo dice el primer dedo.
+5. **Con pulso:** sin luces y sin esperar.
+
+Desde «Las dos manos», todo lo que no se presenta con luces se lee de la partitura, también en las etapas siguientes.
+
+## Qué se comprueba solo
+
+`tests/progression.test.ts` falla si, en la primera etapa:
+
+- se pide leer una nota que ninguna lección ha presentado, o una lección presenta más de tres;
+- aparece antes de su lección el tempo, las corcheas, el puntillo, el compás de tres, las teclas negras, dos teclas a la vez, la mano izquierda o las dos juntas;
+- una posición pide estirar la mano o cruzar el pulgar antes de enseñarlo;
+- pasan más de ocho lecciones sin repaso, o los ejercicios del día se adelantan al curso.

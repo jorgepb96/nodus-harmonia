@@ -75,7 +75,7 @@ export function Drill({ type, level, n, kinds, roots, card, notes: pool, questio
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   });
   const choose = (i: number) => { if (done || picks.includes(i)) return; active(); setPicks((x) => [...x, i]); if (!q.choices![i].ok) { miss(); slip(cue(q.sound ? "listen" : "no")); return; } well(misses === 0); setA({ ...START_ANSWER, done: true, right: misses === 0 }); if (q.type === "name" || (q.staff && q.note !== undefined)) playSequence([{ midi: q.note!, at: 0, len: 2 }]); end(misses === 0); };
-  const onKey = useChoiceKeys(q, q.choices?.length ?? 0, Boolean(q.choices) && !done, choose);
+  const onKey = useChoiceKeys(q, q.choices?.length ?? 0, Boolean(q.choices) && !done, choose, undefined, q.choices?.every((c) => c.pc !== undefined) ? q.choices.map((c) => c.pc!) : undefined);
   useKeyStart(Boolean(q.rhythm) && !taps?.on && !done, begin, misses ? 1500 : 400);
   const label = (c: NonNullable<Question["choices"]>[number]) => (c.pc !== undefined ? nm(c.pc) : q.type === "quality" ? t(...c.text!).replace(/^./u, (x) => x.toUpperCase()) : t(...c.text!)), fill = (s: string) => s.replace("{n}", q.note !== undefined ? nm(q.note) : "");
   const named = q.staff && misses < 2 ? "" : ` ${t("Busca", "Look for")} ${nm(q.note ?? q.key ?? 60)}.`, right = log.filter(Boolean).length;

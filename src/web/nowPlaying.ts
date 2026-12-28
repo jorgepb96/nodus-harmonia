@@ -8,8 +8,8 @@ function silence(): Blob {
   text(0, "RIFF"); b.setUint32(4, 36 + n, true); text(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, RATE, true); b.setUint32(28, RATE * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); text(36, "data"); b.setUint32(40, n, true);
   return new Blob([b.buffer as ArrayBuffer], { type: "audio/wav" });
 }
-/** How long the app may be quiet before the system is told that nothing is playing. */
-const REST = 6000;
+/** How long the app may be quiet before the system is told that nothing is playing. Long enough to think: the first note after it takes a little longer. */
+const REST = 30000;
 /** What it returns is to be called whenever something sounds. `rest` is called when it has been quiet for a while, or the app is left. */
 export function nowPlaying(busy: () => boolean, rest: () => void): () => void {
   if (!("mediaSession" in navigator)) return () => {};
@@ -19,9 +19,10 @@ export function nowPlaying(busy: () => boolean, rest: () => void): () => void {
   // Pausing is not enough: a paused element stays on the lock screen. Without anything to play, it goes.
   const stop = () => { clearTimeout(id); rest(); if (!quiet) return; quiet.pause(); quiet.removeAttribute("src"); quiet.load(); quiet = null; media.metadata = null; media.playbackState = "none"; };
   const check = () => { if (busy()) id = setTimeout(check, REST); else stop(); };
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") stop(); }); addEventListener("pagehide", stop);
+  const wait = () => { clearTimeout(id); id = setTimeout(check, REST); };
+  wait(); document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") stop(); else wait(); }); addEventListener("pagehide", stop);
   return () => {
-    if (document.visibilityState !== "visible") return; clearTimeout(id); id = setTimeout(check, REST);
+    if (document.visibilityState !== "visible") return; wait();
     if (!quiet) { quiet = new Audio(src); quiet.loop = true; if (card) media.metadata = card; media.playbackState = "playing"; } if (quiet.paused) void quiet.play().catch(() => {});
   };
 }
