@@ -20,7 +20,7 @@ import { useReader } from "../components/PrintedScore";
 import { PianoSize } from "../components/PianoSize";
 import { keysOf } from "../engine/fit";
 import { NATIVE } from "../device";
-import { bluetoothPianos } from "../web/midi";
+import { bluetoothPianos, wayOut } from "../web/midi";
 import { SyncCard } from "../components/SyncCard";
 import { TheoryChoice } from "../components/TheoryChoice";
 import { cue } from "../music/coach";
@@ -45,12 +45,12 @@ export function Settings({ tab, onWhatsNew, installation }: { tab?: string; onWh
       <header className="page-head"><h1>{t("Ajustes", "Settings")}</h1></header>
       <div className="settings-grid"><nav aria-label={t("Apartados", "Sections")}>{shown.map(([k, n]) => { const Icon = ICONS[k]; return <button type="button" key={k} data-tab={k} aria-current={k === at ? "page" : undefined} onClick={() => setAt(k)}><Icon size={18} aria-hidden="true" />{n}</button>; })}</nav>
         <div className="settings-body" key={at}>
-          {at === "piano" && <PianoTab />}
+          {at === "piano" && <><PianoTab />{NATIVE && <section className="settings-section stack"><VoiceOut /></section>}</>}
           {at === "sound" && <section className="settings-section stack"><h2>{t("Por dónde suena", "Where it sounds")}</h2>
             <SoundPick />
             <p className="muted">{settings.output === "computer" ? t("Todo suena por los altavoces o auriculares del ordenador, y tu piano se queda en silencio.", "Everything plays through the computer’s speakers or headphones, and your piano stays quiet.") : settings.output === "piano" ? t("La app envía la música a tu piano por MIDI y el ordenador calla. Si el piano se desconecta, vuelve a sonar aquí.", "The app sends the music to your piano over MIDI and the computer stays quiet. If the piano is unplugged, sound comes back here.") : t("La música suena en el piano y en el ordenador a la vez.", "The music plays on the piano and on the computer at once.")}</p>
             <Switch label={t("Oír en el ordenador lo que tocas en el piano", "Hear on the computer what you play on the piano")} hint={t("Desactívalo si tu piano ya suena por sí mismo, para no oír cada nota dos veces.", "Turn it off if your piano makes its own sound, so you do not hear every note twice.")} checked={settings.echoKeys} onChange={(echoKeys) => setSettings({ echoKeys })} />
-            {NATIVE && <div className="stack" data-testid="voice-out"><h3>{t("Por dónde sale la voz", "Where the voice comes out")}</h3><Segmented label={t("Por dónde sale la voz", "Where the voice comes out")} value={settings.voiceOut} onChange={(voiceOut) => setSettings({ voiceOut })} options={[{ value: "device", label: t("Este dispositivo", "This device") }, { value: "piano", label: t("El piano", "The piano") }]} /><p className="muted small">{t("Con el piano por cable. El metrónomo suena por el piano; si eliges que la voz también, sale más baja para no taparlo.", "With the piano on a cable. The metronome plays through the piano; if you choose the voice to do so too, it is quieter so as not to cover it.")}</p></div>}
+            {NATIVE && <VoiceOut />}
             {hasVoice(settings.language) && <><Switch id="voice-read" label={t("Leer las lecciones en voz alta", "Read the lessons aloud")} hint={t("Una voz lee cada paso del curso. También puedes callarla desde la propia lección.", "A voice reads each step of the course. You can also silence it from the lesson itself.")} checked={settings.voice} onChange={(voice) => setSettings({ voice })} />
               <Switch id="voice-cheer" label={t("Ánimos y ayuda de la voz", "Encouragement and help from the voice")} hint={t("Te anima mientras tocas y te dice hacia dónde ir cuando te equivocas.", "It cheers you on while you play and tells you which way to go when you slip.")} checked={settings.cheer} onChange={(cheer) => setSettings({ cheer })} /></>}
             {hasVoice(settings.language) && (settings.voice || settings.cheer) && <Slider label={t("Velocidad de la voz", "Speed of the voice")} value={settings.voiceRate} min={0.75} max={1.5} step={0.05} onChange={(v) => { const voiceRate = Math.round(v * 100) / 100; setSettings({ voiceRate }); clearTimeout(trying.current); trying.current = setTimeout(() => { const x = cue("passage"), l = settings.language; if (hasVoice(l)) void voice.say(x[l === "es" ? 0 : 1], l, 0); }, 350); }} format={(v) => `${v.toLocaleString(settings.language, { minimumFractionDigits: 2 })}×`} />}
@@ -76,6 +76,14 @@ export function Settings({ tab, onWhatsNew, installation }: { tab?: string; onWh
       {asking && <Modal title={asking === "reset" ? t("Borrar mi progreso", "Delete my progress") : t("Restaurar una copia", "Restore a backup")} icon={asking === "reset" ? Trash2 : FolderUp} onClose={() => setAsking(null)}><p>{asking === "reset" ? t("Se borrarán tus resultados, lecciones, rachas y logros. No se puede deshacer. ¿Has guardado una copia?", "Your results, lessons, streaks and achievements will be deleted. This cannot be undone. Have you saved a backup?") : t("La copia sustituirá a tu progreso, ajustes y partituras importadas actuales.", "The backup will replace your current progress, settings and imported scores.")}</p><div className="row end"><Button onClick={() => setAsking(null)}>{t("Cancelar", "Cancel")}</Button><Button className="danger" onClick={() => { const a = asking; setAsking(null); if (a === "reset") void attempt(window.harmonia.call("progressReset").then((p) => { setProgress(p); return true; }), t("Progreso borrado", "Progress deleted")); else void attempt(window.harmonia.call("backupRestore"), t("Copia restaurada", "Backup restored")); }}>{asking === "reset" ? t("Borrar", "Delete") : t("Elegir la copia", "Choose the backup")}</Button></div></Modal>}
     </main>
   );
+}
+/** On iPhone and iPad a piano on a cable is a sound card too: where the voice goes, and a try that says where it really went. */
+function VoiceOut() {
+  const t = useT(), { settings, setSettings } = useApp(), [went, setWent] = useState(""), l = settings.language;
+  const attempt = async () => { if (!hasVoice(l)) return; setWent(""); const x = cue("passage"), said = voice.say(x[l === "es" ? 0 : 1], l, 0); await new Promise((ok) => setTimeout(ok, 1200)); setWent((await wayOut())?.name ?? ""); await said; };
+  return <div className="stack" data-testid="voice-out"><h2>{t("Por dónde sale la voz", "Where the voice comes out")}</h2><Segmented label={t("Por dónde sale la voz", "Where the voice comes out")} value={settings.voiceOut} onChange={(voiceOut) => { setWent(""); setSettings({ voiceOut }); }} options={[{ value: "device", label: t("Este dispositivo", "This device") }, { value: "piano", label: t("El piano", "The piano") }]} />
+    <p className="muted small">{t("Con el piano por cable. El metrónomo suena por el piano; si eliges que la voz también, sale más baja para no taparlo.", "With the piano on a cable. The metronome plays through the piano; if you choose the voice to do so too, it is quieter so as not to cover it.")}</p>
+    {hasVoice(l) && <div className="row"><Button onClick={() => void attempt()}><Volume2 size={17} />{t("Probar la voz", "Test the voice")}</Button>{went && <span className="muted" role="status">{t("Ha salido por:", "It came out of:")} {went}</span>}</div>}</div>;
 }
 /** `brief` is for the first visit: only what it takes to connect one. */
 export function PianoTab({ brief = false }: { brief?: boolean }) {
