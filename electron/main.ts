@@ -14,6 +14,7 @@ import { updatePreferencesSchema } from "../shared/updates";
 import { firstLanguage, LANGUAGE_CODES, say } from "../shared/i18n";
 import type { Command, Commands, ImportInput, Language } from "../shared/api";
 import { NOTE_LENGTH } from "../shared/annotations";
+import type { StarCount } from "../shared/stars";
 import { ScoreReader } from "./reader";
 import { ApiProviders } from "./ai/providers";
 import { Secrets } from "./ai/secrets";
@@ -49,7 +50,7 @@ const id = z.string().min(1).max(120), pct = z.number().min(0).max(100).nullable
 const hands = z.array(z.enum(["R", "L"])).min(1).max(2);
 const result = z.object({
   mode: z.enum(["wait", "tempo"]), hands, speed: z.number().min(0.1).max(3), from: count, to: count, total: count, hit: count, missed: count, wrong: count,
-  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, pedalState: z.enum(["judged", "unused", "silent", "guided", "few", "none"]).optional(), goodMs: z.number().min(0).max(1000).optional(), length: pct.optional(), joined: pct.optional(), short: pct.optional(), alone: z.boolean().optional(), sight: z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/), n: z.number().int().min(1).max(3), level: z.number().min(1).max(10) }).optional(), score: z.number().min(0).max(100), stars: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), whole: z.boolean().optional(),
+  accuracy: z.number().min(0).max(100), rhythm: pct, dynamics: pct, pedal: pct, pedalState: z.enum(["judged", "unused", "silent", "guided", "few", "none"]).optional(), goodMs: z.number().min(0).max(1000).optional(), length: pct.optional(), joined: pct.optional(), short: pct.optional(), alone: z.boolean().optional(), sight: z.object({ week: z.string().regex(/^\d{4}-W\d{2}$/), n: z.number().int().min(1).max(3), level: z.number().min(1).max(10) }).optional(), score: z.number().min(0).max(100), stars: z.number().min(0).max(5).multipleOf(0.5).transform((n) => n as StarCount), whole: z.boolean().optional(),
   span: z.object({ from: count, to: count }).optional(), biasMs: z.number(), bars: z.array(z.object({ written: count, hit: count, total: count, wrong: count, offMs: z.number(), off: count.optional() })).max(5000), seconds: z.number().min(0).max(86400),
 });
 const played = z.array(z.number().int().min(0).max(1e8)).max(80000).refine((n) => n.length % 4 === 0);

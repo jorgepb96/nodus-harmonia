@@ -98,10 +98,10 @@ export function applySound(s: Settings) {
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => hub.rest(true)); window.addEventListener("pageshow", () => hub.rest(false));
   if (NATIVE) {
-    nowPlaying();
-    let busy = false; const mend = () => { if (busy || document.visibilityState !== "visible") return; busy = true; void synth.mend().finally(() => { busy = false; }); };
-    document.addEventListener("visibilitychange", () => { hub.rest(document.visibilityState !== "visible"); mend(); if (document.visibilityState === "visible") void lookForPianos(); });
-    onRoute(() => { mend(); void lookForPianos(); }); setInterval(mend, 2500);
+    synth.onSound = nowPlaying(() => synth.busy, () => synth.rest());
+    let busy = false; const mend = (wake = false) => { if (busy || document.visibilityState !== "visible") return; busy = true; void synth.mend(300, wake).finally(() => { busy = false; }); };
+    document.addEventListener("visibilitychange", () => { hub.rest(document.visibilityState !== "visible"); mend(true); if (document.visibilityState === "visible") void lookForPianos(); });
+    onRoute(() => { mend(); void lookForPianos(); }); setInterval(() => mend(), 2500);
   }
 }
 /** Plays a few notes at once or in a row, or what is left of them `from` a beat on: lessons, exercises and the sound check. */

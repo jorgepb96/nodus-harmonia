@@ -64,7 +64,7 @@ export class Merge {
     const all = (sql: string) => this.db.all(sql) as Row[], has = new Set(theirs);
     return {
       v: 1, device: me, tally: { ...this.others(me), [me]: this.own(me) }, edits: all("SELECT * FROM edits"),
-      pieces: all("SELECT piece,best,stars,last,speed,bar FROM pieces"), sessions: all("SELECT piece,at,result FROM sessions"), lessons: all("SELECT * FROM lessons WHERE stars>0"), exercises: all("SELECT type,level,best,last FROM exercises"), achievements: all("SELECT * FROM achievements"),
+      pieces: all("SELECT piece,best,stars,mark,last,speed,bar FROM pieces"), sessions: all("SELECT piece,at,result FROM sessions"), lessons: all("SELECT * FROM lessons WHERE stars>0"), exercises: all("SELECT type,level,best,last FROM exercises"), achievements: all("SELECT * FROM achievements"),
       reviews: all("SELECT * FROM reviews"), takes: all("SELECT * FROM takes"), levels: all("SELECT * FROM levels"), tutor: all("SELECT at,data FROM tutor"), generated: all("SELECT * FROM generated"),
       performances: all("SELECT * FROM performances ORDER BY at").map(({ data, ...r }) => (has.has(String(r.id)) ? r : { ...r, data })),
       imports: this.db.all("SELECT * FROM imports").map(({ data, ...r }) => (has.has(String(r.id)) ? r : { ...r, data: base64(data as Uint8Array) }) as Row),
@@ -92,8 +92,8 @@ export class Merge {
         const theirs = x.tally[device][kind][key], old = known[key] ?? theirs.map(() => 0), more = theirs.map((n, i) => Math.max(0, n - (old[i] ?? 0)));
         if (more.some((n) => n > 0)) q(COUNTS[kind].add, ...more, ...COUNTS[kind].key(key)); if (device !== me) this.count(device, kind, key, theirs.map((n, i) => Math.max(n, old[i] ?? 0))); } }
     // The best of each, and where the last one to play left it.
-    for (const r of x.pieces.filter(there)) q(`INSERT INTO pieces(piece,best,stars,last,speed,bar) VALUES(?,?,?,?,?,?) ON CONFLICT(piece) DO UPDATE SET best=max(best,excluded.best), stars=max(stars,excluded.stars),
-      speed=iif(excluded.last>last,excluded.speed,speed), bar=iif(excluded.last>last,excluded.bar,bar), last=max(last,excluded.last)`, r.piece, r.best, r.stars, r.last, r.speed, r.bar);
+    for (const r of x.pieces.filter(there)) q(`INSERT INTO pieces(piece,best,stars,mark,last,speed,bar) VALUES(?,?,?,?,?,?,?) ON CONFLICT(piece) DO UPDATE SET best=max(best,excluded.best), stars=max(stars,excluded.stars), mark=max(mark,excluded.mark),
+      speed=iif(excluded.last>last,excluded.speed,speed), bar=iif(excluded.last>last,excluded.bar,bar), last=max(last,excluded.last)`, r.piece, r.best, r.stars, r.mark ?? r.stars, r.last, r.speed, r.bar);
     for (const r of x.sessions.filter(there)) q("INSERT INTO sessions(piece,at,result) SELECT ?1,?2,?3 WHERE NOT EXISTS(SELECT 1 FROM sessions WHERE piece=?1 AND at=?2)", r.piece, r.at, r.result);
     for (const r of x.lessons) q("INSERT INTO lessons VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET at=iif(stars=0,excluded.at,min(at,excluded.at)), stars=max(stars,excluded.stars)", r.id, r.at, r.stars);
     for (const r of x.exercises) q("UPDATE exercises SET best=max(best,?), last=max(last,?) WHERE type=? AND level=?", r.best, r.last, r.type, r.level);

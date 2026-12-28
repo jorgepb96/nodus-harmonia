@@ -44,7 +44,7 @@ test("every step can be completed with the keys on screen", () => {
   for (const l of LESSONS) for (const [i, s] of l.steps.entries()) {
     const w = `${l.id} ${i}`, [lo, hi] = s.do === "press" ? s.keys ?? [48, 84] : s.do === "free" ? s.keys ?? [36, 84] : s.keys ?? [21, 108];
     if (s.do === "press") { assert.ok(s.exact || s.any, w); const from = Math.max(lo, s.low ?? 0), to = Math.min(hi, s.high ?? 127); if (s.exact) for (const m of s.exact) assert.ok(m >= from && m <= to, `${w} ${m}`); else { const n = Array.from({ length: to - from + 1 }, (_, k) => from + k).filter((m) => s.any!.includes(m % 12)).length; assert.ok(n >= (s.count ?? 1), `${w}: ${n} keys for ${s.count}`); } }
-    if (s.do === "drill") assert.ok((TYPES as readonly string[]).includes(s.type) || (s.type === "symbol" && s.kinds), w);
+    if (s.do === "drill") assert.ok((TYPES as readonly string[]).includes(s.type) || (s.type === "symbol" && s.kinds) || s.card, w);
     if (s.do === "play") assert.ok(s.staff, w);
     if (s.do === "free" && s.only) assert.ok(s.only.every((p) => p >= 0 && p < 12), w);
     for (const m of s.mark ?? []) assert.ok(m >= lo && m <= hi, `${w} mark ${m}`);
@@ -64,6 +64,6 @@ test("somebody who has never played begins with the right hand, and the left one
   for (const l of LESSONS.slice(0, 32)) for (const s of l.steps) {
     if (s.fingers === "L" || s.fingers === "both") shown = true;
     if (s.staff?.l && s.do !== "read") assert.ok(shown, `${l.id} asks for the left hand before showing it`);
-    if (l.index < 13) assert.ok(!s.staff?.l, `${l.id} has a left hand on the page`);
+    if (l.index < 17) assert.ok(!s.staff?.l, `${l.id} has a left hand on the page`);
   }
 });
