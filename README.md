@@ -208,7 +208,7 @@ The screenshots show the real app with an invented pupil and a simulated piano; 
 - Two of your devices can join their progress over your own network. You pair them once with a code, what they send is encrypted, and nothing goes through the internet.
 - You can save a backup of everything and restore it on another computer.
 
-Details are in [PRIVACY.md](PRIVACY.md).
+Details are in the [privacy policy](https://nodusresearch.com/harmonia/privacy/) and in [PRIVACY.md](PRIVACY.md).
 
 ## In the browser
 
