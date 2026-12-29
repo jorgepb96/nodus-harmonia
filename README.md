@@ -2,6 +2,12 @@
   <img src="docs/screenshots/readme-banner.png" alt="Nodus Harmonia: a keyboard with glowing keys and falling notes on a tablet, next to the Nodus Harmonia circle. Learn piano, one note at a time. Learn, practice, progress. Lessons, sheet music, MIDI keyboard and progress tracking. Free and open source.">
 </p>
 
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=XsqJ6kQ0gPA"><img src="https://i.ytimg.com/vi/XsqJ6kQ0gPA/maxresdefault.jpg" alt="Watch the Nodus Harmonia promotional video on YouTube" width="640"></a><br>
+  <a href="https://www.youtube.com/watch?v=XsqJ6kQ0gPA">▶ Watch the promotional video</a>
+</p>
+
 <p align="center">
   <a href="https://github.com/jorgepb96/nodus-harmonia/releases/latest"><img alt="Download Nodus Harmonia" src="https://img.shields.io/badge/Download_Nodus_Harmonia-4f46e5?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
   <a href="#iphone-and-ipad"><img alt="Nodus Harmonia for iPhone and iPad: private beta on TestFlight" src="https://img.shields.io/badge/TestFlight-Private_beta-0d96f6?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
