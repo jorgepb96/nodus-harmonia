@@ -4,7 +4,6 @@
 
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=XsqJ6kQ0gPA"><img src="https://i.ytimg.com/vi/XsqJ6kQ0gPA/maxresdefault.jpg" alt="Watch the Nodus Harmonia promotional video on YouTube" width="640"></a><br>
   <a href="https://www.youtube.com/watch?v=XsqJ6kQ0gPA">▶ Watch the promotional video</a>
 </p>
 
