@@ -84,7 +84,7 @@ const settings = z.object({
   output: z.enum(["computer", "piano", "both"]), echoKeys: z.boolean(), volumes: z.object({ performance: vol, accompaniment: vol, metronome: vol, voice: vol }), voice: z.boolean(), voiceOut: z.enum(["device", "piano"]), cheer: z.boolean(), voiceRate: z.number().min(0.75).max(1.5),
   countIn: z.boolean(), autoNext: z.boolean(), latencyMs: z.number().min(-200).max(400),
   mic: z.object({ on: z.boolean(), device: z.string().max(400), sensitivity: z.number().min(0).max(1), headphones: z.boolean() }),
-  midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16) }),
+  midi: z.object({ input: z.string().max(400), inputName: z.string().max(400), output: z.string().max(400), outputName: z.string().max(400), inChannel: z.number().int().min(0).max(16), outChannel: z.number().int().min(1).max(16), fix: z.object({ name: z.string().max(400), keys: z.record(z.string().regex(/^\d{1,2}:\d{1,3}$/), z.number().int().min(0).max(127)) }) }),
   sections: z.array(z.string().max(20)).max(20), seenVersion: z.string().max(40), seenWeek: z.string().max(10), ai: aiSettings,
 }).partial().strict();
 const analysis = z.object({ notes: count, seconds: z.number(), level: z.number().min(1).max(IMPOSSIBLE), print: z.string().max(200) }).passthrough();

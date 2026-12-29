@@ -59,10 +59,13 @@ class Keys {
   onExpect: ((now: number[], soon: number[]) => void) | null = null;
   private expected = "";
   expect(now: number[], soon: number[] = []) { if (!this.onExpect) { this.expected = ""; return; } const k = `${now}|${soon}`; if (k !== this.expected) { this.expected = k; this.onExpect(now, soon); } }
+  /** A piano on a cable has been heard: it knows better than the microphone what was played. */
+  private cable = false;
   private pedals = new Set<(down: boolean, time: number) => void>();
   on(f: (e: KeyEvent) => void) { this.listeners.add(f); return () => void this.listeners.delete(f); }
   onPedal(f: (down: boolean, time: number) => void) { this.pedals.add(f); return () => void this.pedals.delete(f); }
   press(midi: number, vel = 84, source: KeyEvent["source"] = "screen", time = performance.now(), typed = false) {
+    if (source === "piano") this.cable = true; else if (source === "mic" && this.cable && hub.connected) return;
     if (midi < 21 || midi > 108 || (source === "mic" && out.reading && !out.headphones)) return;
     void synth.resume();
     this.down.set(midi, vel);

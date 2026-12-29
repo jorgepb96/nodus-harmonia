@@ -60,7 +60,7 @@ interface Options {
 export class Sync {
   private saved: Saved; private server: net.Server | null = null; private beacon: Beacon | null = null; private lines = new Set<net.Socket>(); port = 0;
   /** Devices that are awake and waiting to be told that there is something new, by profile and device. */
-  private near = new Map<string, () => void>(); private calling: ReturnType<typeof setTimeout> | undefined; private soon: ReturnType<typeof setTimeout> | undefined;
+  private near = new Map<string, () => void>(); /** Those who were busy when something new came from another: they are told as soon as they wait again. */ private owed = new Set<string>(); private calling: ReturnType<typeof setTimeout> | undefined; private soon: ReturnType<typeof setTimeout> | undefined;
   private open = false; private asking: { name: string; code: string; answer: (ok: boolean) => void } | null = null; private error = ""; private closing: ReturnType<typeof setTimeout> | undefined;
   constructor(private o: Options) {
     let x: Partial<Saved> = {}; try { x = JSON.parse(fs.readFileSync(o.file, "utf8")) as Partial<Saved>; } catch { /* the first time */ }
@@ -74,7 +74,12 @@ export class Sync {
   private get mine() { const me = this.o.profile(); return this.saved.peers.filter((p) => (p.all ? !p.skip?.includes(me) : p.profile === me)).sort((a, b) => b.at - a.at); }
   private awake(p: Peer) { return this.near.has(`${p.profile}|${p.device}`); }
   /** Tells whoever has that person open; without one, everybody. */
-  private poke(profile?: string, except = "") { let n = 0; for (const p of this.saved.peers) if (p.device !== except && (!profile || (p.open ?? p.profile) === profile)) { const tell = this.near.get(`${p.profile}|${p.device}`); if (tell) { n++; tell(); } } return n; }
+  private poke(profile?: string, except = "") { let n = 0; for (const p of this.saved.peers) if (p.device !== except && (!profile || (p.open ?? p.profile) === profile)) { const k = `${p.profile}|${p.device}`, tell = this.near.get(k); if (tell) { n++; tell(); } else if (except) this.owed.add(k); } return n; }
+  /** Joins what comes with what there is. `news` tells whether the others have something to come for: with nothing new, calling them would make them call each other for ever. */
+  private join(who: string, p: Peer, theirs: Bundle, scores?: readonly string[]) {
+    this.owed.delete(`${p.profile}|${p.device}`);
+    return this.o.data(who, (s) => { const me = this.saved.device, was = JSON.stringify(s.bundle(me, scores)); s.take(me, theirs); const bundle = s.bundle(me, scores); return { bundle, news: JSON.stringify(bundle) !== was }; });
+  }
   /** Somebody new here: the devices that are awake come to know. */
   people() { this.poke(); }
   /** The person asks for it here. The phone is the one that comes: if it is not awake there is nobody to call. */
@@ -85,7 +90,7 @@ export class Sync {
   }
   private save() { const tmp = `${this.o.file}.tmp`; fs.writeFileSync(tmp, JSON.stringify(this.saved), { mode: 0o600 }); fs.renameSync(tmp, this.o.file); this.o.changed(); }
   private async listen() {
-    if (this.server) return; const s = net.createServer((c) => { if (this.lines.size > 12) { c.destroy(); return; } this.lines.add(c); c.on("close", () => this.lines.delete(c)); void this.serve(new Line(c)).catch(() => {}).finally(() => c.end()); }); this.server = s;
+    if (this.server) return; const s = net.createServer((c) => { if (this.lines.size > 40) { c.destroy(); return; } this.lines.add(c); c.on("close", () => this.lines.delete(c)); void this.serve(new Line(c)).catch(() => {}).finally(() => c.end()); }); this.server = s;
     const at = (port: number) => new Promise<void>((ok, no) => { const bad = (e: Error) => { s.off("listening", good); no(e); }, good = () => { s.off("error", bad); ok(); }; s.once("error", bad); s.once("listening", good); s.listen(port, "0.0.0.0"); });
     try { await (this.saved.port ? at(this.saved.port).catch(() => at(0)) : at(0)); } catch (e) { this.server = null; this.error = "network"; this.o.changed(); throw e; }
     s.on("error", () => {}); this.port = (s.address() as net.AddressInfo).port; this.error = ""; if (this.saved.port !== this.port) { this.saved.port = this.port; this.save(); }
@@ -133,15 +138,15 @@ export class Sync {
   /** Stays on the line until there is something new. */
   private async hold(line: Line, x: Record<string, unknown>) {
     const who = await this.prove(line, x); if (!who) return; const { p, key, about } = who, k = `${p.profile}|${p.device}`;
-    await new Promise<void>((ok) => { const tell = () => { line.send(seal(key, "now", `poke|${about}`)); done(); }, done = () => { if (this.near.get(k) === tell) { this.near.delete(k); this.o.changed(); } ok(); }; this.near.get(k)?.(); this.near.set(k, tell); line.socket.once("close", done); line.socket.setKeepAlive(true, 20000); line.read(3600000).then(done, done); });
+    await new Promise<void>((ok) => { const tell = () => { line.send(seal(key, "now", `poke|${about}`)); done(); }, done = () => { if (this.near.get(k) === tell) { this.near.delete(k); this.o.changed(); } ok(); }; this.near.get(k)?.(); if (this.owed.delete(k)) { tell(); return; } this.near.set(k, tell); line.socket.once("close", done); line.socket.setKeepAlive(true, 20000); line.read(3600000).then(done, done); });
   }
   private async exchange(line: Line, x: Record<string, unknown>) {
     const who = await this.prove(line, x); if (!who) return; const { p, key, about } = who; line.most = MOST;
     const got = JSON.parse(unseal(key, await line.read(120000), `phone|${about}`).toString("utf8")) as { bundle: Bundle; scores: string[]; people?: unknown; to?: unknown; me?: unknown; data?: Bundle }; if (Array.isArray(got.people)) return this.everybody(line, who, got);
     // An older app does not say whose data it brings: only a link that was already at work goes on.
     if (!p.at || got.bundle?.v !== VERSION || got.bundle.device !== p.device) { line.send(seal(key, JSON.stringify({ error: "version" }), `mac|${about}`)); return; }
-    const back = this.o.data(p.profile, (s) => { s.take(this.saved.device, got.bundle); return s.bundle(this.saved.device, got.scores); });
-    line.send(seal(key, JSON.stringify({ bundle: back }), `mac|${about}`)); p.at = Date.now(); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep") this.error = ""; this.save(); this.poke(p.profile, p.device);
+    const { bundle: back, news } = this.join(p.profile, p, got.bundle, got.scores);
+    line.send(seal(key, JSON.stringify({ bundle: back }), `mac|${about}`)); p.at = Date.now(); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep") this.error = ""; this.save(); if (news) this.poke(p.profile, p.device);
   }
   /** First who is who on both, then the data of one, by name: those of two people are never joined. */
   private everybody(line: Line, { p, key, about }: { p: Peer; key: Buffer; about: string }, got: { scores?: string[]; people?: unknown; to?: unknown; me?: unknown; data?: Bundle }) {
@@ -152,7 +157,7 @@ export class Sync {
     if (got.data.v !== VERSION || got.data.device !== p.device) { say({ error: "version" }); return; }
     if (!known) { this.save(); say({ people, self: p.profile, gone: true }); return; }
     const [me] = faces([got.me]); if (me) this.o.adopt({ ...me, id: to });
-    const back = this.o.data(to, (s) => { s.take(this.saved.device, got.data!); return s.bundle(this.saved.device, got.scores); });
-    p.open = to; p.at = Date.now(); say({ people: this.o.people(), self: p.profile, bundle: back }); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep" || this.error === "elsewhere") this.error = ""; this.save(); this.poke(people.length > before ? undefined : to, p.device);
+    const { bundle: back, news } = this.join(to, p, got.data, got.scores), more = people.length > before;
+    p.open = to; p.at = Date.now(); say({ people: this.o.people(), self: p.profile, bundle: back }); clearTimeout(this.calling); this.calling = undefined; if (this.error === "asleep" || this.error === "elsewhere") this.error = ""; this.save(); if (news || more) this.poke(more ? undefined : to, p.device);
   }
 }

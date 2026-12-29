@@ -3,6 +3,7 @@ import { HANDHELD } from "./device";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { keys, out, synth } from "./audio";
 import { useMic } from "./mic";
+import { sawKey } from "./octaves";
 import { PracticeSession, type SessionOptions } from "./engine/session";
 import type { ScoreModel, ScoreNote } from "./engine/model";
 import { following, soundingAt } from "./following";
@@ -68,6 +69,7 @@ export function usePractice(model: ScoreModel | null, asked: Partial<SessionOpti
       // In the first beats of the count-in nothing is due yet: it is the key that started it, or a finger finding its place.
       if (s.player.countdown > 1) return;
       const age = Math.max(0, Math.min(e.source === "mic" ? 420 : 250, performance.now() - e.time));
+      sawKey(e, s.next.map((n) => n.midi));
       s.noteOn(tap ? nearest(s, e.midi, age) : e.midi, e.vel, age);
     }), offPedal = keys.onPedal((down, time) => s.pedal(down, Math.max(0, performance.now() - time)));
     return () => { cancelAnimationFrame(raf); keys.expect([]); out.hush = false; off(); offPedal(); s.dispose(); session.current = null; shown.current.clear(); setLive(REST); }; // eslint-disable-line react-hooks/exhaustive-deps

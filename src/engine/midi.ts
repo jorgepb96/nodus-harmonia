@@ -2,6 +2,7 @@
  * MIDI in and out over the Web MIDI API: USB-MIDI, DIN-USB adapters and
  * Bluetooth MIDI all show up here once the operating system knows them.
  */
+import { codeOf, type KeyMap, type Strike } from "./keymap.ts";
 export interface MidiPortInfo { id: string; name: string; maker: string; connected: boolean }
 export interface MidiState { supported: boolean; error: string | null; inputs: MidiPortInfo[]; outputs: MidiPortInfo[]; input: string | null; output: string | null }
 export interface MidiSettings {
@@ -9,6 +10,8 @@ export interface MidiSettings {
   input: string; inputName: string; output: string; outputName: string;
   /** 0 listens to every channel; 1–16 to just one. */
   inChannel: number; outChannel: number;
+  /** What the keys of one piano send, when it is not their own number. */
+  fix?: { name: string; keys: KeyMap };
 }
 export type MidiMessage =
   | { type: "on"; midi: number; vel: number; time: number; channel: number }
@@ -33,13 +36,20 @@ export function parseMidi(data: ArrayLike<number>, time: number): MidiMessage | 
 /** Ports of the system with no piano behind: they send back what they receive, or wait for another computer on the network. */
 const LOOP = /through|loopback|iac driver|iac bus|virtual raw|\bsession \d+$/i;
 const ECHO_MS = 60;
+/** Two voices on one key leave together, and with the same force. Two fingers do not. */
+const LAYER_MS = 2;
 
 export class MidiHub {
   private access: MIDIAccess | null = null;
   private inPort: MIDIInput | null = null;
   private outPort: MIDIOutput | null = null;
   private settings: MidiSettings = { input: "", inputName: "", output: "", outputName: "", inChannel: 0, outChannel: 1 };
-  private held = new Map<number, number>();
+  /** The keys that are down, by what the piano sent for them. */
+  private held = new Map<string, { midi: number; channel: number }>();
+  private latest: { midi: number; channel: number; vel: number; time: number }[] = [];
+  private strikes = new Set<(s: Strike) => void>();
+  /** Each key as the piano sends it, before putting it right. */
+  onStrike(f: (s: Strike) => void) { this.strikes.add(f); return () => void this.strikes.delete(f); }
   /** Each note sent whose echo may still come back. */
   private sent = new Map<number, { at: number; vel: number }[]>();
   private sounding = new Set<number>();
@@ -114,8 +124,8 @@ export class MidiHub {
   /** The cable went out with keys down: nothing may keep sounding. */
   private releaseHeld() {
     const time = this.now();
-    for (const [midi, channel] of this.held) this.emit({ type: "off", midi, time, channel });
-    this.held.clear();
+    for (const { midi, channel } of this.held.values()) this.emit({ type: "off", midi, time, channel });
+    this.held.clear(); this.latest = [];
     this.emit({ type: "sustain", down: false, value: 0, time, channel: 1 });
   }
   private emit(m: MidiMessage) { for (const f of this.listeners) f(m); }
@@ -127,9 +137,16 @@ export class MidiHub {
       // What we have just sent comes back with the same force: that is an echo, not somebody playing.
       const out = this.sent.get(m.midi), k = out?.findIndex((t) => t.vel === m.vel && time - t.at >= -5 && time - t.at < ECHO_MS) ?? -1;
       if (k >= 0) { out!.splice(k, 1); return; }
-      this.held.set(m.midi, m.channel);
+      // One key with two voices on it is still one key: the voice that arrives second is not another note.
+      this.latest = this.latest.filter((x) => Math.abs(time - x.time) <= LAYER_MS);
+      if (this.latest.some((x) => x.channel !== m.channel && x.vel === m.vel && (x.midi - m.midi) % 12 === 0)) return;
+      this.latest.push({ midi: m.midi, channel: m.channel, vel: m.vel, time });
+      for (const f of this.strikes) f({ channel: m.channel, midi: m.midi });
+      const code = codeOf(m.channel, m.midi), fix = this.settings.fix; if (fix && fix.name === this.inPort?.name) m.midi = fix.keys[code] ?? m.midi;
+      this.held.set(code, { midi: m.midi, channel: m.channel });
     } else if (m.type === "off") {
-      if (!this.held.delete(m.midi)) return;
+      const code = codeOf(m.channel, m.midi), was = this.held.get(code); if (!was) return;
+      this.held.delete(code); m.midi = was.midi;
     }
     this.emit(m);
   }

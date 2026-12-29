@@ -481,6 +481,17 @@ part("piano", async (h) => {
   // Unplugged half way: nothing breaks, and it goes on when it returns.
   await page.getByRole("button", { name: "Ver la partitura" }).click(); await page.getByTestId("play").click(); await playGuided(page, { max: 5 }); await page.evaluate(() => window.__piano.unplug()); await page.waitForTimeout(150); await page.evaluate(() => window.__piano.plug()); await page.waitForTimeout(150); const hit = Number(await data(page, ".practice", "hit")); await playGuided(page, { max: 5 }); assert.ok(Number(await data(page, ".practice", "hit")) > hit);
 });
+/** A keyboard split in two whose left part goes out an octave lower, on its own channel: the lesson asked for an F and heard another. */
+part("split piano", async (h) => {
+  const { page } = h, press = (k) => page.evaluate(async (k) => { const [c, m] = k <= 54 ? [2, k - 12] : [0, k]; window.__piano.raw(0x90 | c, m, 80); await new Promise((r) => setTimeout(r, 15)); window.__piano.raw(0x80 | c, m, 0); await new Promise((r) => setTimeout(r, 15)); }, k);
+  const lesson = async () => { await page.evaluate(() => window.__go({ at: "lesson", id: "bass-clef", step: 1 })); await until("the F below middle C", async () => (await page.locator(".want").textContent()) === "[53]"); await page.waitForTimeout(300); };
+  await call(page, "settingsSet", { voice: false, cheer: false, autoNext: false, piano: 61 }); await page.reload(); await page.waitForSelector(".sidebar"); await page.evaluate(() => window.__piano.plug());
+  await lesson(); for (let i = 0; i < 3; i++) await press(53); assert.equal(await page.locator(".say.good").count(), 0); await until("it says what to do", async () => (await page.locator(".toasts").innerText()).includes("Comprobar las teclas"));
+  await page.evaluate(() => window.__go({ at: "settings", tab: "piano" })); const card = page.getByTestId("key-check"), whites = Array.from({ length: 61 }, (_, i) => 36 + i).filter((m) => ![1, 3, 6, 8, 10].includes(m % 12)); await card.getByRole("button", { name: "Comprobar las teclas" }).click(); await page.waitForTimeout(100);
+  for (const k of whites.slice(0, 20)) await press(k); await until("counted", async () => (await card.innerText()).includes("20/36")); await page.screenshot({ path: "test-results/e2e/key-check.png" }); await card.getByRole("button", { name: "Ya he llegado al final" }).click(); await until("a pass left half way is not taken", async () => (await card.innerText()).includes("No han llegado todas")); assert.deepEqual((await call(page, "settingsGet")).midi.fix.keys, {});
+  await card.getByRole("button", { name: "Comprobar las teclas" }).click(); await page.waitForTimeout(100); for (const k of whites) await press(k); await until("put right", async () => (await card.innerText()).includes("Corregido"));
+  await page.reload(); await page.waitForSelector(".sidebar"); await page.evaluate(() => window.__piano.plug()); await lesson(); await press(53); await until("the F is that F, also after opening the app again", () => page.locator(".say.good").count());
+});
 /** The other parts replace what the browser offers with a simulated piano: this one asks the real one, which may have no ports but must never be refused by the app. */
 part("piano allowed", async (h) => {
   const answer = await h.page.evaluate(() => Navigator.prototype.requestMIDIAccess.call(navigator, { sysex: false }).then(() => "ok", (e) => `${e.name}: ${e.message}`));
