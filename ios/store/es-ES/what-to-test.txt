@@ -1,9 +1,16 @@
-Versión 0.8.0. El curso se ha rehecho desde la primera nota. Lo que más nos ayuda:
+Te damos la bienvenida a la primera beta pública de Nodus Harmonia, una app gratuita para aprender piano. No hace falta saber leer música, y puedes empezar sin piano, con el teclado de la pantalla.
 
-• El curso. ¿Te pierdes o te aburres en algún momento? ¿Se pide algo que nadie ha explicado? Dinos en qué lección.
-• Las canciones al final de los bloques de la primera etapa, y «Canciones que ya sé tocar», en Curso y en Progreso.
-• Los arreglos fáciles de 34 clásicas, en la Biblioteca como «Muy fácil» y «Fácil». ¿Alguno suena mal o soso?
-• La voz, con el piano por cable. En Ajustes > Sonido, pulsa «Probar la voz»: ¿sale por el dispositivo o por el piano?
-• Tu piano. ¿Llegan todas las notas? ¿Las correctas salen en verde?
+Por dónde empezar:
 
-Dinos, por favor, tu dispositivo y el modelo de tu piano.
+• Curso. Empieza por la primera lección, o haz la prueba de nivel si ya tocas.
+• Biblioteca. Elige una pieza y síguela paso a paso: una mano, luego la otra y después las dos.
+• Tu piano. Conéctalo por USB o Bluetooth, o usa el micrófono con uno acústico.
+
+Lo que más nos ayuda:
+
+• ¿Te has perdido o aburrido en alguna lección? Dinos en cuál.
+• ¿Llegan todas las notas? ¿Las correctas salen en verde?
+• ¿Alguna pieza o algún arreglo fácil suena mal?
+• ¿Hay algún texto cortado o difícil de leer en tu pantalla?
+
+Envía tus comentarios desde TestFlight, con tu dispositivo y el modelo de tu piano si usas uno. Gracias por probarla.

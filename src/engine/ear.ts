@@ -121,14 +121,14 @@ export class Ear {
     // Its neighbour explains the sound better: on low notes a semitone is less than what the window can tell apart.
     const beside = (m: number) => [m - 1, m + 1].some((x) => !this.wanted.has(x) && (h[x - LOW] ?? 0) > h[m - LOW]);
     // An overtone of something that is there: never counted as a slip.
-    const overtone = (m: number) => [12, 19, 24, 28, 31, 36].some((d) => { const l = m - d; return l >= LOW && (this.wanted.has(l) || a.done.has(l) || h[l - LOW] > 0.3 * h[m - LOW]); });
+    const overtone = (m: number) => [12, 19, 24, 28, 31, 36].some((d) => { const l = m - d; return l >= LOW && ((this.wanted.has(l) && own(l) > 0.45) || a.done.has(l) || h[l - LOW] > 0.3 * h[m - LOW]); });
     // What the speakers are playing brings its own overtones.
     const echoed = (m: number) => [12, 19, 24, 28].some((d) => (this.masked.get(m - d) ?? 0) > time) && own(m) < 0.8;
     // A chord note hidden inside the partials of a lower one of the same chord: heard with the rest, it is taken as played.
     const completes = (m: number, share: number) => share > 0.025 && [12, 19, 24, 28, 31, 36].some((d) => this.wanted.has(m - d) && a.done.has(m - d)) && own(m) > 0.5;
     for (let n = 0; n < NOTES; n++) {
       const midi = n + LOW, wanted = this.wanted.has(midi), near = this.near.has(midi), share = h[n] / top; if (a.done.has(midi)) continue;
-      if (wanted ? (share > (k ? 0.12 : 0.2) && own(midi) > 0.35 && !under(midi) && !beside(midi) && !echoed(midi)) || (k > 0 && completes(midi, share)) : !near && last && fresh && h[n] > 0.25 * added && share > 0.55 && own(midi) > 0.6 && !under(midi) && !overtone(midi)) {
+      if (wanted ? (share > (k ? 0.12 : 0.2) && own(midi) > (h[n + 12] > 1.5 * h[n] ? 0.6 : 0.35) && !under(midi) && !beside(midi) && !echoed(midi)) || (k > 0 && completes(midi, share)) : !near && last && fresh && h[n] > 0.25 * added && share > 0.55 && own(midi) > 0.6 && !under(midi) && !overtone(midi)) {
         if ((this.masked.get(midi) ?? 0) > time) continue; if (time - (this.recent.get(midi) ?? -9) < 0.07) continue;
         a.done.add(midi); this.recent.set(midi, time);
         let peak = 0; for (const p of this.sets[k][n].peaks.slice(0, 6)) peak = Math.max(peak, after[Math.round(p.bin)] ?? 0);

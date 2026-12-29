@@ -34,10 +34,10 @@ The interface is available in Spanish, English, French and Portuguese. You choos
 
 ## Cite Nodus Harmonia
 
-Use **Cite this repository** on GitHub for APA and BibTeX, or copy the citation below for version 0.8.0.
+Use **Cite this repository** on GitHub for APA and BibTeX, or copy the citation below for version 0.8.1.
 
 ```text
-Pérez Burgueño, J. (2026). Nodus Harmonia (Version 0.8.0) [Computer software]. https://github.com/jorgepb96/nodus-harmonia
+Pérez Burgueño, J. (2026). Nodus Harmonia (Version 0.8.1) [Computer software]. https://github.com/jorgepb96/nodus-harmonia
 ```
 
 ## Install Nodus Harmonia

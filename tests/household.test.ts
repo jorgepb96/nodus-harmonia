@@ -23,8 +23,9 @@ function computer(first = "") {
 }
 type Mac = ReturnType<typeof computer>;
 /** An iPad: the page's own half, with what the app around it does. `old` computers do not know whose data they are given. */
-function tablet(mac: Mac, first = "") {
-  const at = path.join(dir, `ipad-${++n}`), keys = new Map<string, Buffer>(), sent: Record<string, unknown>[] = []; let people: People = tidy(null), kept: unknown, waiting: { line: Line; key: Buffer; account: string } | null = null, old = false; if (first) people = saved(people, face(first));
+const natives = new Map<string, { postMessage: (x: Record<string, unknown>) => Promise<unknown> }>(); let latest = "";
+function tablet(mac: Mac, first = "", id = "0123456789abcdef") {
+  const at = path.join(dir, `ipad-${++n}`), keys = new Map<string, Buffer>(), sent: Record<string, unknown>[] = []; let people: People = tidy(null), kept: unknown, waiting: { line: Line; key: Buffer; account: string } | null = null, old = false, cut = 0, live = false, hang: (() => void) | null = null; if (first) people = saved(people, face(first));
   const dial = () => new Promise<Line>((ok, no) => { const s = net.connect(mac.sync.port, "127.0.0.1", () => ok(new Line(s))); s.on("error", no); }), file = (id: string) => path.join(at, `${id}.db`);
   const native = { postMessage: async (x: Record<string, unknown>): Promise<unknown> => {
     const account = `${x.profile as string}|${x.id as string}`;
@@ -34,16 +35,23 @@ function tablet(mac: Mac, first = "") {
     }
     if (x.do === "confirm") { const w = waiting!; w.line.send(seal(w.key, "yes", "pair-phone")); assert.equal(unseal(w.key, await w.line.read(), "pair-mac").toString(), "yes"); keys.set(w.account, w.key); return true; }
     if (x.do === "forget") { keys.delete(account); return true; }
+    if (x.do === "wait" && live) {
+      const key = keys.get(account); if (!key) throw new Error("unknown"); const line = await dial(); hang = () => line.socket.destroy(); line.json({ v: 1, do: "wait", device: x.device, which: createHash("sha256").update(key.toString("base64")).digest("hex").slice(0, 16), n: "w" });
+      try { const h = await line.ask(), about = `w|${String(h.n)}`; line.send(seal(key, "hello", `hello|${about}`)); await line.read(); await line.read(3600000); } catch { /* cut on purpose at the end */ } line.socket.destroy(); return "now";
+    }
     if (x.do !== "send") return new Promise(() => {}); // "wait": nobody calls in these tests.
     const body = JSON.parse(x.body as string) as Record<string, unknown>; sent.push(body); if (old && !body.bundle) return JSON.stringify({ error: "version" });
     const key = keys.get(account); if (!key) throw new Error("unknown"); const line = await dial(); line.json({ v: 1, do: "sync", device: x.device, which: createHash("sha256").update(key.toString("base64")).digest("hex").slice(0, 16), n: "a" });
-    const h = await line.ask(); if (h.error) throw new Error(String(h.error)); const about = `a|${String(h.n)}`; line.send(seal(key, "hello", `hello|${about}`)); await line.read(); line.most = 1e8; line.send(seal(key, x.body as string, `phone|${about}`)); const back = unseal(key, await line.read(), `mac|${about}`).toString(); line.socket.end(); return back;
+    const h = await line.ask(); if (h.error) throw new Error(String(h.error)); const about = `a|${String(h.n)}`; line.send(seal(key, "hello", `hello|${about}`)); await line.read(); line.most = 1e8; line.send(seal(key, x.body as string, `phone|${about}`)); const back = unseal(key, await line.read(), `mac|${about}`).toString(); line.socket.end(); if (cut > 0) { cut--; throw new Error("away"); } return back;
   } };
-  Object.assign(globalThis, { window: { webkit: { messageHandlers: { sync: native } } }, document: { visibilityState: "hidden", addEventListener() {} } });
+  natives.set(id, native); latest = id;
+  Object.assign(globalThis, { window: { webkit: { messageHandlers: { sync: { postMessage: (x: Record<string, unknown>) => { if (x.do === "pair") latest = String(x.device); return natives.get(typeof x.device === "string" ? x.device : latest)!.postMessage(x); } } } } }, document: { visibilityState: "hidden", addEventListener() {} } });
   const make = () => { const store = new Store(file(people.active)); return { store, guest: new Guest({ store, profile: people.active, people: () => people.list.map(faceOf), put: async (p) => { people = saved(people, p); }, read: async () => kept && JSON.parse(JSON.stringify(kept)), write: async (x) => { kept = JSON.parse(JSON.stringify(x)); }, changed: () => {}, merged: () => {} }) }; };
-  let now = make(); Object.assign(now.guest, { saved: { device: "0123456789abcdef", peers: [] }, name: "iPad" });
+  let now = make(); Object.assign(now.guest, { saved: { device: id, peers: [] }, name: "iPad" });
   const wake = async () => { const x = kept as { device: string; peers: never[] }; Object.assign(now.guest, { saved: JSON.parse(JSON.stringify(x)), name: "iPad" }); (now.guest as unknown as { everyone(): void }).everyone(); };
   return {
+    /** The answer of the next ones gets lost on the way, once the computer has taken what was sent. */
+    lose: (k: number) => { cut = k; }, get store() { return now.store; }, awake: () => { live = true; (now.guest as unknown as { wait(): void }).wait(); }, asleep: () => { live = false; hang?.(); },
     rename: (name: string) => { people = { ...people, list: people.list.map((p) => (p.id === people.active ? { ...p, name } : p)) }; }, sent, get guest() { return now.guest; }, get people() { return people; }, old: (on: boolean) => { old = on; }, names: () => people.list.map((p) => p.name), play: (s: number) => now.store.addActivity(s), seconds: () => now.store.progress().days[0]?.seconds ?? 0, reset: async () => { await now.guest.leave(); now.store.reset(); },
     kept: () => kept as { peers: Record<string, unknown>[] }, keep: async (f: (x: { peers: Record<string, unknown>[] }) => void) => { f(kept as never); await wake(); },
     add: (name: string) => { const id = `p-${crypto.randomUUID()}`; people = saved(people, face(name, id)); return id; }, remove: (id: string) => { people = without(people, id); },
@@ -100,4 +108,37 @@ test("household: a link from before gives its name and picture to whoever had no
   await t.keep((x) => { x.peers = x.peers.filter((p) => p.profile === FIRST); delete x.peers[0].to; }); assert.equal((await t.guest.now()).error, ""); assert.deepEqual(t.names(), ["Jorge", "Sara"]); assert.equal(t.people.list[0].icon, "beethoven"); assert.equal(t.seconds(), 50); end(m, t);
   const m2 = computer(), t2 = tablet(m2); await t2.link(); t2.rename("Eva"); await t2.guest.now(); assert.deepEqual(m2.names(), ["Eva"]); end(m2, t2);
   const m3 = computer("Jorge"), t3 = tablet(m3); await t3.link(); await t3.guest.who(null); await t3.guest.now(); assert.deepEqual(m3.names(), ["Jorge", "iPad"]); assert.deepEqual(t3.names(), ["", "Jorge"]); end(m3, t3);
+});
+
+const every = <T,>(x: Iterable<T>, f: (y: T) => Promise<unknown>) => Promise.all([...x].map(f)), pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const seen = (s: Store) => { const p = s.progress(), by = (x: string[]) => x.sort(); return { seconds: p.days.map((d) => d.seconds), lessons: by(p.lessons.map((l) => `${l.id} ${l.stars}`)), favourites: by(p.pieces.filter((x) => x.favourite).map((x) => x.piece)), exercises: by(p.exercises.map((e) => `${e.type}${e.level} ${e.right}/${e.total}`)), collections: by(p.collections.map((c) => `${c.name} ${[...c.pieces].sort()}`)) }; };
+const ids = ["1111111111111111", "2222222222222222", "3333333333333333", "4444444444444444"];
+/** A computer with two iPads and two iPhones, linked one after another. */
+async function family(who = "Jorge") { const mac = computer(who), all: ReturnType<typeof tablet>[] = []; for (const id of ids) { const t = tablet(mac, who, id); const s = await t.link(); assert.equal(s.error, ""); assert.equal(s.who, undefined); all.push(t); } assert.equal(mac.sync.state().peers.length, 4); return { mac, all, end: () => { for (const t of all) t.close(); mac.sync.close(); } }; }
+const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+test("household: five devices played on and joined at the same time, with answers lost on the way, end up the same and count nothing twice", async () => {
+  for (const seed of [3, 11, 42]) {
+    const f = await family(), r = dice(seed); let seconds = 0, right = 0;
+    for (let round = 0; round < 6; round++) {
+      for (const [i, t] of f.all.entries()) { const s = 1 + Math.floor(r() * 60); t.play(s); seconds += s; t.store.lessonDone(`l${Math.floor(r() * 9)}`, 1 + Math.floor(r() * 5)); const k = Math.floor(r() * 10); t.store.exerciseDone("find", 1, k, 10); right += k; t.store.setPiece({ piece: `p${Math.floor(r() * 5)}`, favourite: r() < 0.5 }); if (r() < 0.3) t.lose(1); if (i === round) t.store.lessonDone(`only-${i}`, 5); }
+      f.mac.play(FIRST, 7); seconds += 7;
+      // All at once; some of them twice in a row.
+      await every(f.all, async (t) => { await t.guest.now(); if (r() < 0.5) await t.guest.now(); });
+    }
+    for (const t of f.all) t.lose(0); for (let k = 0; k < 2; k++) await every(f.all, (t) => t.guest.now());
+    const mine = seen(f.all[0].store); for (const t of f.all) { assert.equal(t.guest.state().error, ""); assert.deepEqual(seen(t.store), mine); assert.deepEqual(t.names(), ["Jorge"]); }
+    assert.equal(mine.seconds.reduce((a, b) => a + b, 0), seconds, `every second once (${seed})`); assert.equal(f.mac.seconds(FIRST), mine.seconds[0]); assert.equal(mine.exercises[0], `find1 ${right}/240`); assert.deepEqual(f.mac.names(), ["Jorge"]); f.end();
+  }
+});
+test("household: two people on five devices never mix, whoever is open on the computer", async () => {
+  const f = await family(), sara = f.all[1].add("Sara"); await f.all[1].guest.now(); await every(f.all, (t) => t.guest.now()); for (const t of f.all) assert.deepEqual([...t.names()].sort(), ["Jorge", "Sara"]); assert.deepEqual(f.mac.names(), ["Jorge", "Sara"]);
+  await f.all[1].enter(sara); await f.all[3].enter(f.all[3].people.list.find((p) => p.name === "Sara")!.id); f.mac.profiles.use(f.mac.id("Sara"));
+  for (const [i, t] of f.all.entries()) t.play([1, 10, 100, 1000][i]); for (let k = 0; k < 2; k++) await every(f.all, (t) => t.guest.now());
+  assert.deepEqual(f.all.map((t) => t.seconds()), [101, 1010, 101, 1010]); assert.equal(f.mac.seconds(FIRST), 101); assert.equal(f.mac.seconds(f.mac.id("Sara")), 1010); f.end();
+});
+test("household: what one plays reaches the rest at once, and then they all go quiet", async () => {
+  const f = await family(), talk = () => f.all.reduce((n, t) => n + t.sent.length, 0); for (const t of f.all) await t.guest.now(); (document as { visibilityState: string }).visibilityState = "visible"; for (const t of f.all) t.awake();
+  await until(() => f.mac.sync.state().peers.every((p) => p.near)); f.all[0].play(50); await f.all[0].guest.now(); await until(() => f.all.every((t) => t.seconds() === 50)); await pause(700); const n = talk(); await pause(700); assert.equal(talk(), n, "nobody keeps calling when there is nothing new");
+  (document as { visibilityState: string }).visibilityState = "hidden"; for (const t of f.all) t.asleep(); await pause(50); f.end();
 });

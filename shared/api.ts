@@ -24,7 +24,7 @@ export interface Settings {
   volumes: { performance: number; accompaniment: number; metronome: number; voice: number }; /** The lessons are read aloud, in the languages that have a voice. */ voice: boolean; /** On iPhone and iPad, with a piano on a cable: where the voice comes out. */ voiceOut: "device" | "piano"; /** The voice cheers them on and helps while they play. */ cheer: boolean; /** How fast it reads: 1 is as recorded. */ voiceRate: number;
   countIn: boolean; /** Goes on by itself after an exercise without a single slip. */ autoNext: boolean; latencyMs: number;
   mic: { on: boolean; device: string; sensitivity: number; headphones: boolean };
-  midi: { input: string; inputName: string; output: string; outputName: string; inChannel: number; outChannel: number };
+  midi: { input: string; inputName: string; output: string; outputName: string; inChannel: number; outChannel: number; /** What the keys of that piano send, when it is not their own number. */ fix: { name: string; keys: Record<string, number> } };
   /** Order of the sections on a phone; the first three are in the bar. Empty while it has not been changed. */ sections: string[];
   seenVersion: string; /** Monday of the last weekly summary put away. */ seenWeek: string;
   ai: AiSettings;
@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   output: "piano", echoKeys: true, volumes: { performance: 0.85, accompaniment: 0.7, metronome: 0.6, voice: 0.9 }, voice: true, voiceOut: "device", cheer: true, voiceRate: 1,
   countIn: true, autoNext: false, latencyMs: 0,
   mic: { on: false, device: "", sensitivity: 0.5, headphones: false },
-  midi: { input: "", inputName: "", output: "", outputName: "", inChannel: 0, outChannel: 1 },
+  midi: { input: "", inputName: "", output: "", outputName: "", inChannel: 0, outChannel: 1, fix: { name: "", keys: {} } },
   sections: [], seenVersion: "", seenWeek: "",
   ai: DEFAULT_AI,
 };

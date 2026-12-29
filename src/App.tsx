@@ -1,3 +1,4 @@
+import { OCTAVES_OFF } from "./octaves";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Award, CircleAlert, Info } from "lucide-react";
 import { releaseNotesUpTo } from "../shared/releaseNotes";
@@ -46,6 +47,7 @@ export function App() {
   useEffect(() => { if (route.at !== "library") content.current?.scrollTo({ top: 0 }); }, [place]); // eslint-disable-line react-hooks/exhaustive-deps -- choosing in a study does not move the page
   useEffect(() => { if (route.at === "practice" || route.at === "placement" || route.at === "exercises") listen.close(); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { keepAwake(immersive || route.at === "exercises" || route.at === "technique" || route.at === "improvise"); }, [at, immersive]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const tell = () => notify(t("Tu piano manda esas notas en otra octava. Ve a Ajustes > Piano y pulsa «Comprobar las teclas».", "Your piano is sending those notes in another octave. Go to Settings > Piano and press “Check the keys”."), true); window.addEventListener(OCTAVES_OFF, tell); return () => window.removeEventListener(OCTAVES_OFF, tell); }, [notify, t]);
   const lock = useRef(false), [asked, setAsked] = useState(false), installation = useMemo<UpdateInstallation>(() => ({ requested: asked, request: async () => {
     if (lock.current) return; lock.current = true; setAsked(true);
     // The installer can accept the request before the window has closed: only a failure opens it again.

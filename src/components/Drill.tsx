@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Volume2, X } from "lucide-react";
 import { keys, out, playSequence } from "../audio";
 import { useLanguage, useT } from "../i18n";
+import { sawKey } from "../octaves";
 import { chordQuestion, type ChordId } from "../music/chords";
 import { answerKey, judgeRhythm, makeQuestion, START_ANSWER, type ExerciseType, type KeyAnswer, type Level, type Question } from "../music/exercises";
 import { cue, FREE, named as nameOf, way } from "../music/coach";
@@ -61,7 +62,7 @@ export function Drill({ type, level, n, kinds, roots, card, notes: pool, questio
     if (e.type !== "on") return; active();
     if (q.rhythm) { tap(e.time); return; }
     if (q.choices || a.done) return;
-    const b = answerKey(q, a, e.midi); setA(b); if (b.bad !== null) slip(way(e.midi, wantedOf(q, a)), nameOf(e.midi)); else if (b.done) well(b.right && misses === 0);
+    sawKey(e, wantedOf(q, a)); const b = answerKey(q, a, e.midi); setA(b); if (b.bad !== null) slip(way(e.midi, wantedOf(q, a)), nameOf(e.midi)); else if (b.done) well(b.right && misses === 0);
     if (b.bad !== null) board.current?.flash(e.midi, "bad", 600); else for (const h of b.hits) board.current?.set(h, "ok", true);
     if (b.bad !== null && !q.seq && !q.set) { miss(); if (misses > 0) board.current?.set(q.note ?? q.key!, "next", true); }
     if (b.done) { board.current?.clear("next"); if (q.set && b.done) setTimeout(() => playSequence([{ midi: q.set!, at: 0, len: 3 }]), 450); end(b.right); }

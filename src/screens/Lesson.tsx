@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Ear, Music4, Play, Speech, Square, X } from "lucide-react";
 import { keys, out } from "../audio";
+import { sawKey } from "../octaves";
 import { Board } from "../components/Board";
 import type { KeyboardHandle } from "../components/Keyboard";
 import { beatOf, hear, PlayStaff, StaffFigure } from "../components/Staff";
@@ -98,6 +99,7 @@ function PressStep({ step, done, finish }: StepProps<"press">) {
   useEffect(() => keys.on((e) => {
     if (e.type !== "on" || done) return; active();
     const ok = (step.exact ? step.exact.includes(e.midi) : step.any!.includes(e.midi % 12)) && e.midi >= (step.low ?? 0) && e.midi <= (step.high ?? 127);
+    if (step.exact) sawKey(e, ok ? [e.midi] : step.exact.filter((m) => !hits.includes(m)));
     if (!ok) {
       // The first time, the hint of the lesson; after that, which way to go.
       const right = Array.from({ length: high - low + 1 }, (_, k) => low + k).filter((m) => (step.exact ? step.exact.includes(m) : step.any!.includes(m % 12)) && m >= (step.low ?? 0) && m <= (step.high ?? 127) && !hits.includes(m)), x = slips.current++ || !step.hint ? way(e.midi, right) : step.hint;
