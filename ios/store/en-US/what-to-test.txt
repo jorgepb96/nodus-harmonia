@@ -1,9 +1,16 @@
-Version 0.8.0. The course has been rebuilt from the first note. What helps us most:
+Welcome to the first public beta of Nodus Harmonia, a free app for learning piano. You do not need to read music, and you can start without a piano, using the keyboard on the screen.
 
-• The course. Do you ever get lost, or bored? Is anything asked that nobody has explained? Tell us which lesson.
-• The songs at the end of the blocks of the first stage, and “Songs I can play” in Course and Progress.
-• The easy arrangements of 34 classics, in the Library as “Very easy” and “Easy”. Does any of them sound wrong or dull?
-• The voice, with your piano on a cable. In Settings > Sound, try the voice: does it come out of the device or of the piano?
-• Your piano. Do all the notes arrive, and do right notes turn green?
+Where to begin:
 
-Please tell us your device and the model of your piano.
+• Course. Start from the first lesson, or take the level test if you already play.
+• Library. Choose a piece and follow it step by step: one hand, then the other, then both.
+• Your piano. Connect it by USB or Bluetooth, or use the microphone with an acoustic one.
+
+What helps us most:
+
+• Did you get lost or bored in any lesson? Tell us which one.
+• Do all your notes arrive, and do right notes turn green?
+• Does any piece or easy arrangement sound wrong?
+• Is any text cut off or hard to read on your screen?
+
+Send your comments from TestFlight, with your device and the model of your piano if you use one. Thank you for trying it.
