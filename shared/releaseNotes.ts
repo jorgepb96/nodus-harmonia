@@ -10,6 +10,19 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.8.0",
+    date: "2026-12-29",
+    highlights: [
+      { category: "new", scope: "course", es: "El curso se ha rehecho para quien empieza de cero: 489 lecciones, pocas notas nuevas cada vez, repasos y ayudas que van desapareciendo.", en: "The course has been rebuilt for complete beginners: 489 lessons, a few new notes at a time, reviews, and aids that gradually disappear." },
+      { category: "new", scope: "course", es: "Los bloques de la primera etapa terminan con una canción: la escuchas, tocas una mano, la otra y luego las dos.", en: "The blocks of the first stage end with a song: you listen to it, play one hand, then the other, then both." },
+      { category: "new", scope: "progress", es: "«Canciones que ya sé tocar» reúne lo que has aprendido, en Curso y en Progreso, para que vuelvas a tocarlo.", en: "“Songs I can play” gathers what you have learnt, in Course and in Progress, for you to play again." },
+      { category: "new", scope: "library", es: "34 clásicas famosas tienen ahora dos versiones escritas para principiantes: muy fácil y fácil.", en: "34 famous classics now have two versions written for beginners: very easy and easy." },
+      { category: "enhancement", scope: "practice", es: "Las piezas y los estudios se puntúan también con medias estrellas.", en: "Pieces and studies are now marked with half stars too." },
+      { category: "enhancement", scope: "sound", es: "En iPhone y iPad con el piano por cable, la app insiste más en que la voz salga por el dispositivo, y «Probar la voz» te dice por dónde ha salido.", en: "On iPhone and iPad with the piano on a cable, the app tries harder to play the voice from the device, and a voice test tells you where it came out." },
+      { category: "fix", scope: "sound", es: "«Sonando ahora» ya no se queda en la pantalla de bloqueo cuando no suena nada.", en: "“Now playing” no longer stays on the lock screen when nothing is sounding." },
+    ],
+  },
+  {
     version: "0.7.3",
     date: "2026-12-27",
     highlights: [
