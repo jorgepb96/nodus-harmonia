@@ -26,7 +26,7 @@ The interface is available in Spanish, English, French and Portuguese. You choos
     <td width="33%"><a href="docs/screenshots/readme-library.png"><img src="docs/screenshots/readme-library.png" alt="The library, with a cover, a level and a length for every work"></a><br><sub>Library</sub></td>
   </tr>
   <tr>
-    <td width="33%"><a href="docs/screenshots/readme-lesson.png"><img src="docs/screenshots/readme-lesson.png" alt="A lesson that shows F, G, A and B around the three black keys"></a><br><sub>A lesson, step by step</sub></td>
+    <td width="33%"><a href="docs/screenshots/readme-lesson.png"><img src="docs/screenshots/readme-lesson.png" alt="A lesson with both hands drawn and a number on each finger, from 1 to 5"></a><br><sub>A lesson, step by step</sub></td>
     <td width="33%"><a href="docs/screenshots/readme-falling.png"><img src="docs/screenshots/readme-falling.png" alt="Gymnopédie No. 1 as falling notes in the dark theme"></a><br><sub>Falling notes, dark theme</sub></td>
     <td width="33%"><a href="docs/screenshots/readme-progress.png"><img src="docs/screenshots/readme-progress.png" alt="Progress: this week, the next goal, the streak and the last four weeks"></a><br><sub>Your progress</sub></td>
   </tr>
@@ -34,10 +34,10 @@ The interface is available in Spanish, English, French and Portuguese. You choos
 
 ## Cite Nodus Harmonia
 
-Use **Cite this repository** on GitHub for APA and BibTeX, or copy the citation below for version 0.1.0.
+Use **Cite this repository** on GitHub for APA and BibTeX, or copy the citation below for version 0.8.0.
 
 ```text
-Pérez Burgueño, J. (2026). Nodus Harmonia (Version 0.1.0) [Computer software]. https://github.com/jorgepb96/nodus-harmonia
+Pérez Burgueño, J. (2026). Nodus Harmonia (Version 0.8.0) [Computer software]. https://github.com/jorgepb96/nodus-harmonia
 ```
 
 ## Install Nodus Harmonia
@@ -77,6 +77,10 @@ In your first lesson you play a tune you already know: the *Ode to Joy*. From th
 
 You don't need to read music to start. Drawings of both hands show which finger is which, and the number of each finger appears on the keys. If you already know some music, a few **questions at the start** find your level and tick the lessons you can skip; you can untick any of them. A five-minute **level test** at the piano is also there whenever you want it.
 
+**One new thing at a time.** Notes arrive two or three at most, and each one is shown, found on the keyboard, read and brought back in later lessons. Lit keys and finger numbers help at first and then disappear, so that you end up reading the score and not the lights.
+
+**Songs from the start.** Nearly every block of the first stage ends with one, always in the same steps: listen, one hand, the other, both slowly and the whole song in time. While you only use one hand, the app plays the other. The ones you finish stay in **Songs I can play**, ready to play again.
+
 **A voice reads every step aloud** in British English and in Spanish from Spain. It gives way as soon as there is music to hear, and you can repeat it or turn it off from the lesson. While you play it cheers you on and says which way the right key is, and its speed is up to you, from 0.75 to 1.50. The reading and the encouragement are switched on and off separately in Settings.
 
 **You can stay at the piano**: any key starts the count-in of an exercise, and the white keys, from C on, answer the questions with options from left to right.
@@ -85,7 +89,7 @@ Along the way you learn 35 kinds of chord in all twelve keys, by hand, by ear an
 
 The app hears which keys you play, but it cannot see your posture or your fingers. For the last two stages, a piano teacher's ear is still worth a great deal.
 
-![The piano course: five stages, with modules, lessons, stars and pieces to play afterwards](docs/screenshots/readme-course.png)
+![The piano course: five stages, the songs you can already play, and modules with their lessons and stars](docs/screenshots/readme-course.png)
 
 ### 2. Understand the music you play
 
@@ -120,13 +124,13 @@ The library brings 1,154 works in 1,757 versions, from nursery rhymes and Christ
 
 If you are just starting, three short collections show you where to begin: *My first ten pieces*, *First pieces for both hands* and *Learn chords by accompanying*.
 
-Many works come in several versions, so you can start with an easy one and move up. If a score is still too hard, Harmonia can make an easier version of it.
+Many works come in several versions, so you can start with an easy one and move up. For **34 famous classics**, such as Pachelbel’s Canon, *The Blue Danube* or *Swan Lake*, there are two arrangements written for beginners, *very easy* and *easy*. If a score is still too hard, Harmonia can make an easier version of it.
 
 ![The library, with a cover, a level and a length for every work](docs/screenshots/readme-library.png)
 
 ### 5. Improve without losing what you learned
 
-After each attempt you see how every bar went and what will help you most now. Harmonia uses that to build each day's session and to adjust the tempo.
+After each attempt you see how every bar went, a mark of up to five stars, with halves, and what will help you most now. Harmonia uses that to build each day's session and to adjust the tempo.
 
 - **Timely review.** The bars you missed come back the next day, and the pieces you have mastered return before you forget them.
 - **Then and now.** Hear your first time and your latest on the same piece, and notice the difference.
@@ -165,7 +169,7 @@ Click the name in the middle of the top bar to add **profiles**, each with a nam
 
 Import MusicXML, MXL and MIDI files and practise them like any other piece. Harmonia can also read **PDFs and photos of printed scores** on your computer, after a one-time download of 87 MB. Check the result before you play, above all with dense music or a crooked photo.
 
-The library contains only music in the public domain or released as CC0, so modern songs and film music are not included. If you have your own file, import it and everything works the same.
+The library contains scores in the public domain or released as CC0, and easy arrangements of public-domain music written for Harmonia, so modern songs and film music are not included. If you have your own file, import it and everything works the same.
 
 ### 10. Add AI, if you want it
 
@@ -178,7 +182,7 @@ You choose the model: one on your own computer or an external provider with your
 <table>
   <tr>
     <td width="33%"><img src="docs/screenshots/readme-home.png" alt="Home: the streak, the next step, last week and today's session"><br><sub>Today’s session</sub></td>
-    <td width="33%"><img src="docs/screenshots/readme-lesson.png" alt="A lesson that shows F, G, A and B around the three black keys"><br><sub>A lesson, step by step</sub></td>
+    <td width="33%"><img src="docs/screenshots/readme-lesson.png" alt="A lesson with both hands drawn and a number on each finger, from 1 to 5"><br><sub>A lesson, step by step</sub></td>
     <td width="33%"><img src="docs/screenshots/readme-exercises.png" alt="The twelve kinds of exercise, with a question about finding a key"><br><sub>Exercises</sub></td>
   </tr>
   <tr>
@@ -187,7 +191,7 @@ You choose the model: one on your own computer or an external provider with your
     <td width="33%"><img src="docs/screenshots/readme-result.png" alt="The result of a pass, bar by bar, with the first and the latest time"><br><sub>Result, bar by bar</sub></td>
   </tr>
   <tr>
-    <td width="33%"><img src="docs/screenshots/readme-skills.png" alt="Strong and weak points, the level over time and the repertoire"><br><sub>Strong and weak points</sub></td>
+    <td width="33%"><img src="docs/screenshots/readme-skills.png" alt="Strong and weak points, the level over time and the songs you can play"><br><sub>Strong and weak points</sub></td>
     <td width="33%"><img src="docs/screenshots/readme-piano.png" alt="Piano settings: connection, channels, microphone and latency"><br><sub>Your piano</sub></td>
     <td width="33%"><img src="docs/screenshots/readme-tutor.png" alt="The optional AI tutor, set to work on reading the left hand"><br><sub>Optional AI tutor</sub></td>
   </tr>

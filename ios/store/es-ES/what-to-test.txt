@@ -1,9 +1,9 @@
-Compilación 2. Corrige lo que falló en la primera:
+Versión 0.8.0. El curso se ha rehecho desde la primera nota. Lo que más nos ayuda:
 
-• Tu piano por USB. La app elegía una conexión de red en vez de tu piano. Enchúfalo encendido: ¿sale su nombre en Ajustes > Piano?
-• El sonido. Prueba Teclado, Móvil y Ambos en Ajustes > Sonido. Con Móvil, el piano debe quedarse callado y sonar solo el dispositivo.
-• Las pantallas, en vertical y en horizontal. ¿Se corta algo?
-• Conectar con Harmonia en tu Mac o PC desde el principio, sin repetir las preguntas. Los dos en la misma wifi.
-• El botón de sincronizar, arriba. El del ordenador llega con la próxima versión de escritorio.
+• El curso. ¿Te pierdes o te aburres en algún momento? ¿Se pide algo que nadie ha explicado? Dinos en qué lección.
+• Las canciones al final de los bloques de la primera etapa, y «Canciones que ya sé tocar», en Curso y en Progreso.
+• Los arreglos fáciles de 34 clásicas, en la Biblioteca como «Muy fácil» y «Fácil». ¿Alguno suena mal o soso?
+• La voz, con el piano por cable. En Ajustes > Sonido, pulsa «Probar la voz»: ¿sale por el dispositivo o por el piano?
+• Tu piano. ¿Llegan todas las notas? ¿Las correctas salen en verde?
 
 Dinos, por favor, tu dispositivo y el modelo de tu piano.

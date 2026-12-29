@@ -3,13 +3,16 @@ Aprende piano a tu ritmo, desde tu primera canción hasta las grandes obras.
 Nodus Harmonia escucha tu piano y te dice cómo vas, nota a nota. Conecta un piano digital por USB o Bluetooth, usa el micrófono con uno acústico o toca en la pantalla.
 
 EMPIEZA DESDE CERO
-En la primera lección ya tocas una melodía que conoces. A partir de ahí, 277 lecciones cortas en cinco etapas te llevan desde encontrar una tecla hasta preparar obras de Chopin y Liszt. No hace falta saber leer música.
+En la primera lección ya tocas una melodía que conoces. A partir de ahí, 489 lecciones cortas en cinco etapas te llevan desde encontrar una tecla hasta preparar obras de Chopin y Liszt. Las notas nuevas llegan poco a poco, y las teclas iluminadas y los números de los dedos desaparecen a medida que aprendes a leer la partitura. No hace falta saber leer música.
+
+CANCIONES DESDE EL PRINCIPIO
+Casi todos los bloques de la primera etapa acaban con una canción: la escuchas, tocas una mano, luego la otra y después las dos. Las que terminas se quedan en «Canciones que ya sé tocar».
 
 APRENDE UNA PIEZA PASO A PASO
 Cada pieza se puede preparar por fragmentos cortos: escuchas, tocas una mano, luego la otra, las juntas, subes el tempo y acabas tocándola sin ayudas. La página de la pieza recuerda por dónde vas.
 
 UNA BIBLIOTECA DENTRO DE LA APP
-1.154 obras en 1.679 versiones, desde canciones infantiles y villancicos hasta Bach, Beethoven y Joplin. Filtra por nivel, estilo, duración o técnica, e importa tus propios archivos MusicXML y MIDI.
+1.154 obras en 1.757 versiones, desde canciones infantiles y villancicos hasta Bach, Beethoven y Joplin. 34 clásicas famosas tienen dos arreglos fáciles para principiantes. Filtra por nivel, estilo, duración o técnica, e importa tus propios archivos MusicXML y MIDI.
 
 TOCA Y MIRA CÓMO HA IDO
 Sigue la partitura, las notas que caen o ambas. La app te espera, o mantiene el tempo y mide notas, ritmo, duración, legato, staccato y pedal. Después te propone lo que conviene repetir.
