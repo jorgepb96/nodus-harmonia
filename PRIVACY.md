@@ -2,6 +2,8 @@
 
 *English below.*
 
+La política completa está en [nodusresearch.com/harmonia/privacy](https://nodusresearch.com/harmonia/privacy/) (en inglés). Este es su resumen.
+
 Nodus Harmonia no tiene cuentas, publicidad, analítica ni telemetría. Lo que tocas se queda en tus dispositivos.
 
 - **Tus datos.** El progreso, las rachas, los favoritos, los ajustes y las partituras que importas se guardan en una base SQLite en la carpeta de datos de la aplicación. Se pueden guardar en una copia, restaurar y borrar en Ajustes › Tus datos. La copia es un archivo que eliges tú y no se envía a ningún sitio.
@@ -17,6 +19,8 @@ Nodus Harmonia no tiene cuentas, publicidad, analítica ni telemetría. Lo que t
 - **Enlaces.** Los créditos, las donaciones (PayPal, Ko-fi) y las redes se abren en tu navegador solo cuando los pulsas.
 
 # Privacy
+
+The full policy is at [nodusresearch.com/harmonia/privacy](https://nodusresearch.com/harmonia/privacy/). This is its summary.
 
 Nodus Harmonia has no accounts, advertising, analytics or telemetry. What you play stays on your devices.
 
