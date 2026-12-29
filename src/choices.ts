@@ -12,13 +12,13 @@ export const optionOf = (midi: number) => WHITE.indexOf(midi % 12);
 /** What was still being played when the question came up is not an answer. */
 const CALM = 400;
 /** `question` changes with each question. Gives what to write on each option while there is a piano. */
-export function useChoiceKeys(question: unknown, n: number, open: boolean, choose: (i: number) => void, calm = CALM) {
-  const { settings } = useApp(), lang = useLanguage(), piano = Boolean(useMidi().input), ear = useMic().on, now = useRef(choose), since = useRef(0); now.current = choose;
+export function useChoiceKeys(question: unknown, n: number, open: boolean, choose: (i: number) => void, calm = CALM, /** The options are notes: each one is answered with its own key. */ pcs?: number[]) {
+  const { settings } = useApp(), lang = useLanguage(), piano = Boolean(useMidi().input), ear = useMic().on, now = useRef(choose), own = useRef(pcs), since = useRef(0); now.current = choose; own.current = pcs;
   useEffect(() => { since.current = performance.now(); }, [question]);
   useEffect(() => {
     if (!open) return;
     // On the drawn keyboard one looks and listens; the options themselves are there to be touched.
-    return keys.on((e) => { const i = optionOf(e.midi); if (e.type !== "on" || (e.source === "screen" && !e.typed) || i < 0 || i >= n || performance.now() - since.current < calm || document.querySelector("dialog[open]")) return; now.current(i); });
+    return keys.on((e) => { const i = own.current ? own.current.indexOf(e.midi % 12) : optionOf(e.midi); if (e.type !== "on" || (e.source === "screen" && !e.typed) || i < 0 || i >= n || performance.now() - since.current < calm || document.querySelector("dialog[open]")) return; now.current(i); });
   }, [open, n, calm]);
-  return (i: number) => ((piano || ear) && i < WHITE.length ? noteName(60 + WHITE[i], lang, settings.notes) : undefined);
+  return (i: number) => ((piano || ear) && !pcs && i < WHITE.length ? noteName(60 + WHITE[i], lang, settings.notes) : undefined);
 }

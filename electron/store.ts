@@ -13,9 +13,9 @@ import type { SightEntry } from "../src/engine/sight";
 import { inTime, RHYTHM_TO_MASTER } from "../src/engine/tolerance.ts";
 import { GOOD_STARS } from "../shared/stars.ts";
 
-const SCHEMA = 7;
+const SCHEMA = 8;
 /** Every lesson of the course; a test keeps it in step. */
-export const WHOLE_COURSE = 277;
+export const WHOLE_COURSE = 489;
 const DDL = `
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 CREATE TABLE pieces(piece TEXT PRIMARY KEY, favourite INTEGER NOT NULL DEFAULT 0, best REAL NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0,
@@ -35,6 +35,8 @@ const STEPS: Record<number, string> = {
   6: TABLES,
   // Marks on the scores, and performances kept to be heard again.
   7: PENCIL,
+  // Half stars. `stars` stays whole, for what asks for four or five and for devices with an earlier version.
+  8: `ALTER TABLE pieces ADD COLUMN mark REAL NOT NULL DEFAULT 0;`,
   // From three stars to five. A piece keeps its best mark, so it can be told exactly; the rest is carried over.
   5: `
 UPDATE pieces SET stars=max(CASE stars WHEN 3 THEN 5 WHEN 2 THEN 4 ELSE 2 END, CASE WHEN best>=93 THEN 5 WHEN best>=80 THEN 4 WHEN best>=70 THEN 3 ELSE 2 END) WHERE stars>0;
@@ -98,7 +100,7 @@ export class Store {
   }
   progress(): Progress {
     return {
-      pieces: (this.q("SELECT * FROM pieces").all() as Record<string, unknown>[]).map((r) => ({ ...r, favourite: Boolean(r.favourite) })) as unknown as Progress["pieces"],
+      pieces: (this.q("SELECT * FROM pieces").all() as Record<string, unknown>[]).map((r) => ({ ...r, stars: Math.max(Number(r.stars), Number(r.mark)), favourite: Boolean(r.favourite) })) as unknown as Progress["pieces"],
       lessons: this.q("SELECT * FROM lessons").all() as unknown as Progress["lessons"],
       theory: this.q("SELECT * FROM theory ORDER BY at").all() as unknown as Progress["theory"],
       exercises: this.q("SELECT * FROM exercises").all() as unknown as ExerciseStat[],
@@ -190,9 +192,9 @@ export class Store {
     this.tx(() => {
       const at = this.now();
       this.q("INSERT INTO sessions(piece,at,result) VALUES(?,?,?)").run(piece, at, JSON.stringify(r));
-      this.q(`INSERT INTO pieces(piece,best,stars,plays,seconds,last,speed) VALUES(?,?,?,1,?,?,?)
-        ON CONFLICT(piece) DO UPDATE SET best=max(best,excluded.best), stars=max(stars,excluded.stars), plays=plays+1, seconds=seconds+excluded.seconds, last=excluded.last, speed=excluded.speed`)
-        .run(piece, r.stars ? r.score : 0, r.stars, Math.round(r.seconds), at, r.speed);
+      this.q(`INSERT INTO pieces(piece,best,stars,mark,plays,seconds,last,speed) VALUES(?,?,?,?,1,?,?,?)
+        ON CONFLICT(piece) DO UPDATE SET best=max(best,excluded.best), stars=max(stars,excluded.stars), mark=max(mark,excluded.mark), plays=plays+1, seconds=seconds+excluded.seconds, last=excluded.last, speed=excluded.speed`)
+        .run(piece, r.stars ? r.score : 0, Math.floor(r.stars), r.stars, Math.round(r.seconds), at, r.speed);
       if (r.whole) {
         // Studies come round by themselves in the warm-up.
         const old = this.q("SELECT * FROM reviews WHERE piece=?").get(piece) as unknown as Review | undefined, next = piece.startsWith("st.") ? undefined : reviewed(old, piece, inTime(r, RHYTHM_TO_MASTER) ? r.stars : Math.min(r.stars, GOOD_STARS), at, r.mode === "wait");

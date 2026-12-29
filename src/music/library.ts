@@ -9,6 +9,8 @@ export type Genre = "classic" | "xmas" | "folk" | "kids" | "spiritual" | "anthem
 export interface Version extends PieceFacts {
   /** Worked out by the app from another version, whose id this is. */
   easierOf?: string;
+  /** Written for the app: a song of the course, or a classic at its very easiest or a step above. */
+  own?: "song" | "very" | "easy";
   title: string; by: string; url: string; license: string; arranger: string; size: number;
   bars: number; notes: number; key: number; bpm: number; beats: number; unit: number; low: number; high: number;
 }

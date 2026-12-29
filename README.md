@@ -15,7 +15,7 @@
 
 Nodus Harmonia is a free, open-source desktop application developed by Jorge Pérez Burgueño for learning the piano. It takes you from your first note to whole pieces: you play, the app listens, marks what you got right on the score and tells you what to work on next.
 
-Everything is included: a course of 277 lessons, a complete section on music theory, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
+Everything is included: a course of 489 lessons, a complete section on music theory, exercises, technique and a library of 1,154 works. There is no subscription, no account and no advertising, and it works offline. Your progress stays on your computer. Harmonia is part of the [Nodus](https://github.com/jorgepb96/nodus-research) family and works on its own.
 
 The interface is available in Spanish, English, French and Portuguese. You choose it on the first screen and can change it in Settings.
 
@@ -65,7 +65,7 @@ Harmonia checks for new versions and installs them when you choose to. Every ver
 
 ### 1. Learn from zero
 
-In your first lesson you play a tune you already know: the *Ode to Joy*. From there, 277 short lessons take you as far as you want to go, in five stages:
+In your first lesson you play a tune you already know: the *Ode to Joy*. From there, 489 short lessons take you as far as you want to go, in five stages:
 
 | Stage | What you learn | It ends with |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ Follow the traditional score, falling notes or both. Notes turn green when you g
 
 ### 4. Find something you like to play
 
-The library brings 1,154 works in 1,679 versions, from nursery rhymes and Christmas carols to Bach, Chopin and Joplin. They are all inside the app, ready to play. Listen to a preview, filter by level, length, technique or hands, and keep your favourites in collections.
+The library brings 1,154 works in 1,757 versions, from nursery rhymes and Christmas carols to Bach, Chopin and Joplin. They are all inside the app, ready to play. Listen to a preview, filter by level, length, technique or hands, and keep your favourites in collections.
 
 If you are just starting, three short collections show you where to begin: *My first ten pieces*, *First pieces for both hands* and *Learn chords by accompanying*.
 

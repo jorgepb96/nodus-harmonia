@@ -1,6 +1,6 @@
 # Repertorio
 
-1.154 obras en 1.679 versiones (diciembre de 2026): 839 clásicas, 121 populares, 55 de Navidad, 48 infantiles, 47 del mundo, 22 himnos, 20 espirituales y 2 de ragtime. Hay 284 obras con más de una versión y 343 con alguna de nivel 1 o 2.
+1.154 obras en 1.757 versiones (diciembre de 2026): 839 clásicas, 121 populares, 55 de Navidad, 48 infantiles, 47 del mundo, 22 himnos, 20 espirituales y 2 de ragtime. Hay 297 obras con más de una versión y 373 con alguna de nivel 1 o 2.
 
 Parte de lo popular es solo la melodía, para una mano: 223 obras. La app lo indica en cada versión.
 
@@ -25,6 +25,19 @@ Del 1 al 10, calculados con notas por segundo, extensión, acordes, saltos, inde
 ## Versiones más fáciles y estudios
 
 No forman parte de esta biblioteca. Las versiones fáciles las saca la app de una partitura que el usuario elige (`src/music/simplify.ts`), con su melodía y su bajo, y se indican como simplificación automática. Los estudios de Técnica los escribe la app (`src/music/studies.ts`).
+
+## Arreglos fáciles propios
+
+78 versiones son arreglos escritos para Nodus Harmonia: las canciones de la primera etapa y 34 clásicas en dos grados, «muy fácil» y «fácil». Llevan `own` en el catálogo y su identificador empieza por `nh-`. No son partituras de dominio público: tienen la licencia de la app. La melodía es la de la obra; la mano izquierda se escribe a partir de un acorde por compás.
+
+Todas miden 1 o 2 en la escala de la app; la medida no baja de 2 en casi ninguna pieza a dos manos, así que los dos grados se distinguen por el nombre. El script compara cada melodía con las partituras de la misma obra. Nadie ha revisado de oído cómo suenan.
+
+```bash
+node scripts/library/easy.mjs --check   # mide y compara, sin escribir
+node scripts/library/easy.mjs           # escribe las partituras y el catálogo
+```
+
+Los datos están en `src/music/songs.ts` y `scripts/library/easy.ts`.
 
 ## Ejemplos del compositor
 

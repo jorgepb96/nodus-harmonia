@@ -59,13 +59,13 @@ export function StaffFigure({ example, label, small, tight }: { example: Example
   return <div className={`staff-figure ${tight ? "tight" : ""}`} style={tight ? undefined : { maxWidth: width }} role="img" aria-label={label} data-ready={got !== null}>{failed ? <p>{t("No se pudo dibujar este ejemplo.", "This example could not be drawn.")}</p> : <div ref={ref} className="sheet" />}</div>;
 }
 /** A short passage to play, judged exactly like a piece. */
-export function PlayStaff({ example, mode, guide, hands, goal = 70, first, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; hands?: ("R" | "L")[]; goal?: number; /** It is heard once by itself before playing. */ first?: boolean; onDone: (r: PracticeResult, ok: boolean) => void }) {
+export function PlayStaff({ example, mode, guide, eyes, hands, goal = 70, first, onDone }: { example: Example; mode: "wait" | "tempo" | "tap"; guide?: boolean; /** Nothing lights up on the keys unless it is needed. */ eyes?: boolean; hands?: ("R" | "L")[]; goal?: number; /** It is heard once by itself before playing. */ first?: boolean; onDone: (r: PracticeResult, ok: boolean) => void }) {
   const t = useT(), { settings } = useApp(), [card, room] = useRoom<HTMLDivElement>(), width = HANDHELD && room && room < 560 ? Math.max(440, Math.round(room / 15.6) * 20) : 860, { got, failed } = useExample(example, width, rangeFor(settings, "")), sheet = useRef<Sheet | null>(null), board = useRef<KeyboardHandle>(null), [last, setLast] = useState<PracticeResult | null>(null), [passed, setPassed] = useState(false), tune = useTune(example);
   const notes = got?.model.notes.length ? got.model.notes.map((n) => n.midi) : [example.r, example.l].flatMap((s) => (s ? parse(s).flatMap((e) => e.midi) : [])), [low, high] = fitRange(Math.min(...notes), Math.max(...notes)), tap = mode === "tap";
   // Not one key in the whole passage, with a piano there: more likely that it is not heard than that nobody played.
   const piano = Boolean(useMidi().input), pressed = useRef(0), [deaf, setDeaf] = useState(false);
   const judged = (r: PracticeResult) => { if (mode !== "wait" && piano && !pressed.current) { setDeaf(true); p.wipe(); void lookForPianos(); return; } const ok = tap ? 100 * (r.hit / Math.max(1, r.total + r.wrong)) >= goal : mode === "wait" ? true : r.accuracy >= goal; setLast(r); setPassed(ok); onDone(r, ok); };
-  const help = useHelp(), p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r, hearing: (m) => following.at(tune, m) }, { onPass: judged, onJudge: (e) => { if (mode !== "wait") return; help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); } }, tap);
+  const [lost, setLost] = useState(false), slips = useRef(0), help = useHelp(), p = usePractice(got?.model ?? null, { mode: mode === "wait" ? "wait" : "tempo", hands: hands ?? ["R", "L"], speed: 1, range: null, loop: false, countIn: true, adaptive: false, accompany: true, metronome: mode !== "wait" }, { sheet, board, left: !example.r, dim: eyes && !lost, hearing: (m) => following.at(tune, m) }, { onPass: judged, onJudge: (e) => { if (mode !== "wait") return; if (eyes) { if (e.state === "wrong") { if (++slips.current >= 2) setLost(true); } else { slips.current = 0; setLost(false); } } help(e.state === "wrong" ? e.midi : null, p.session.current?.next.map((n) => n.midi)); } }, tap);
   // On a phone or a tablet the passage takes the room there is, without its margins: whole if it can still be read, or else line by line, each one whole.
   const model = got?.model;
   useLayoutEffect(() => {
@@ -99,7 +99,7 @@ export function PlayStaff({ example, mode, guide, hands, goal = 70, first, onDon
         {mode === "wait" ? <Button className="quiet" aria-label={t("Empezar otra vez", "Start again")} title={t("Empezar otra vez", "Start again")} onClick={() => { p.reset(); setLast(null); void start(); }}><RotateCcw size={17} /><span>{t("Empezar otra vez", "Start again")}</span></Button>
           : live.running ? <Button onClick={() => p.reset()}><Square size={15} fill="currentColor" />{t("Parar", "Stop")}</Button> : <Button primary title={t("O toca cualquier tecla del piano", "Or play any key on the piano")} onClick={begin}><Play size={17} fill="currentColor" />{last ? t("Otra vez", "Again") : t("Empezar", "Start")}</Button>}
       </div>
-      <Board ref={board} low={low} high={high} need={notes} height={settings.showNames ? 168 : 160} names={guide || settings.showNames ? "all" : "none"} style={settings.notes} />
+      <Board ref={board} low={low} high={high} need={notes} height={settings.showNames ? 168 : 160} names={!eyes && (guide || settings.showNames) ? "all" : "none"} style={settings.notes} />
     </div>
   );
 }

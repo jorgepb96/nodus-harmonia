@@ -13,6 +13,8 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayer
   private var joined: Set<MIDIEndpointRef> = []
   private var started = false
   private var player: AVAudioPlayer?, spoken: CheckedContinuation<Bool, Never>?
+  /// Which reading is the latest, for one that is cut short before it starts.
+  private var turns = 0
   private var speaker = false, forced = false, watching = false
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
@@ -24,6 +26,9 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayer
       return (true, nil)
     case "speaker": speaker = x["on"] as? Bool == true; watch(); route(); return (true, nil)
     case "speak": return (await speak(x["path"] as? String ?? "", rate: x["rate"] as? Double ?? 1, volume: x["volume"] as? Double ?? 1), nil)
+    case "way":
+      let ports = AVAudioSession.sharedInstance().currentRoute.outputs
+      return (["name": ports.map(\.portName).joined(separator: ", "), "piano": onPiano], nil)
     case "hush": hush(); return (true, nil)
     case "bluetooth": bluetooth(x["done"] as? String ?? "OK"); return (true, nil)
     case "awake": UIApplication.shared.isIdleTimerDisabled = x["on"] as? Bool == true; return (true, nil)
@@ -109,8 +114,15 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayer
   private func speak(_ path: String, rate: Double, volume: Double) async -> Bool {
     hush()
     guard forced || onPiano, let file = Files.local(path), let p = try? AVAudioPlayer(contentsOf: file) else { return false }
-    let session = AVAudioSession.sharedInstance()
+    turns += 1
+    let turn = turns, session = AVAudioSession.sharedInstance()
     if speaker { route() } else { try? session.setCategory(.playback, options: [.mixWithOthers]); try? session.setActive(true) }
+    // The change of way takes a moment: until then the first words would still go to the piano.
+    if speaker, onPiano {
+      for _ in 0..<6 where onPiano { try? await Task.sleep(for: .milliseconds(80)) }
+      if onPiano { route() }
+    }
+    guard turn == turns else { return true }
     p.enableRate = true
     p.rate = Float(min(max(rate, 0.5), 2))
     p.delegate = self
@@ -123,7 +135,7 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayer
       if !p.play() { finished(false) }
     }
   }
-  private func hush() { player?.stop(); finished(true) }
+  private func hush() { turns += 1; player?.stop(); finished(true) }
   private func finished(_ ok: Bool) { player = nil; let k = spoken; spoken = nil; k?.resume(returning: ok) }
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
     let which = ObjectIdentifier(player)
@@ -136,8 +148,8 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayer
     let names = Set(destinations.flatMap { [text($0, kMIDIPropertyDisplayName), text($0, kMIDIPropertyModel)] }).subtracting([""])
     // The two halves of the same piano do not always have the same name, so with a piano there any sound card on the cable is taken for it, unless it says that it goes on the head.
     let ears = ["headphone", "headset", "earphone", "earpod", "airpod", "buds"]
-    let isPiano = { [self] (port: AVAudioSessionPortDescription) in port.portType == .usbAudio && (!ears.contains { port.portName.lowercased().contains($0) } || names.contains { port.portName.contains($0) || $0.contains(port.portName) } || pianos.contains { !$0.isDisjoint(with: words(port.portName)) }) }
-    return !destinations.isEmpty && session.currentRoute.outputs.contains(where: isPiano)
+    let isPiano = { [self] (port: AVAudioSessionPortDescription) in [.usbAudio, .lineOut].contains(port.portType) && (!ears.contains { port.portName.lowercased().contains($0) } || names.contains { port.portName.contains($0) || $0.contains(port.portName) } || pianos.contains { !$0.isDisjoint(with: words(port.portName)) }) }
+    return !(destinations.isEmpty && sources.isEmpty) && session.currentRoute.outputs.contains(where: isPiano)
   }
 
   /// Brings what this app plays back to this device's own speaker when the person wants it here; with headphones or any other way out, nothing is touched.
@@ -147,12 +159,18 @@ final class MidiBridge: NSObject, WKScriptMessageHandlerWithReply, AVAudioPlayer
       do {
         if !forced || session.category != .playAndRecord { try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .mixWithOthers]) }
         try session.setActive(true)
-        try session.overrideOutputAudioPort(.speaker)
         forced = true
+        try session.overrideOutputAudioPort(.speaker)
+        // A piano that also brings sound in may hold on to the way out: the microphone of this device and its speaker go together.
+        if onPiano, let own = session.availableInputs?.first(where: { $0.portType == .builtInMic }) {
+          try session.setPreferredInput(own)
+          try session.overrideOutputAudioPort(.speaker)
+        }
       } catch { /* It keeps sounding through the piano. */ }
-    } else if forced, !speaker || destinations.isEmpty { // Not by its inputs: many pianos have none.
+    } else if forced, !speaker || (destinations.isEmpty && sources.isEmpty) { // Not by its inputs: many pianos have none.
       forced = false
       try? session.overrideOutputAudioPort(.none)
+      try? session.setPreferredInput(nil)
       try? session.setCategory(.playback, options: [.mixWithOthers])
       try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }

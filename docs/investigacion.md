@@ -11,6 +11,8 @@ Consultado el 24 de diciembre de 2026: las páginas públicas de Flowkey y Simpl
 
 No se ha copiado código, material ni identidad de ninguno.
 
+El orden del curso desde cero y sus fuentes están en [progresión](progresion.md).
+
 ## Técnica y lectura en Flowkey y Simply Piano
 
 Según sus páginas y reseñas publicadas, sin entrar en las apps de pago:

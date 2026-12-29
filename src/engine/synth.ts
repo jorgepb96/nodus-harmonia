@@ -22,6 +22,14 @@ export class Synth implements AudioOut {
   private volumes: Record<Bus, number> = { performance: 1, accompaniment: 1, metronome: 1, voice: 1 };
   /** What this clock had already run before the sound had to be started afresh. */
   private before = 0;
+  /** Asleep because nothing needed it: whoever asks for the time or plays something wakes it up. */
+  private resting = false; private asked = 0; private speaking = 0;
+  /** Something is about to sound. */
+  onSound: (() => void) | null = null;
+  /** Something sounds, or somebody is following the clock. */
+  get busy() { return this.voices.size > 0 || this.speaking > 0 || performance.now() - this.asked < 3000; }
+  /** Lets go of the sound of the device, so that the system does not take the app for one that is playing. */
+  rest() { this.resting = true; void this.ctx.suspend().catch(() => {}); }
   private buffers = new Map<string, AudioBuffer>();
   private voices = new Set<Voice>();
   private held = new Map<number, Voice>();
@@ -50,7 +58,8 @@ export class Synth implements AudioOut {
    * On iPhone and iPad, when the way out changes (a piano is plugged in, a call comes in) the sound may stop for good
    * while it still says that it is running. The clock tells: if it does not move, it is opened again.
    */
-  async mend(ms = 300) {
+  async mend(ms = 300, wake = false) {
+    if (this.resting && !wake) return false; this.resting = false;
     const { ctx } = this, was = ctx.currentTime;
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
     await new Promise((ok) => setTimeout(ok, ms));
@@ -72,9 +81,9 @@ export class Synth implements AudioOut {
     })());
   }
   get loaded() { return this.buffers.size; }
-  now() { return this.before + this.ctx.currentTime; }
+  now() { this.asked = performance.now(); if (this.resting) void this.resume(); return this.before + this.ctx.currentTime; }
   /** Never waits for long: an interrupted sound may take forever to answer. */
-  async resume() { if (this.ctx.state !== "running") await Promise.race([this.ctx.resume(), new Promise<void>((ok) => setTimeout(ok, 1000))]); }
+  async resume() { this.resting = false; if (this.ctx.state !== "running") await Promise.race([this.ctx.resume(), new Promise<void>((ok) => setTimeout(ok, 1000))]); }
   /** What the sound card adds, in milliseconds. */
   get latencyMs() { return Math.round(1000 * ((this.ctx.baseLatency || 0) + (this.ctx.outputLatency || 0))); }
 
@@ -83,6 +92,7 @@ export class Synth implements AudioOut {
     const root = ROOTS.reduce((a, b) => (Math.abs(b - midi) < Math.abs(a - midi) ? b : a));
     const buffer = this.buffers.get(`${layer.v}:${root}`) ?? this.buffers.get(`10:${root}`);
     if (!buffer) return null;
+    this.onSound?.();
     if (this.voices.size >= MAX_VOICES) { const old = [...this.voices].sort((a, b) => Number(a.live) - Number(b.live) || a.start - b.start)[0]; this.kill(old, this.ctx.currentTime); }
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
     src.buffer = buffer; src.playbackRate.value = 2 ** ((midi - root) / 12);
@@ -127,10 +137,11 @@ export class Synth implements AudioOut {
   speak(whole: AudioBuffer, rate = 1) {
     let buffer = whole; if (rate !== 1) { const x = stretch(whole.getChannelData(0), rate, whole.sampleRate); buffer = this.ctx.createBuffer(1, x.length, whole.sampleRate); buffer.copyToChannel(x, 0); }
     const src = this.ctx.createBufferSource(), gain = this.ctx.createGain(), { ctx } = this; src.buffer = buffer; src.connect(gain).connect(this.buses.voice);
-    let over = () => {}; const ended = new Promise<void>((ok) => { const id = setTimeout(ok, buffer.duration * 1000 + 1500); over = () => { clearTimeout(id); ok(); }; }); src.onended = () => { gain.disconnect(); over(); }; src.start();
+    let over = () => {}; const ended = new Promise<void>((ok) => { const id = setTimeout(ok, buffer.duration * 1000 + 1500); over = () => { clearTimeout(id); ok(); }; }); src.onended = () => { gain.disconnect(); over(); }; src.start(); this.onSound?.(); this.speaking++; void ended.then(() => { this.speaking--; });
     return { ended, stop: () => { gain.gain.setTargetAtTime(0, ctx.currentTime, 0.02); try { src.stop(ctx.currentTime + 0.1); } catch { /* it had ended */ } over(); } };
   }
   click(at: number, strong: boolean) {
+    this.onSound?.();
     const o = this.ctx.createOscillator(), g = this.ctx.createGain(), t = Math.max(at - this.before, this.ctx.currentTime);
     o.type = "triangle"; o.frequency.setValueAtTime(strong ? 1760 : 1175, t);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(strong ? 0.7 : 0.42, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);

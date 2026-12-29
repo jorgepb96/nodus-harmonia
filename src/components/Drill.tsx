@@ -6,6 +6,7 @@ import { chordQuestion, type ChordId } from "../music/chords";
 import { answerKey, judgeRhythm, makeQuestion, START_ANSWER, type ExerciseType, type KeyAnswer, type Level, type Question } from "../music/exercises";
 import { cue, FREE, named as nameOf, way } from "../music/coach";
 import type { Text } from "../music/lesson";
+import { cardQuestion, Deck, type Card } from "../music/reading";
 import { noteName } from "../music/theory";
 import { mayInterrupt, useTell, voice } from "../voice";
 import { useApp } from "../state";
@@ -19,12 +20,12 @@ import { Button } from "./ui";
 /** The keys that would be right now. */
 const wantedOf = (q: Question, a: KeyAnswer): number[] => (q.pc !== undefined ? [0, 1, 2, 3, 4, 5, 6, 7, 8].map((o) => 12 * o + 12 + q.pc!).filter((m) => m > 35 && m < 97) : q.key !== undefined ? [q.key] : q.seq ? [q.seq[a.hits.length]].filter((m) => m !== undefined) : (q.set ?? []).filter((m) => !a.hits.some((h) => (q.loose ? (h - m) % 12 === 0 : h === m))).flatMap((m) => (q.loose ? [m - 12, m, m + 12] : [m])));
 /** A run of questions of one kind; the same component for the course and the gym. A question stays until it is answered well, and counts as right only at the first try. */
-export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer }: { type: ExerciseType | "symbol"; level: Level; n: number; /** Only these chords, and only on these roots. */ kinds?: ChordId[]; roots?: string[]; /** Prepared beforehand, in this order; otherwise they are drawn as they are needed. */ questions?: Question[]; onEnd: (right: number) => void; onAnswer?: (right: boolean) => void }) {
-  const t = useT(), lang = useLanguage(), { settings, active } = useApp(), draw = useRef(() => (kinds ? chordQuestion(type as "chord", level, kinds, roots) : makeQuestion(type as ExerciseType, level))), [q, setQ] = useState<Question>(() => questions?.[0] ?? draw.current()), [log, setLog] = useState<boolean[]>([]);
+export function Drill({ type, level, n, kinds, roots, card, notes: pool, questions, onEnd, onAnswer }: { type: ExerciseType | "symbol"; level: Level; n: number; /** Only these chords, and only on these roots. */ kinds?: ChordId[]; roots?: string[]; /** A run of cards with only these notes. */ card?: Card; notes?: string; /** Prepared beforehand, in this order; otherwise they are drawn as they are needed. */ questions?: Question[]; onEnd: (right: number) => void; onAnswer?: (right: boolean) => void }) {
+  const t = useT(), lang = useLanguage(), { settings, active } = useApp(), among = useRef((pool ?? "").split(" ").filter(Boolean)), deck = useRef<Deck | null>(null), draw = useRef(() => (card && among.current.length ? cardQuestion(card, (deck.current ??= new Deck(among.current)).next(), among.current, type === "bass" ? true : type === "treble" ? false : undefined) : kinds ? chordQuestion(type as "chord", level, kinds, roots) : makeQuestion(type as ExerciseType, level))), [q, setQ] = useState<Question>(() => questions?.[0] ?? draw.current()), [log, setLog] = useState<boolean[]>([]);
   const [a, setA] = useState<KeyAnswer>(START_ANSWER), [picks, setPicks] = useState<number[]>([]), [misses, setMisses] = useState(0), board = useRef<KeyboardHandle>(null), nm = (m: number) => noteName(m, lang, settings.notes);
   const [taps, setTaps] = useState<{ t0: number; on: boolean; beat: number; res: ReturnType<typeof judgeRhythm> | null } | null>(null), hits = useRef<number[]>([]), beatSec = 60 / 76, done = a.done, answered = useRef(false);
   const end = useCallback((right: boolean) => { if (answered.current) return; answered.current = true; setLog((l) => [...l, right]); onAnswer?.(right); }, [onAnswer]);
-  const miss = useCallback(() => { setMisses((x) => x + 1); end(false); }, [end]);
+  const miss = useCallback(() => { setMisses((x) => x + 1); deck.current?.missed(); end(false); }, [end]);
   // What is said of each answer. Of those that come out right one after another, only some aloud.
   const tell = useTell(), [word, setWord] = useState<Text | null>(null), run = useRef(0);
   const well = useCallback((clean: boolean) => { const x = cue(clean ? "right" : "fixed"); setWord(x); if (!clean) run.current = 0; if (!q.set && run.current++ % 3 === 0) tell([x], 300); }, [q, tell]);
@@ -34,9 +35,9 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
   useEffect(() => { board.current?.clear(); const id = q.sound ? setTimeout(hear, 350) : undefined; return () => clearTimeout(id); }, [q, hear]);
   const next = useCallback(() => {
     if (log.length >= n) { onEnd(log.filter(Boolean).length); return; }
-    let x = questions?.[log.length] ?? draw.current(); for (let i = 0; !questions && i < 6 && JSON.stringify(x) === JSON.stringify(q); i++) x = draw.current();
+    let x = questions?.[log.length] ?? draw.current(); for (let i = 0; !questions && !card && i < 6 && JSON.stringify(x) === JSON.stringify(q); i++) x = draw.current();
     answered.current = false; hits.current = []; setWord(null); setTaps(null); setPicks([]); setMisses(0); setA(START_ANSWER); setQ(x);
-  }, [log, n, onEnd, q, questions]);
+  }, [log, n, onEnd, q, questions, card]);
   // A slip in the middle of a scale or a chord is told at the end; the others were already put right.
   const good = done && (a.right || !(q.seq || q.set));
   // Answered well: the next question comes by itself, if they want it so.
@@ -73,8 +74,8 @@ export function Drill({ type, level, n, kinds, roots, questions, onEnd, onAnswer
     };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   });
-  const choose = (i: number) => { if (done || picks.includes(i)) return; active(); setPicks((x) => [...x, i]); if (!q.choices![i].ok) { miss(); slip(cue(q.sound ? "listen" : "no")); return; } well(misses === 0); setA({ ...START_ANSWER, done: true, right: misses === 0 }); if (q.type === "name") playSequence([{ midi: q.note!, at: 0, len: 2 }]); end(misses === 0); };
-  const onKey = useChoiceKeys(q, q.choices?.length ?? 0, Boolean(q.choices) && !done, choose);
+  const choose = (i: number) => { if (done || picks.includes(i)) return; active(); setPicks((x) => [...x, i]); if (!q.choices![i].ok) { miss(); slip(cue(q.sound ? "listen" : "no")); return; } well(misses === 0); setA({ ...START_ANSWER, done: true, right: misses === 0 }); if (q.type === "name" || (q.staff && q.note !== undefined)) playSequence([{ midi: q.note!, at: 0, len: 2 }]); end(misses === 0); };
+  const onKey = useChoiceKeys(q, q.choices?.length ?? 0, Boolean(q.choices) && !done, choose, undefined, q.choices?.every((c) => c.pc !== undefined) ? q.choices.map((c) => c.pc!) : undefined);
   useKeyStart(Boolean(q.rhythm) && !taps?.on && !done, begin, misses ? 1500 : 400);
   const label = (c: NonNullable<Question["choices"]>[number]) => (c.pc !== undefined ? nm(c.pc) : q.type === "quality" ? t(...c.text!).replace(/^./u, (x) => x.toUpperCase()) : t(...c.text!)), fill = (s: string) => s.replace("{n}", q.note !== undefined ? nm(q.note) : "");
   const named = q.staff && misses < 2 ? "" : ` ${t("Busca", "Look for")} ${nm(q.note ?? q.key ?? 60)}.`, right = log.filter(Boolean).length;

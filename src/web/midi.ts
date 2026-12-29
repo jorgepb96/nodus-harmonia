@@ -33,6 +33,8 @@ export const bluetoothPianos = (done: string) => void handler()?.postMessage({ d
 export const throughSpeaker = (on: boolean) => void handler()?.postMessage({ do: "speaker", on }).catch(() => {});
 /** With a piano on a cable, the app around the page reads a recording aloud and tells when it has ended. False if there is no such piano: then the page plays it. */
 export const speakAside = async (path: string, rate: number, volume: number) => { try { return (await handler()?.postMessage({ do: "speak", path, rate, volume })) === true; } catch { return false; } };
+/** The name of what is sounding now, as the system gives it, and whether it is a piano on a cable. */
+export const wayOut = async () => { try { return (await handler()?.postMessage({ do: "way" })) as { name: string; piano: boolean } | undefined; } catch { return undefined; } };
 export const hushAside = () => void handler()?.postMessage({ do: "hush" }).catch(() => {});
 let routed = () => {};
 /** The sound has changed its way out. */

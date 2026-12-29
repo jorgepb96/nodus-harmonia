@@ -166,9 +166,9 @@ export type PlanItem =
   | { kind: "study"; piece: string; minutes: number }
   | { kind: "exercise"; type: string; level: 1 | 2 | 3; skill: Skill; minutes: number };
 /** After how many lessons each kind of exercise makes sense: nobody is asked for what the course has not taught. */
-const TAUGHT: Record<string, number> = { high: 0, find: 7, name: 7, value: 15, rhythm: 15, treble: 24, bass: 24, scale: 54, interval: 62, dict: 62, quality: 68, chord: 68 };
+export const TAUGHT: Record<string, number> = { high: 0, find: 13, name: 13, value: 32, rhythm: 32, treble: 72, bass: 87, scale: 140, interval: 154, dict: 154, quality: 162, chord: 162 };
 /** The course has shown the five fingers by then. */
-export const WARM_UP = 15;
+export const WARM_UP = 28;
 /** Today's session: something new, the weakest skill, the piece in hand. Fills the daily goal. */
 export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks: string[], day: number, study = "", due: { passage?: Trouble; keep?: { piece: string; late: boolean } } = {}): PlanItem[] {
   const out: PlanItem[] = [], weak = weakest(p)[0];
@@ -176,11 +176,11 @@ export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks:
   if (warm) out.push({ kind: "study", piece: study, minutes: 3 });
   if (x.lessonsDone < x.lessonsTotal) out.push({ kind: "lesson", minutes: 5 });
   // Someone who has never played begins with the keys, not with reading, and with two lessons rather than a piece.
-  if (x.experience === "none" && x.lessonsDone < 15 && !x.sessions.length) {
-    const type = x.lessonsDone < 7 ? "high" : day % 2 ? "name" : "find";
+  if (x.experience === "none" && x.lessonsDone < WARM_UP && !x.sessions.length) {
+    const type = x.lessonsDone < TAUGHT.find ? "high" : day % 2 ? "name" : "find";
     out.push({ kind: "exercise", type, level: 1, skill: EXERCISE_SKILL[type], minutes: 3 });
     if (due.passage?.marked) out.push({ kind: "passage", minutes: 3, ...due.passage });
-    if (x.lessonsDone >= 9 && picks[0]) out.push({ kind: "piece", piece: picks[0], minutes: 5 });
+    if (x.lessonsDone >= 19 && picks[0]) out.push({ kind: "piece", piece: picks[0], minutes: 5 });
     return out;
   }
   const known = (t: string) => x.experience !== "none" || (x.reached ?? x.lessonsDone) >= TAUGHT[t];
