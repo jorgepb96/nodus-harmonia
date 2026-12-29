@@ -5161,5 +5161,9 @@
  "All good: each key sends its own note.": "Tout va bien : chaque touche envoie sa note.",
  "The keys of this piano have been put right. If you change its split or its octave, check them again.": "Les touches de ce piano ont été corrigées. Si vous changez le partage ou l’octave, vérifiez-les de nouveau.",
  "Remove the correction": "Retirer la correction",
- "With a piano connected and playing, what arrives from the cable counts, not the microphone.": "Avec un piano connecté et qui joue, c’est ce qui arrive par le câble qui compte, pas le micro."
+ "With a piano connected and playing, what arrives from the cable counts, not the microphone.": "Avec un piano connecté et qui joue, c’est ce qui arrive par le câble qui compte, pas le micro.",
+ "“Check the keys”, in Settings > Piano: if your piano sends another note when you press a key, because of a split keyboard or a changed octave, the app learns which one is which.": "« Vérifier les touches », dans Réglages > Piano : si votre piano envoie une autre note, à cause d’un clavier partagé ou d’une octave changée, l’app apprend laquelle est laquelle.",
+ "If several notes in a row arrive in another octave, the app tells you how to fix it instead of going on marking them wrong.": "Si plusieurs notes de suite arrivent dans une autre octave, l’app vous dit comment le corriger au lieu de continuer à les compter fausses.",
+ "A key with two sounds no longer counts as two notes, and with the piano on a cable the microphone does not interfere.": "Une touche avec deux sons ne compte plus pour deux notes, et avec le piano branché par câble le micro n’interfère plus.",
+ "Syncing several devices at once is quicker and makes no needless calls.": "La synchronisation de plusieurs appareils à la fois est plus rapide et ne fait plus d’appels inutiles."
 }

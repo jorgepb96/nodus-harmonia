@@ -10,6 +10,16 @@ export interface ReleaseNote { version: string; date: string; highlights: Releas
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.8.1",
+    date: "2026-12-29",
+    highlights: [
+      { category: "new", scope: "midi", es: "«Comprobar las teclas», en Ajustes > Piano: si tu piano manda otra nota al tocar una tecla, por tener el teclado dividido o la octava cambiada, la app aprende cuál es cada una.", en: "“Check the keys”, in Settings > Piano: if your piano sends another note when you press a key, because of a split keyboard or a changed octave, the app learns which one is which." },
+      { category: "enhancement", scope: "midi", es: "Si varias notas seguidas llegan en otra octava, la app te dice cómo arreglarlo en vez de seguir marcándolas mal.", en: "If several notes in a row arrive in another octave, the app tells you how to fix it instead of going on marking them wrong." },
+      { category: "fix", scope: "midi", es: "Una tecla con dos sonidos ya no cuenta como dos notas, y con el piano por cable el micrófono no se mezcla.", en: "A key with two sounds no longer counts as two notes, and with the piano on a cable the microphone does not interfere." },
+      { category: "fix", scope: "general", es: "La sincronización con varios dispositivos a la vez es más rápida y no hace llamadas de más.", en: "Syncing several devices at once is quicker and makes no needless calls." },
+    ],
+  },
+  {
     version: "0.8.0",
     date: "2026-12-29",
     highlights: [
