@@ -1,6 +1,6 @@
 # Progresión del curso desde cero
 
-Por qué la primera etapa va en este orden y qué se comprueba. Revisado el 29 de diciembre de 2026. Falta que lo pruebe un profesor de piano con alumnos reales.
+Por qué el curso va en este orden y qué se comprueba. Revisado el 29 de diciembre de 2026. Falta que lo pruebe un profesor de piano con alumnos reales.
 
 ## Qué se ha consultado
 
@@ -63,3 +63,31 @@ Desde «Las dos manos», todo lo que no se presenta con luces se lee de la parti
 - aparece antes de su lección el tempo, las corcheas, el puntillo, el compás de tres, las teclas negras, dos teclas a la vez, la mano izquierda o las dos juntas;
 - una posición pide estirar la mano o cruzar el pulgar antes de enseñarlo;
 - pasan más de ocho lecciones sin repaso, o los ejercicios del día se adelantan al curso.
+
+En el curso entero, falla si:
+
+- después de la primera etapa se pide leer sin luces una nota que nadie ha presentado, también las de líneas suplementarias;
+- se pide tocar una obra larga con algún compás que no se ha trabajado antes;
+- pasan más de tres lecciones seguidas sin nada que leer, tocar o contestar sin luces, o las luces pasan del 55 % de los ejercicios tocados de una etapa;
+- las dos manos hacen una escala antes que cada una por separado, o una obra grande llega antes que su escalón.
+
+# Etapas dos a cinco
+
+## Qué fallaba
+
+- Casi todo se tocaba con luces: 214 ejercicios frente a 21 leídos.
+- Se pedían notas fuera del pentagrama sin haberlas presentado.
+- Los acordes se preguntaban desde las doce teclas a la vez.
+- Cada técnica se presentaba una vez y no volvía; las obras servían para estrenarla, no para afianzarla.
+- En «la obra entera» había compases que ninguna lección había trabajado: 371 en total, 351 de ellos en la quinta etapa.
+
+## Qué se ha hecho
+
+| Etapa | Lecciones antes | Ahora | Lo principal |
+| --- | --- | --- | --- |
+| 2 | 53 | 94 | Módulo de notas fuera del pentagrama, armadura, acordes de seis en seis y primeras obras enteras |
+| 3 | 49 | 76 | Preparación de trinos, voces y terceras; séptimas en más tonos; piezas de Satie, Bach, Chopin, Schubert y Clementi |
+| 4 | 54 | 78 | Abrir la mano, alternar antes de superponer ritmos, colores comparados y piezas antes de «Claro de luna» |
+| 5 | 24 | 49 | Un escalón más fácil antes de cada obra grande y todos sus compases trabajados |
+
+Cada técnica sigue el mismo camino: una mano, las dos, con pulso y dentro de una pieza. Las luces solo presentan: lo último que pide una lección se lee de la partitura.

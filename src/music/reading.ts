@@ -37,3 +37,7 @@ export class Deck {
   }
   missed(note = this.last) { if (this.left.slice(0, 3).includes(note)) return; while (this.left.length < 2 && this.notes.length > 1) this.left.push(...shuffle(this.notes.filter((x) => x !== note && x !== this.left.at(-1)), this.dice)); this.left.splice(2, 0, note); }
 }
+/** The written notes that some lesson presents, in each clef, beyond which nothing is asked for without lights. */
+export const RANGE = { r: ["E3", "C6"], l: ["A1", "F4"] } as const;
+/** Whether an example goes beyond them. Clefs other than the usual ones are taught in their own lessons. */
+export const withFarNotes = (x: { r?: string; l?: string; r2?: string; l2?: string }) => ([["r", x.r], ["r", x.r2], ["l", x.l], ["l", x.l2]] as const).some(([h, line]) => [...(line ?? "").replace(/\{[^}]*\}|\[[^\]]*\]/g, "").matchAll(/[A-G][#b]*\d/g)].some(([n]) => place(n) < place(RANGE[h][0]) || place(n) > place(RANGE[h][1])));
