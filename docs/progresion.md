@@ -91,3 +91,15 @@ En el curso entero, falla si:
 | 5 | 24 | 49 | Un escalón más fácil antes de cada obra grande y todos sus compases trabajados |
 
 Cada técnica sigue el mismo camino: una mano, las dos, con pulso y dentro de una pieza. Las luces solo presentan: lo último que pide una lección se lee de la partitura.
+
+Las obras de las etapas cuatro y cinco que empezaban con las dos manos a la vez pasan antes por cada una (`APART` en `src/music/course.ts`), salvo las que son una sola línea repartida entre las dos.
+
+# Una canción al final de cada bloque
+
+Dieciséis lecciones más, una por bloque de la primera etapa; el primero y el último ya acababan con el Himno de la alegría. Con ellas la etapa tiene 192 lecciones y el curso 489. Están en `src/music/songs.ts`.
+
+- **Siempre los mismos pasos:** escuchar, una mano, la otra, las dos despacio y entera con pulso. Las dos primeras canciones van sin pulso, porque aún no se ha enseñado.
+- **Nada nuevo:** una prueba comprueba que sus notas y sus ritmos ya se han presentado.
+- **Suena a música desde el principio:** mientras solo se usa una mano, la app toca la otra.
+- **Primero la derecha, después la izquierda, por turnos y al final las dos.** «Jingle Bells» vuelve con las dos manos.
+- Al terminarlas quedan en «Canciones que ya sé tocar», en el curso y en el progreso.

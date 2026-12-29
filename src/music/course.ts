@@ -9,8 +9,9 @@ import { FINGERING, LONGER, MOVING } from "./course8.ts";
 import { BEAT, bass, clefs, FINGERS, KEYS, LATER, PAIRS, RHYTHM, STAFF, TOGETHER, TRAVEL, treble } from "./course9.ts";
 import { COLOURS, FAR, FINER, FINGERS2, KEYS2, MELODY, RUNS, SIGNATURE, STYLE2, TRIADS } from "./course10.ts";
 import { BALLADE_BEFORE, BALLADE_CODA, BALLADE_FIRST, BALLADE_MIDDLE, CAMP_BEFORE, CAMP_FIRST, CAMP_MIDDLE, CHOPIN_WALTZ, FANT_BEFORE, FANT_MIDDLE, FAR_MORE, FIVE, FOUR, LIEBE_BEFORE, NOC_BEFORE, NOC_MISSING, OPEN_FIFTHS, OPENING_HAND, REVERIE, REVO_BEFORE, REVO_MIDDLE, THREE, THREE_FOUR, TRAUMEREI, TWO_THREE, WAVES } from "./course11.ts";
+import { SONG_OF } from "./songs.ts";
 import { withFarNotes } from "./reading.ts";
-import type { Lesson, Module, Stage } from "./lesson.ts";
+import { piece, type Lesson, type LessonStep, type Module, type Stage } from "./lesson.ts";
 /** Lessons to be put after others, by their id. */
 const weave = (m: Module, after: Record<string, Lesson[]>): Module => ({ ...m, lessons: m.lessons.flatMap((l) => [l, ...(after[l.id] ?? [])]) });
 const before = (m: Module, id: string, x: Lesson): Module => ({ ...m, lessons: m.lessons.flatMap((l) => (l.id === id ? [x, l] : [l])) });
@@ -24,7 +25,7 @@ const fromScratch = (): Module[] => {
     // In mirror the fingers match, so it goes before a held note and parallel motion.
     weave(move(by("both-hands"), "mirror", "question-answer"), TOGETHER), weave(MOVING, TRAVEL),
     ...[...PART2, ...PART3].filter((m) => m.id !== "reading" && m.id !== "both-hands").map((m) => weave(m.id === "intervals" ? before(m, "seconds-thirds", PAIRS) : m, LATER)),
-  ];
+  ].map((m) => (SONG_OF[m.id] ? { ...m, lessons: [...m.lessons, SONG_OF[m.id]] } : m));
 };
 /** Once both clefs have been read, whatever is not shown with lights is read from the page. */
 const unlit = (all: Module[]): Module[] => { const from = all.findIndex((m) => m.id === "both-hands"); return all.map((m, i) => (i < from ? m : { ...m, lessons: m.lessons.map((l) => ({ ...l, steps: l.steps.map((s) => (s.do === "play" && !s.guide && s.mode !== "tap" ? { ...s, eyes: true } : s)) })) })); };
@@ -52,7 +53,15 @@ const fade = (l: Lesson): Lesson => {
   if (lit.length < 2 || !last || l.steps.some((s) => s.do === "play" && !s.guide && s.mode !== "tap") || withFarNotes(last.staff!)) return l;
   return { ...l, steps: l.steps.map((s) => (s === last ? { ...s, guide: false } as typeof s : s)) };
 };
-const deepen = (m: Module): Module => { const x = ORDER[m.id]?.(m) ?? m; return { ...x, lessons: x.lessons.flatMap((l) => [...(AHEAD[l.id] ?? []), l, ...(NEXT[l.id] ?? [])]).map(fade) }; };
+/** Great works that began with both hands at once: first each one on its own, in the bars where the lesson begins. */
+const APART: Record<string, [from: number, to: number, ...("R" | "L")[]]> = {
+  "flaxen-hair": [1, 10, "R", "L"], raindrop: [1, 12, "R", "L"], consolation: [1, 10, "R", "L"], "liebe-tenor": [1, 12, "R", "L"], polonaise: [1, 12, "R", "L"], "ballade-opening": [1, 7, "R", "L"], "campanella-leaps": [1, 12, "R", "L"], "nocturne-song": [1, 8, "R"], "revo-descent": [1, 8, "R"],
+};
+const apart = (l: Lesson): Lesson => {
+  const x = APART[l.id], i = l.steps.findIndex((s) => s.do === "piece"), s = l.steps[i]; if (!x || s?.do !== "piece") return l;
+  const [from, to, ...hands] = x; return { ...l, steps: [...l.steps.slice(0, i), ...hands.map((h): LessonStep => piece(...(h === "R" ? [["Primero, la derecha", ""], ["First, the right hand", ""]] : [["Ahora, la izquierda", ""], ["Now the left hand", ""]]) as [[string, string], [string, string]], s.work, s.version, [from, to], { hands: [h], mode: "wait" })), ...l.steps.slice(i)] };
+};
+const deepen = (m: Module): Module => { const x = ORDER[m.id]?.(m) ?? m; return { ...x, lessons: x.lessons.flatMap((l) => [...(AHEAD[l.id] ?? []), l, ...(NEXT[l.id] ?? [])]).map(fade).map(apart) }; };
 /** How to move each hand is taught in three places: as soon as both play, with black keys and chords, and over two octaves. */
 export const COURSE: Module[] = unlit([...fromScratch(), ...[...PART4, ...PART5, ...PART6, ...PART7].flatMap((m) =>
   m.id === "finer-rhythm" ? [m, FAR]

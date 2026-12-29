@@ -3,6 +3,7 @@ import { ArrowRight, BookOpen, BookOpenText, Check, CheckCheck, Ear, Gauge, Hand
 import { useLanguage, useT } from "../i18n";
 import { COURSE, LESSON_COUNT, nextLesson, STAGES, stageOf } from "../music/course";
 import { PlateThumb } from "../components/Plate";
+import { Repertoire } from "../components/Repertoire";
 import { KnownLessons } from "../components/KnownLessons";
 import type { LessonKind, Stage } from "../music/lesson";
 import { useTheory } from "../theory/load";
@@ -28,6 +29,7 @@ export function Course({ stage, module }: { stage?: Stage; module?: string }) {
         <div className="course-sum"><strong>{got.size}<small>/{LESSON_COUNT}</small></strong><div className="bar"><i style={{ width: `${(100 * got.size) / LESSON_COUNT}%` }} /></div><Button onClick={() => go({ at: "placement" })} data-testid="placement"><Gauge size={17} />{t("Prueba de nivel", "Level test")}</Button>{!ticks && <Button data-testid="known-edit" onClick={() => setTicks(new Set(progress.lessons.filter((l) => !l.stars).map((l) => l.id)))}><CheckCheck size={17} />{t("Lo que ya sé", "What I know")}</Button>}{next && <Button primary onClick={() => go({ at: "lesson", id: next.id })}>{got.size ? t("Continuar", "Continue") : t("Empezar", "Start")}<ArrowRight size={17} /></Button>}</div></header>
       {ticks ? <section className="stack"><p className="muted">{t("Marca lo que ya sabes y desmarca lo que quieras repasar. Con Mayús pulsada, cambias varias a la vez.", "Tick what you already know and untick what you want to go over. Hold Shift to change several at once.")}</p><KnownLessons known={ticks} done={new Set(progress.lessons.filter((l) => l.stars > 0).map((l) => l.id))} onChange={setTicks} /><div className="row sticky-save"><Button onClick={() => setTicks(null)}>{t("Cancelar", "Cancel")}</Button><Button primary data-testid="known-save" onClick={save}>{t("Guardar", "Save")}</Button></div></section> : <>
       <div className="stages" role="tablist" aria-label={t("Etapas", "Stages")}>{STAGES.map((s) => { const [done, all] = count(s.n); return <button type="button" role="tab" key={s.n} data-stage={s.n} aria-selected={s.n === open} onClick={() => setOpen(s.n)}><small>{s.n === here && next ? <><span className="stage-n">{t("Etapa", "Stage")} {s.n} · </span><i className="stage-here">{t("vas por aquí", "you are here")}</i></> : <>{t("Etapa", "Stage")} {s.n}</>}</small><b>{t(s.es, s.en)}</b><span>{t("Niveles", "Levels")} {s.levels[0]}–{s.levels[1]}</span><i className="track"><i style={{ width: `${(100 * done) / all}%` }} /></i><small>{done}/{all} {t("lecciones", "lessons")}</small></button>; })}</div>
+      <Repertoire most={12} />
       <p className="lead">{t(now.aboutEs, now.aboutEn)}</p>
       {open === 5 && <p className="muted">{t("La app mide notas, ritmo e intensidad, pero no ve tu postura ni tu tensión. En esta etapa conviene que te escuche también alguien que enseñe piano.", "The app measures notes, rhythm and loudness, but it cannot see your posture or your tension. At this stage it is wise to have a piano teacher listen to you too.")}</p>}
       <ol className="modules">{COURSE.map((m, i) => {

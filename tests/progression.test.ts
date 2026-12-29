@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { COURSE, LESSONS, lessonOf, stageOf } from "../src/music/course";
 import { TAUGHT, WARM_UP } from "../src/engine/coach";
 import { answerKey, START_ANSWER } from "../src/music/exercises";
+import { SONGS } from "../src/music/songs";
+import { CLASSICS } from "../scripts/library/easy";
+import { make } from "../scripts/library/arrange";
 import { parse, pitch } from "../src/music/notation";
 import { bassy, CARDS, cardQuestion, Deck, onLine, withFarNotes } from "../src/music/reading";
 /** Which lesson presents each written note. From here on, nobody is asked to read what is not in this list yet. */
@@ -36,6 +39,21 @@ test("each difficulty has its own lesson before it is used", () => all((say) => 
       const span = (x: typeof r) => { let t = 0; return x.flatMap((e) => { const a = t; t += e.beats; return e.midi.length ? [[a, t]] : []; }); };
       if (span(r).some(([a, b]) => span(left).some(([c, d]) => a < d && c < b))) need(l, i, "same-finger", "both hands at once"); }
   }
+}));
+test("every block of the first stage ends with a song, made only of what has been taught, and the hands come in one by one", () => all((say) => {
+  const known = new Set<string>(), hands: string[] = [];
+  for (const m of COURSE.filter((x) => stageOf(x) === 1).slice(1, -1)) say(m.lessons.at(-1)!.id.startsWith("song-"), `${m.id} has no song`);
+  for (const l of FIRST) {
+    for (const n of (WRITTEN[l.id] ?? "").split(" ").filter(Boolean)) known.add(key(n, !/^t/.test(n) && bassy(n.replace(/^[tb]/, ""))));
+    const p = l.steps.filter((s) => s.do === "piece"); if (!l.id.startsWith("song-")) continue; hands.push([...new Set(p.map((s) => (s.do === "piece" ? s.hands?.join("") ?? "RL" : "")))].join(" "));
+    say(p.some((s) => s.do === "piece" && s.mode === "tempo") === (l.index > at("quarters")), `${l.id}: in time`);
+    const file = p[0].do === "piece" ? p[0].version : "", x = SONGS.find((s) => file === `nh-${s.slug}`) ?? CLASSICS.find((s) => file === `nh-${s.slug}-1`)!, made = make(x)[0].example, mine = hands.at(-1)!;
+    for (const [h, bass, one] of [[made.r!, false, "R"], [made.l!, true, "L"]] as const) if (mine.includes(one)) { const e = parse(h);
+      if (e.some((q) => q.midi.length && q.beats === 0.5)) say(l.index > at("eighths"), `${l.id}: eighth notes`); if (e.some((q) => q.beats === 1.5)) say(l.index > at("dotted"), `${l.id}: dotted notes`); if (e.some((q) => q.midi.length && q.beats === 0.25)) say(false, `${l.id}: sixteenth notes`);
+      if (l.index > at("do-on-staff")) for (const n of names(h)) say(known.has(key(n.replace(/[#b]/, ""), bass)), `${l.id} asks for ${n}`); if (names(h).some((n) => /[#b]/.test(n))) say(l.index > at("steps"), `${l.id}: black keys`); }
+    if (x.time[0] === 3) say(l.index > at("three-four"), `${l.id}: three beats`);
+  }
+  assert.deepEqual(hands.slice(0, 9), ["R", "R", "R", "R", "R", "R", "L", "RL", "R L RL"]);
 }));
 // After a rest or a long note there is time to take the hand elsewhere.
 test("inside one position the hand reaches every key, and the thumb passes only once it has been taught", () => all((say) => {

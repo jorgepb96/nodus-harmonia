@@ -15,7 +15,7 @@ import { GOOD_STARS } from "../shared/stars.ts";
 
 const SCHEMA = 8;
 /** Every lesson of the course; a test keeps it in step. */
-export const WHOLE_COURSE = 473;
+export const WHOLE_COURSE = 489;
 const DDL = `
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
 CREATE TABLE pieces(piece TEXT PRIMARY KEY, favourite INTEGER NOT NULL DEFAULT 0, best REAL NOT NULL DEFAULT 0, stars INTEGER NOT NULL DEFAULT 0,

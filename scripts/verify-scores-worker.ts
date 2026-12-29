@@ -18,7 +18,7 @@ let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff
 for (const { work, version } of items) {
   const bad: string[] = [], must = (ok: boolean, why: string) => { if (!ok) bad.push(why); }, info = { notes: 0, steps: 0, tempo: 0, slips: 0, rhythm: 0, hash: "", fits: 0, moved: 0, dropped: 0 };
   try {
-    must(["PDM-1.0", "CC0-1.0"].includes(version.license), `licence ${version.license}`); must(/^https:\/\//.test(version.url), "no source");
+    if (!version.own) { must(["PDM-1.0", "CC0-1.0"].includes(version.license), `licence ${version.license}`); must(/^https:\/\//.test(version.url), "no source"); }
     const b = fs.readFileSync(`${dir}/scores/${version.id}.mxl`);
     tk.setOptions({ breaks: "auto", scale: 45, pageWidth: 2800, pageHeight: 60000, svgViewBox: true, xmlIdSeed: 1 } as never);
     must(tk.loadZipDataBuffer(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer) && tk.getPageCount() > 0, "does not open");

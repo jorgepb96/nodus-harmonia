@@ -166,9 +166,9 @@ export type PlanItem =
   | { kind: "study"; piece: string; minutes: number }
   | { kind: "exercise"; type: string; level: 1 | 2 | 3; skill: Skill; minutes: number };
 /** After how many lessons each kind of exercise makes sense: nobody is asked for what the course has not taught. */
-export const TAUGHT: Record<string, number> = { high: 0, find: 13, name: 13, value: 30, rhythm: 30, treble: 67, bass: 81, scale: 129, interval: 142, dict: 142, quality: 149, chord: 149 };
+export const TAUGHT: Record<string, number> = { high: 0, find: 13, name: 13, value: 32, rhythm: 32, treble: 72, bass: 87, scale: 140, interval: 154, dict: 154, quality: 162, chord: 162 };
 /** The course has shown the five fingers by then. */
-export const WARM_UP = 27;
+export const WARM_UP = 28;
 /** Today's session: something new, the weakest skill, the piece in hand. Fills the daily goal. */
 export function planToday(x: CoachInput, p: Profile, goalMinutes: number, picks: string[], day: number, study = "", due: { passage?: Trouble; keep?: { piece: string; late: boolean } } = {}): PlanItem[] {
   const out: PlanItem[] = [], weak = weakest(p)[0];

@@ -9,12 +9,12 @@ export function texts() {
   const out = new Set(), add = (l) => { for (const s of l) if (/\p{L}{2}/u.test(s.replace(/\{\d\}/g, "")) && !/^(#|rgb|var\()/.test(s) && !NOT.has(s)) out.add(s); };
   const NOT = new Set(["richer-harmony", "stage3-pieces", "accompany-style", "big-works", "pentaMinor", "polyrhythm", "modes", "2m7 57 1maj7", "1 4 7dim 3m 6m 2m 5 1", "NotFoundError", "broken", "weave", "slurStop", "beamStop", "fix", "harmonia:leave"]);
   for (const f of [...walk("src"), "electron/main.ts", ...walk("electron/ai"), "shared/releaseNotes.ts", "shared/releaseNotesPresentation.ts", "shared/ai/reasoning.ts"]) {
-    if (/web\/main/.test(f)) continue; const s = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, f), "utf8"), 99, true, f.endsWith("x") ? 4 : 3), course = /music\/course\d/.test(f);
+    if (/web\/main/.test(f)) continue; const s = ts.createSourceFile(f, fs.readFileSync(path.join(ROOT, f), "utf8"), 99, true, f.endsWith("x") ? 4 : 3), course = /music\/(course\d|songs)/.test(f);
     const main = f.startsWith("electron"), visit = (x) => {
       if (ts.isCallExpression(x)) {
         const n = x.expression.getText(s), a = x.arguments;
         if (n === "t" && a.length === 2) add(text(a[1])); if ((n === "translate" || n === "say") && a.length === 3) add(text(a[2])); if ((n === "speak" || n === "this.say") && a.length === 2) add(text(a[1])); if (n === "translate" && a.length === 3) add(text(a[2]));
-        if (course && ["read", "press", "play", "ask", "drill", "free", "piece"].includes(n)) { for (const e of a[1].elements) add(text(e)); if (n === "ask") for (const o of a[2].elements) add(text(o.elements[1])); }
+        if (course && ["read", "press", "play", "ask", "drill", "free", "piece"].includes(n)) { for (const e of a[1].elements ?? []) add(text(e)); if (n === "ask") for (const o of a[2].elements) add(text(o.elements[1])); }
         if (/music\/chords/.test(f) && n === "k" && a.length === 4) add(text(a[2]));
         if (course && n === "lesson") add(text(a[3])); if (course && n === "stretch") add(text(a[1]));
       }
